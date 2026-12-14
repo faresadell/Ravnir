@@ -61,6 +61,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_journal.py"
           python3 -I -m unittest discover -s tests/unit -p "test_auditlog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_launchd.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_persist.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"

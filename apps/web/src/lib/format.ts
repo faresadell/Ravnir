@@ -165,6 +165,8 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   linux_journal: "systemd journal",
   linux_audit_log: "Linux audit log (auditd)",
   macos_plist: "macOS property list (launchd job)",
+  ssh_authorized_keys: "SSH authorized_keys",
+  systemd_unit: "systemd unit file",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",

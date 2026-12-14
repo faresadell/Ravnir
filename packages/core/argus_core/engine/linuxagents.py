@@ -14,10 +14,12 @@ from .auditd_rules import digest as auditd_digest
 from .auditd_rules import run_auditd
 from .journal_rules import digest as journal_digest
 from .launchd_rules import run_launchd
+from .persist_rules import run_keys, run_unit
 from .journal_rules import run_journal
 from .parsers import auditlog as AUD
 from .parsers import journal as JR
 from .parsers import launchd as PLD
+from .parsers import persist as PST
 from .parsers import linuxart as LA
 from .parsers import netconns as NC
 from .parsers import proclist as PL
@@ -86,6 +88,14 @@ def register_linux_tools(tools: ToolRegistry, svc: Any) -> None:
             d = journal_digest(j)
             art = {k: v for k, v in j.items() if k != "entries"} | {"format": "journal", "entries": d.pop("sample"), "entries_total": len(j["entries"]),
                                                                  "unmatched_lines": 0, "digest": d}
+            return {"evidence_id": r["evidence_id"], "evidence_sha256": r["evidence_sha256"], "input_truncated": r["truncated"], "evidence_type": et, "artifact": art}
+        if et in ("ssh_authorized_keys", "systemd_unit"):
+            try:
+                art = (PST.parse_keys if et == "ssh_authorized_keys" else PST.parse_unit)(r["data"].decode("utf-8", "replace"))
+            except ValueError as e:
+                raise ToolFailed(str(e)[:200], code="unsupported_input")
+            art["entries_total"] = len(art.get("entries") or art.get("execs") or [])
+            art["entries"] = art.get("entries", [])[:500]                     # rules need every field of each (bounded) entry; key material is never in them
             return {"evidence_id": r["evidence_id"], "evidence_sha256": r["evidence_sha256"], "input_truncated": r["truncated"], "evidence_type": et, "artifact": art}
         if et == "macos_plist":
             try:
@@ -163,7 +173,7 @@ class LinuxArtifactsAgent(Agent):
         r = Result("partial" if out["input_truncated"] or a.get("truncated") else "ok", f"{a['format']}: {a.get('entries_total', len(a['entries']))} entr(y/ies)", output={"counts": {"entries": a.get("entries_total", len(a["entries"])), "unmatched": a["unmatched_lines"]}},
                    evidence_refs=[ref])
         {"passwd": self._passwd, "crontab": self._cron, "shell_history": self._hist, "process_list": self._procs,
-         "network_connections": self._conns, "utmp": self._utmp, "journal": run_journal, "auditd": run_auditd, "launchd": run_launchd}[a["format"]](r, a, ev, sha)
+         "network_connections": self._conns, "utmp": self._utmp, "journal": run_journal, "auditd": run_auditd, "launchd": run_launchd, "authorized_keys": run_keys, "systemd_unit": run_unit}[a["format"]](r, a, ev, sha)
         if a["unmatched_lines"]:
             r.warnings.append(f"{a['unmatched_lines']} line(s) did not match the format and were not interpreted")
         if out["input_truncated"]:
