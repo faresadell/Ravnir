@@ -3,6 +3,6 @@
 # build environment, so this file was NOT used to install them). FastAPI is not installed and not used.
 # The bounds below are a guess to avoid silent major upgrades; re-run the full suite on any change.
 # Licences: BSD-3 (starlette, uvicorn) / MIT (pydantic) verified from package metadata (docs/LICENSE_MATRIX.md), not legal advice (verified from package metadata, see docs/LICENSE_MATRIX.md; not legal advice).
-starlette>=1.6,<1.7   # 1.7 moved TestClient to the httpx2 package (CI run 49333349288); re-test before raising
+starlette>=1.6,<2
 uvicorn>=0.53,<1
 pydantic>=2.13,<3

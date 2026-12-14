@@ -1,2 +1,4 @@
 # API tests drive a real uvicorn server over HTTP. Tested with requests 2.34.2 (system package; not installed from this file).
 requests>=2.34,<3
+# starlette.testclient (billing and API unit tests) needs httpx2 (BSD-3-Clause, test only; tested with 2.13.1). Not a runtime dependency.
+httpx2>=2.13,<3
