@@ -55,8 +55,12 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_srum.py"
           python3 -I -m unittest discover -s tests/unit -p "test_webcache.py"
           python3 -I -m unittest discover -s tests/unit -p "test_useract.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_wintimeline.py"
           python3 -I -m unittest discover -s tests/unit -p "test_process_list.py"
           python3 -I -m unittest discover -s tests/unit -p "test_utmp.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_journal.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_auditlog.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_launchd.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -217,6 +221,16 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/WebCacheV01.dat" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/WebCacheV01.dat
           echo "2713e7ff413c69659442c5dcb0f23f41230fa76bf760b8aeac0ffd430d10c83e  $RUNNER_TEMP/WebCacheV01.dat" | sha256sum -c -
           ARGUS_WEBCACHE_SAMPLE="$RUNNER_TEMP/WebCacheV01.dat" python3 -I -m unittest discover -s tests/unit -p "test_webcache.py" -v
+      - name: Real systemd journal (plaso test data, Apache-2.0; checked against its pinned sha256, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/system.journal" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/systemd/journal/system.journal
+          echo "067a624d7d46c6c1786f4244a6913147ac21d0fb0d51c9be6be004fff0629b8e  $RUNNER_TEMP/system.journal" | sha256sum -c -
+          ARGUS_JOURNAL_SAMPLE="$RUNNER_TEMP/system.journal" python3 -I -m unittest discover -s tests/unit -p "test_journal.py" -v
+      - name: Real auditd log (elastic/beats filebeat test data, Apache-2.0, pinned commit; checked against its sha256, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/audit-rhel7.log" https://raw.githubusercontent.com/elastic/beats/8a1683ba9a536a04f010145592de16a2873f4b77/filebeat/module/auditd/log/test/audit-rhel7.log
+          echo "5585901ca302a096dbf70ca344542bfbbecc0cb06898c6e16a25306a8387de80  $RUNNER_TEMP/audit-rhel7.log" | sha256sum -c -
+          ARGUS_AUDIT_SAMPLE="$RUNNER_TEMP/audit-rhel7.log" python3 -I -m unittest discover -s tests/unit -p "test_auditlog.py" -v
       - name: Real-data and reference tests
         env:
           ARGUS_EVTX_DATASET: ${{ runner.temp }}/evtx

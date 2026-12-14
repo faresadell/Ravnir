@@ -275,6 +275,9 @@ class BrowserAgent(_ToolAgent):
         out = ctx.tools.invoke("browser.history", {"evidence_id": ev}).output
         h = out["history"]
         ref = EvidenceRef(ev, out["evidence_sha256"])
+        if h["flavor"] == "windows_timeline":
+            from .timeline_rules import run_timeline
+            return run_timeline(ev, out["evidence_sha256"], h["timeline"])
         if h["flavor"] == "unknown":
             r = Result("partial", "SQLite database is not a recognised browser history store", output={"counts": {"visits": 0, "downloads": 0}}, evidence_refs=[ref])
             r.observation("SQLite database without Chromium (urls/visits) or Firefox (moz_places/moz_historyvisits) history tables", basis=[ref], data={"tables": h["tables"]})

@@ -68,6 +68,11 @@ def parse(data: bytes) -> dict:
                             out["invalid_timestamps"] += t is None
                             out["downloads"].append({"target_path": str(d["target_path"])[:300], "source": clean_url(d.get("tab_url")), "when_utc": t, "bytes": d.get("total_bytes"),
                                                      "danger_type": d.get("danger_type")})
+            elif {"Activity", "ActivityOperation"} <= T:
+                from . import wintimeline
+                out["flavor"] = "windows_timeline"
+                out["timeline"] = wintimeline.read(con)
+                return out
             elif {"moz_places", "moz_historyvisits"} <= T:
                 out["flavor"] = "firefox"
                 out["counts"] = {"urls": con.execute("select count(*) from moz_places").fetchone()[0], "visits": con.execute("select count(*) from moz_historyvisits").fetchone()[0]}

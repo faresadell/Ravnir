@@ -14,6 +14,9 @@ from .parsers.customdest import detect as _customdest_detect
 from .parsers.ese import detect as _ese_detect
 from .parsers.recyclebin import detect as _recycle_detect
 from .parsers.schtask import detect as _task_detect
+from .parsers.auditlog import detect as _audit_detect
+from .parsers.journal import detect as _journal_detect
+from .parsers.launchd import detect as _plist_detect
 from .parsers.utmp import detect as _utmp_detect
 
 HEAD_BYTES = 2048
@@ -21,11 +24,11 @@ SECTOR = 512
 _FS_BOOT_MARKS = ((3, 8, b"NTFS    "), (3, 8, b"EXFAT   "), (3, 8, b"MSDOS5.0"), (3, 8, b"MSWIN4.1"), (82, 8, b"FAT32   "), (54, 8, b"FAT16   "),
                   (54, 8, b"FAT12   "))
 EVIDENCE_TYPES = ("pdf", "disk_image", "pcap", "evtx", "registry_hive", "archive", "executable", "sqlite_db", "image", "filesystem_image", "linux_auth_log",
-                  "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "cloud_audit_log",
+                  "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "cloud_audit_log",
                   "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "unknown")
 
 WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database")
-LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp")
+LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist")
 DOCUMENT_TYPES = ("pdf", "office_document", "image")
 CLOUD_TYPES = ("cloud_audit_log",)
 EMAIL_TYPES = ("email_message", "email_mbox")
@@ -67,6 +70,10 @@ def _sig(head: bytes, size: int):
         return "windows_custom_destinations", "custom_destinations_header", "Custom destinations Jump List (format version 2 header, a known first category type, and an LNK entry or category footer 0xBABFFBAB in the first bytes)"
     if _recycle_detect(head, size):
         return "windows_recycle_bin", "recycle_bin_index", "Recycle Bin $I file (version 1 or 2 header, a valid deletion time and path, and the exact size its version implies)"
+    if _plist_detect(head):
+        return "macos_plist", "plist_header", "property list: binary 'bplist00' header, or an XML declaration with a plist DOCTYPE/root"
+    if _journal_detect(head):
+        return "linux_journal", "journal_header", "systemd journal file header ('LPKSHHRH' signature and a known file state)"
     if _utmp_detect(head, size):
         return "linux_utmp", "utmp_records", "glibc utmp/wtmp/btmp records (384-byte records, a valid first record, size a multiple of 384)"
     if _netconns_detect(head):
@@ -97,6 +104,8 @@ def _sig(head: bytes, size: int):
         return "image", "image_magic", "JPEG or PNG signature"
     if size >= 1082 and len(head) >= 1082 and head[1080:1082] == b"\x53\xef":
         return "filesystem_image", "ext_superblock_magic", "ext2/3/4 superblock magic 0xEF53 at offset 1080"
+    if head and b"\x00" not in head[:512] and _audit_detect(head):
+        return "linux_audit_log", "audit_log_lines", "at least two Linux audit records (type=... msg=audit(epoch.ms:serial):) in the first lines"
     if head and b"\x00" not in head[:512] and len(_AUTH_LINE.findall(head)) >= 2:
         return "linux_auth_log", "auth_log_lines", "at least two syslog-style sshd/sudo/login lines in the first 2 KiB"
     if head and b"\x00" not in head[:512]:

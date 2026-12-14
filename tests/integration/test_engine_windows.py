@@ -16,6 +16,7 @@ import cfbfix as CF  # noqa: E402
 import esefix as EF  # noqa: E402
 import shellfix as SF  # noqa: E402
 import uafix as UF  # noqa: E402
+import timelinefix as TF  # noqa: E402
 import winfix as W  # noqa: E402
 from argus_core.engine.report import verify_report  # noqa: E402
 
@@ -321,6 +322,22 @@ class Windows(_ti.Investigate):
         _, rep = self._go(UF.ntuser([(UF.EXE_GUID, "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\notepad.exe", 9, W.ft(2024, 6, 1, 12))], ["notepad", "calc"],
                                     ["C:\\Projects"]))
         self.assertEqual([x["rule"] for x in rep["findings"] if x["rule"]], [])
+
+    def test_windows_timeline(self):
+        base = int(dt.datetime(2024, 6, 1, 10, tzinfo=dt.timezone.utc).timestamp())
+        db = TF.database([dict(app="{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\notepad.exe", type=5, start=base, display="notes.txt"),
+                          dict(app="C:\\Users\\bob\\Downloads\\AnyDesk.exe", type=6, start=base + 600, end=base + 1200, duration=600),
+                          dict(app="{374DE290-123F-4565-9164-39C4925E467B}\\invoice.exe", type=5, start=base + 900),
+                          dict(app="Microsoft.Windows.Explorer", type=10, start=base + 60, clipboard=b'[{"content":"SHVudGVyMnBhc3M="}]')], operations=1)
+        ts, rep = self._go(db)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "sqlite_db")
+        self.assertEqual(ts["e0.browser"]["state"], "completed")
+        f = sorted((x["rule"], x["severity"]) for x in rep["findings"] if x["rule"])
+        self.assertEqual(f, [("timeline_dual_use_tool", "medium"), ("timeline_user_writable_program", "low")])
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in rep["findings"] if x["rule"]))
+        self.assertEqual(len([e for e in rep["timeline"] if e["kind"] == "win.timeline_activity"]), 3)
+        self.assertNotIn("SHVudGVy", repr(rep))
+        self.assertTrue(any("clipboard" in w and "not read" in w for w in rep["limitations"]))
 
     def test_shellbags_admin_share(self):
         hive = SF.bagmru([(SF.root(), [(SF.volume("C:\\"), [(SF.folder("Users"), [])])]),
