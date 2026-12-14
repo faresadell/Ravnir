@@ -3,6 +3,7 @@ fingerprint (as published by GitHub and printed by ssh-keygen -lf) is used as an
 import base64
 import struct
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -69,6 +70,25 @@ class Keys(unittest.TestCase):
         self.assertEqual(classify_head((GH + "\n").encode(), 100)["evidence_type"], "ssh_authorized_keys")
         with self.assertRaises(ValueError):
             P.parse_keys("nothing here\n")
+
+
+class Adversarial(unittest.TestCase):
+    """Evidence text is untrusted: no input may make the recognisers or parsers take super-linear time (a nested-quantifier pattern once hung on 40 characters)."""
+    def test_long_and_ambiguous_lines_are_fast(self):
+        from argus_core.engine.parsers import auditlog as AL
+        bad = ["a" * 40 + "!", "a-" * 6000 + "!", "x," * 9000 + "!", 'a="' + "\\\\" * 5000, "ssh-rsa " + "A" * 20000, "[" * 5000, "type=" * 4000,
+               "type=SYSCALL msg=audit(1733000000.000:1): " + "a=b " * 8000]
+        t = time.time()
+        for x in bad:
+            P.detect_keys(x.encode())
+            P.detect_unit(x.encode())
+            AL.detect(x.encode())
+            try:
+                P.parse_keys(x)
+            except ValueError:
+                pass
+            AL.parse(x)
+        self.assertLess(time.time() - t, 5.0)
 
 
 UNIT = """[Unit]

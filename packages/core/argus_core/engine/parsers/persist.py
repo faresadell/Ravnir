@@ -20,8 +20,10 @@ from .linuxart import classify_cmd, ips_in, redact
 MAX_LINES = 20000
 KEYTYPES = ("ssh-rsa", "ssh-dss", "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
             "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com")
-KEYLINE = re.compile(r"^(?P<opts>(?:[A-Za-z0-9\-]+(?:=(?:\"(?:[^\"\\]|\\.)*\"|[^\s,\"]*))?,?)+\s+)?(?P<type>" + "|".join(re.escape(k) for k in KEYTYPES)
-                     + r")\s+(?P<b64>[A-Za-z0-9+/]+={0,2})(?:\s+(?P<comment>.*))?$")
+_OPT = r"[A-Za-z0-9\-]+(?:=(?:\"(?:[^\"\\]|\\.)*\"|[^\s,\"]*))?"          # one option: name, or name=value / name="quoted value"
+KEYLINE = re.compile(r"^(?P<opts>" + _OPT + r"(?:," + _OPT + r")*\s+)?(?P<type>" + "|".join(re.escape(k) for k in KEYTYPES)
+                     + r")\s+(?P<b64>[A-Za-z0-9+/]+={0,2})(?:\s+(?P<comment>.*))?$")      # options are comma-separated: no ambiguity, no backtracking blow-up
+MAX_LINE = 16384                                                                           # longer lines are not key lines (also a ReDoS bound)
 SECTION = re.compile(r"^\[([A-Za-z][A-Za-z0-9\-]*)\]\s*$")
 UNIT_SECTIONS = {"Unit", "Service", "Timer", "Install", "Socket", "Path", "Mount", "Automount", "Swap", "Slice", "Scope"}
 EXEC_KEYS = ("ExecStart", "ExecStartPre", "ExecStartPost", "ExecStop", "ExecReload", "ExecCondition")
@@ -54,7 +56,7 @@ def detect_keys(head: bytes) -> bool:
     ls = [x.strip() for x in head.decode("utf-8", "replace").splitlines()[:40] if x.strip() and not x.lstrip().startswith("#")]
     ok = 0
     for ln in ls:
-        m = KEYLINE.match(ln)
+        m = KEYLINE.match(ln) if len(ln) <= MAX_LINE else None
         if m and _blob(m.group("b64"), m.group("type")):
             ok += 1
     return ok >= 1 and ok >= len(ls) - 1
@@ -89,7 +91,7 @@ def parse_keys(text: str) -> dict:
         ln = raw.strip()
         if not ln or ln.startswith("#"):
             continue
-        m = KEYLINE.match(ln)
+        m = KEYLINE.match(ln) if len(ln) <= MAX_LINE else None
         blob = _blob(m.group("b64"), m.group("type")) if m else None
         if not m or blob is None:
             bad += 1
