@@ -307,7 +307,17 @@ jobs:
       - run: pip install -r requirements/dev.txt -r requirements/api.txt -r requirements/auth.txt -r requirements/api-test.txt -r requirements/postgres.txt "psycopg-binary==$(sed -n 's/^psycopg==//p' requirements/postgres.txt)"
       - name: PostgreSQL server binaries present
         run: ls /usr/lib/postgresql/*/bin/initdb && psql --version
+      - name: Cache the pinned ExifTool build (the API/worker tests expect the worker to report it available)
+        id: exif-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/argus-tools
+          key: exiftool-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('scripts/build_forensic_tools.sh') }}
+      - if: steps.exif-cache.outputs.cache-hit != 'true'
+        run: PREFIX_ROOT="$RUNNER_TEMP/argus-tools" TOOLS="exiftool" scripts/build_forensic_tools.sh
       - run: |
+          export PATH="$RUNNER_TEMP/argus-tools/exiftool-13.59:$PATH"
+          [ "$(exiftool -ver)" = 13.59 ]
           python3 -m pytest -q -p no:cacheprovider tests/integration/test_postgres_*.py tests/api/test_api_postgres_split_roles.py \
             tests/worker/test_worker_postgres.py tests/worker/test_postgres_queue.py tests/worker/test_worker_postgres_split_roles.py \
             tests/graph/test_graph_postgres.py
