@@ -315,6 +315,8 @@ jobs:
           key: exiftool-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('scripts/build_forensic_tools.sh') }}
       - if: steps.exif-cache.outputs.cache-hit != 'true'
         run: PREFIX_ROOT="$RUNNER_TEMP/argus-tools" TOOLS="exiftool" scripts/build_forensic_tools.sh
+      - name: Network namespaces for the non-root runner (as in the python-full job; ephemeral runner, environment only)
+        run: sudo setcap cap_sys_admin+ep "$(command -v unshare)"
       - run: |
           export PATH="$RUNNER_TEMP/argus-tools/exiftool-13.59:$PATH"
           [ "$(exiftool -ver)" = 13.59 ]
