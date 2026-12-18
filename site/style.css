@@ -820,3 +820,16 @@ html.has-intro body{overflow:hidden}
   .cmp tbody th,.cmp thead th:first-child{position:sticky;left:0;z-index:1;background:#0b1236;width:11rem;min-width:11rem;box-shadow:1px 0 0 var(--night-line)}
   .page>.band:first-child{padding-top:2rem}
 }
+
+/* ---- 3D renders on the cards (dark background blended into the card) ---- */
+.r3d{display:block;mix-blend-mode:lighten;border-radius:50%}
+.ico .r3d{width:7.5rem;height:7.5rem;margin:-1.2rem 0 0 -1.2rem}
+.points.stack .ico .r3d,.dl .ico .r3d{width:5.4rem;height:5.4rem;margin:-.6rem 0 0 -.6rem}
+.caps-list summary .ti .r3d{width:3.6rem;height:3.6rem;margin:-.4rem}
+@media (prefers-reduced-motion:no-preference){
+  .ico .r3d{animation:r3d-float 6s ease-in-out infinite}
+  .points>div:nth-child(2) .r3d{animation-delay:-2s}.points>div:nth-child(3) .r3d{animation-delay:-4s}
+  .points>div:hover .r3d{animation-play-state:paused;transform:translateY(-6px) scale(1.06);transition:transform .4s var(--ease)}
+}
+@keyframes r3d-float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-8px) rotate(-2deg)}}
+@media (max-width:760px){.ico .r3d{width:6rem;height:6rem}}

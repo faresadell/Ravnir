@@ -117,9 +117,7 @@ STORIES = [("02-evidence.jpg", "Evidence that stays untouched",
            ("08-report.jpg", "Reports that prove their own integrity",
             "Each report carries its own SHA-256 and lists how every result in it was produced. The case leaves as a signed bundle that a "
             "standalone verifier checks without trusting the software.", "Start your free trial", "trial.html")]
-FILMS = [("ad", "{p} in 30 seconds", "From intake to a signed report."),
-         ("ad-security", "Your evidence stays yours", "Integrity, confinement and a record of every action."),
-         ("ad-response", "When an incident hits", "Hunting, timeline, detections and two-person response.")]
+FILMS = [("ad", "{p} in 30 seconds", "From the first byte of evidence to a signed report.")]
 HERO_CARDS = [("Live demo", "See a real investigation, start to finish", "#demo"),
               ("Free trial", "Every feature free for 14 days", "trial.html"),
               ("Launch pricing", "Introductory prices for early customers", "pricing.html")]
@@ -191,7 +189,13 @@ ASK_ART = ('<svg viewBox="0 0 200 160" fill="none" stroke-linecap="round" stroke
            '<path d="M128 52h30M128 64h20M128 76h26" stroke="#1a0b05" stroke-width="3" opacity=".55"/></svg>')
 
 
+R3D = ROOT / "site" / "assets" / "media" / "3d"   # 3D renders (brand colours, no text); used in place of the line art when present
+
+
 def art(name: str) -> str:
+    if (R3D / f"{name}.jpg").is_file():
+        return f'<img class="r3d" src="__UP__assets/media/3d/{name}.jpg" alt="" width="320" height="320" loading="lazy">'
+
     # decorative, so hidden from assistive technology like the line icons
     return (f'<svg class="art" viewBox="0 0 64 64" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" '
             f'aria-hidden="true"><g stroke="#fff">{ART[name]}</g></svg>')
@@ -342,12 +346,8 @@ class Site:
         up = "../" * path.count("/")
         cur = lambda href: ' aria-current="page"' if href == path else ""
         links = "".join(f'<a href="{up}{href}"{cur(href)}>{e(label)}</a>' for href, label in NAV)
-        banner = ('<div class="preview" role="note"><div class="wrap"><p><strong>Preview build:</strong> company details and legal texts '
-                  'are drafts that have not been reviewed by a lawyer.</p></div></div>') if self.draft else ""
         p, c = self.cfg["product"], self.cfg
         offer = self.offer()
-        promo = (f'<div class="promo"><div class="wrap"><p><span class="promo-tag">Launch offer</span>{e(offer)}'
-                 f'<a href="{up}pricing.html">See pricing {icon("arrow", "arr")}</a></p></div></div>') if offer else ""
         legal = "".join(f'<li><a href="{up}legal/{k}.html">{e(v)}</a></li>' for k, v in LEGAL.items())
         signin = f'<a class="signin" href="{e(self.portal())}/login">Sign in</a>' if self.portal() else ""
         return f"""<!DOCTYPE html>
@@ -370,7 +370,6 @@ class Site:
 <body>
 {FLARE_DEFS}
 {intro_markup(p) if intro else ""}<a class="skip" href="#main">Skip to content</a>
-{banner}{promo}
 <header class="site"><div class="wrap">
 <a class="brand" href="{up}index.html" aria-label="{e(p)} home">{LOGO}<span>{e(p)}</span></a>
 <nav class="main" aria-label="Main">{links}</nav>
@@ -613,13 +612,12 @@ class Site:
 <source src="assets/media/hero.webm" type="video/webm"><source src="assets/media/hero.mp4" type="video/mp4"></video>
 <div class="hero-shade" aria-hidden="true"></div>
 <div class="wrap hero-in">
-<p class="kicker">Digital forensics and incident response</p>
+<p class="kicker">The self-hosted DFIR platform</p>
 <h1 class="flare-text">Every finding, traced back to the evidence</h1>
-<p class="lede">{p} is the self-hosted DFIR platform that hashes evidence as it arrives, runs analysis tools in confinement, and shows
-the evidence, tool and run behind every result.</p>
+<p class="lede">Hash evidence the moment it lands. Analyse it in confinement. Hand over findings anyone can check, from the first byte
+to the signed report.</p>
 <div class="actions"><a class="btn flare" href="trial.html">Start 14-day free trial {icon("arrow", "arr")}</a>
 <a class="btn glass" href="demo.html">{icon("play", "pl")}Watch the live demo</a></div>
-<ul class="assure"><li>{icon("check")}No credit card</li><li>{icon("check")}Runs on your own servers</li><li>{icon("check")}Your evidence stays with you</li></ul>
 </div>
 </section>
 
@@ -633,9 +631,9 @@ the evidence, tool and run behind every result.</p>
 </div></section>
 
 <section class="band ads" id="films" aria-labelledby="ad-h"><div class="wrap">
-<div class="center-head"><p class="kicker">Videos</p><h2 id="ad-h">See {p} in action</h2>
-<p class="lede">Short films made from real {p} screens on synthetic evidence. Pick one to play it.</p></div>
-<div class="filmgrid">{films}</div>
+<div class="center-head"><p class="kicker">Watch</p><h2 id="ad-h">Thirty seconds. One case. Every step proven.</h2>
+<p class="lede">See how {p} takes evidence from intake to a signed report, on real screens.</p></div>
+<div class="adsolo">{films}</div>
 {ad_strip}
 </div></section>
 
@@ -799,7 +797,7 @@ titles were added.</p></div>
 <ol class="tour-steps">{steps}</ol>
 </div></section>
 <section class="cta"><div class="wrap"><h2>Try it on your own evidence</h2><p>Every feature free for 14 days, on your own infrastructure. No credit card.</p>
-<div class="actions center"><a class="btn white" href="trial.html">Start free trial {icon("arrow", "arr")}</a><a class="btn glass" href="index.html#films">Watch the short films</a></div></div></section>
+<div class="actions center"><a class="btn white" href="trial.html">Start free trial {icon("arrow", "arr")}</a><a class="btn glass" href="index.html#films">Watch the 30-second film</a></div></div></section>
 </div>"""
 
     def ask_card(self) -> str:
@@ -969,7 +967,7 @@ collection, integrations and teamwork. The free trial includes all of it.</p></d
 </div></section>
 <section class="band" aria-labelledby="pd-h"><div class="wrap">
 <div class="sec-head"><h2 id="pd-h">See what every plan includes</h2><p>A real case worked in the {p} console, from intake to a signed report.</p></div>
-<div class="filmgrid two">{self.ad_card("ad")}{self.ad_card("ad-response")}</div>
+<div class="adsolo">{self.ad_card("ad")}</div>
 </div></section>
 </div>"""
 

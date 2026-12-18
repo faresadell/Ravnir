@@ -53,7 +53,7 @@ class Site(unittest.TestCase):
             self.assertIn("<code>more</code>", limits)
             index = Path(d, "index.html").read_text()
             self.assertIn("Alpha &lt;b&gt;", index)                         # escaped
-            self.assertIn("Preview build", index)
+            self.assertNotIn("Preview build", index)                      # the draft notice sits on the legal pages
             self.assertIn("no public release", Path(d, "download.html").read_text())
             self.assertIn("Draft, requires legal review", Path(d, "legal/privacy.html").read_text())
             for p in Path(d).rglob("*.html"):
@@ -170,7 +170,8 @@ class Site(unittest.TestCase):
             for page in (index, pricing):
                 self.assertEqual(page.count('id="ad-box"'), 1)
                 self.assertIn('data-base="assets/media/"', page)
-            for name, _, _ in B.FILMS:                                     # each film is its own card, with its own files
+            self.assertEqual(len(B.FILMS), 1)                              # one film on the site
+            for name, _, _ in B.FILMS:
                 self.assertIn(f'data-film="{name}" data-t="0"', index)
                 for f in (f"{name}.mp4", f"{name}.webm", f"{name}-poster.jpg"):
                     self.assertTrue((ROOT / "site" / "assets" / "media" / f).is_file(), f)

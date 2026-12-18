@@ -78,19 +78,16 @@ Motion stops under `prefers-reduced-motion`: the intro is a still card, no autop
 `python3 scripts/promo_ad.py [name ...]` (Pillow, NumPy, fontTools and ffmpeg; about a minute per film) renders the short films
 listed in `ADS`, 1280x720, as `site/assets/media/<name>.mp4`, `<name>.webm` and `<name>-poster.jpg`:
 
-| Film | Length | Scenes |
-|---|---|---|
-| `ad` ("Ravnir in 30 seconds") | 29 s | evidence intake, detections, findings, two-person response, signed report; also writes the `ad-*.jpg` scene stills |
-| `ad-security` ("Your evidence stays yours") | 25 s | integrity re-check, confined tools, audit log, signed bundle |
-| `ad-response` ("When an incident hits") | 25 s | threat hunting, timeline, detections, two-person response |
+The site shows one film, `ad` ("Ravnir in 30 seconds", 29 s: evidence intake, detections, findings, two-person response, signed
+report; it also writes the `ad-*.jpg` scene stills). `ADS` can hold more films for other uses.
 
 Every scene is a real tour screenshot of the console on synthetic evidence; only titles, motion and the end card are added, and every
 title restates a verified claim. To change a film, edit its entry in `ADS` (intro lines, scenes, poster scene) and run the script with
 its name. The site lists the films in `FILMS` in `scripts/build_site.py`.
 
-On the site the films are their own section on the home page (`#films`, "Videos" in the footer): three cards with a play button, and
-a strip of scene stills from the first film. Each opens one `<dialog>` lightbox that loads that film (WebM where supported, else MP4)
-and starts at the scene picked. Ask Ravnir has its own announcement band below. The pricing page shows two of the films. The live demo
+On the site the film is its own section on the home page (`#films`, "Videos" in the footer): one card with a play button, and a
+strip of scene stills. Each opens one `<dialog>` lightbox that loads that film (WebM where supported, else MP4)
+and starts at the scene picked. Ask Ravnir has its own announcement band below. The pricing page shows the film too. No banner sits above the header: the draft notice is on each legal page, and the launch offer is on the pricing page and the price cards. The live demo
 has its own page, `demo.html` ("Live demo" in the menu): the full demo recording and every tour step with its screenshot.
 
 Icons on the cards and the capabilities list are illustrative 64x64 SVGs (`ART` in `scripts/build_site.py`): a white line drawing
