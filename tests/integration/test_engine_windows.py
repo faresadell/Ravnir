@@ -305,6 +305,18 @@ class Windows(_ti.Investigate):
         self.assertTrue(all(x["explanation"]["catalogued"] for x in f.values()))
         self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("win.")])
 
+    def test_teamviewer_incoming(self):
+        g = "{11111111-2222-3333-4444-555555555555}"
+        d = (f"\r\n111222333\tSupport Desk\t01-03-2024 10:15:00\t01-03-2024 10:45:30\tbob\tRemoteControl\t{g}\t\r\n").encode()
+        ts, rep = self._go(d)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "teamviewer_log")
+        self.assertEqual(ts["e0.windows"]["state"], "completed")
+        f = [x for x in rep["findings"] if x["rule"]]
+        self.assertEqual([(x["rule"], x["basis"][0]["locator"]) for x in f], [("tv_incoming_connection", "line 2")])
+        self.assertTrue(f[0]["explanation"]["catalogued"])
+        tl = [e for e in rep["timeline"] if e["kind"] == "win.teamviewer_incoming"]
+        self.assertEqual([e["when_utc"][:19] for e in tl], ["2024-03-01T10:15:00"])
+
     def test_srum(self):
         rclone = "\\Device\\HarddiskVolume3\\Users\\bob\\Downloads\\rclone.exe"
         svchost = "\\Device\\HarddiskVolume3\\Windows\\System32\\svchost.exe"

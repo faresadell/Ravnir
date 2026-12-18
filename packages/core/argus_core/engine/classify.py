@@ -25,6 +25,7 @@ from .parsers.setupapi import detect as _setupapi_detect
 from .parsers.avlogs import which as _av_which
 from .parsers.pca import which as _pca_which
 from .parsers.pstranscript import detect as _pstx_detect
+from .parsers.teamviewer import which as _tv_which
 
 HEAD_BYTES = 2048
 SECTOR = 512
@@ -32,9 +33,9 @@ _FS_BOOT_MARKS = ((3, 8, b"NTFS    "), (3, 8, b"EXFAT   "), (3, 8, b"MSDOS5.0"),
                   (54, 8, b"FAT12   "))
 EVIDENCE_TYPES = ("pdf", "disk_image", "pcap", "evtx", "registry_hive", "archive", "executable", "sqlite_db", "image", "filesystem_image", "linux_auth_log",
                   "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "cloud_audit_log",
-                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "unknown")
+                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log", "unknown")
 
-WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript")
+WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log")
 LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log")
 DOCUMENT_TYPES = ("pdf", "office_document", "image")
 CLOUD_TYPES = ("cloud_audit_log",)
@@ -117,6 +118,10 @@ def _sig(head: bytes, size: int):
         return "antivirus_log", f"av_{av}", f"antivirus product log ({av}): the first lines all follow that product's documented line layout"
     if (head[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" not in head[:512]) and _pstx_detect(head):
         return "windows_powershell_transcript", "powershell_transcript_header", "PowerShell transcript: a '****' line, a '... PowerShell ... transcript start' title, a 14-digit start time and a PSVersion header key"
+    if (head[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" not in head[:512]) and (tv := _tv_which(head)):
+        return "teamviewer_log", tv, {"teamviewer_incoming": "TeamViewer Connections_incoming.txt: tab-separated partner ID, name, start, end, account, type, GUID",
+                                      "teamviewer_outgoing": "TeamViewer Connections.txt: partner ID, start, end, account, type, GUID columns",
+                                      "teamviewer_app": "TeamViewer application log: 'YYYY/MM/DD HH:MM:SS.mmm pid tid flags message' lines with TeamViewer messages"}[tv]
     if pk := _pca_which(head):
         return "windows_pca_log", pk, "Windows 11 Program Compatibility Assistant log: '|'-separated lines starting with a Windows path and a time (PcaAppLaunchDic) or a time, run status and path (PcaGeneralDb)"
     if head and b"\x00" not in head[:512] and _keys_detect(head):
