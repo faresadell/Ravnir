@@ -561,7 +561,8 @@ try {
     await step("new account changes its password and must sign in again", async () => {
       await login(page, REVIEWER, reviewerPw);
       await page.goto(`${BASE}/account`);
-      await page.getByLabel("Current password").fill(reviewerPw);
+      // By id: the two-factor card on the same page has its own "Current password" field once it loads.
+      await page.locator("#pw-old").fill(reviewerPw);
       await page.getByLabel("New password", { exact: true }).fill(reviewerPw2);
       await page.getByLabel("Repeat new password").fill(reviewerPw2);
       await page.getByRole("button", { name: "Change password" }).click();
