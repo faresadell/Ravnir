@@ -114,7 +114,7 @@ def plan(request: Mapping[str, Any], *, case_id: str, requester_permissions: fro
             if not isinstance(r.get("path", ""), str):
                 raise ValidationError(f"task {node}: bad reference path")
         cond = _check_condition(t.get("condition"), depends)
-        tl = _strs(t.get("tools"), f"task {node} tools", 16)
+        tl = _strs(t.get("tools"), f"task {node} tools", 32)   # a size bound, as for permissions; every tool is still checked against the registry and its grants
         perms = _strs(t.get("permissions"), f"task {node} permissions", 32, PERMISSION_RE)
         nodes.append(node)
         deps[node] = depends

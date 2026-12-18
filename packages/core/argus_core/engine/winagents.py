@@ -31,6 +31,8 @@ from .parsers import avlogs as AV
 from .avlog_rules import run_av as _av_result
 from .parsers import pca as PCA
 from .pca_rules import run_pca as _pca_result
+from .parsers import pstranscript as PST
+from .pstranscript_rules import run_pstranscript as _pstx_result
 from .parsers.linuxart import ips_in, redact
 from .parsers import usnjrnl as UJ
 from .parsers import prefetch as PF
@@ -155,7 +157,10 @@ def register_windows_tools(tools: ToolRegistry, svc: Any) -> None:
              "executed or looked up.", "avlog", MAX_EVTX, AV.parse, "windows.avlog.analyze", False),
             ("windows.pca", "Reads a Windows 11 Program Compatibility Assistant log (PcaAppLaunchDic.txt, PcaGeneralDb0/1.txt): executable paths with "
              "their last launch or compatibility-event time, description, vendor, version and exit message. Nothing is executed.", "pca", MAX_EVTX, PCA.parse,
-             "windows.pca.analyze", False)):
+             "windows.pca.analyze", False),
+            ("windows.pstranscript", "Reads a PowerShell transcript (Start-Transcript or the transcription policy): session headers (start time, user, "
+             "run-as user, machine, host application, process id), commands with their invocation times, pattern classes; command text redacted, "
+             "output counted and not stored. Nothing is executed or decoded.", "pstranscript", MAX_EVTX, PST.parse, "windows.pstranscript.analyze", False)):
         tools.register(ToolSpec(name, name.replace(".", " "), "1.0.0", desc, _IN, _out(key), frozenset({cap}), _guard(make(name, name, key, limit, fn, whole)),
                                 permissions=frozenset({"evidence.open_for_analysis"}), evidence_params=("evidence_id",), timeout_s=120, restrictions={**reg, "max_bytes": limit}))
 
@@ -943,6 +948,12 @@ def run_pca(self, ctx: ExecutionContext) -> Result:
     return _pca_result(ev, out["evidence_sha256"], out["pca"], out["input_truncated"])
 
 
+def run_pstranscript(self, ctx: ExecutionContext) -> Result:
+    ev = ctx.inputs["evidence_id"]
+    out = ctx.tools.invoke("windows.pstranscript", {"evidence_id": ev}).output
+    return _pstx_result(ev, out["evidence_sha256"], out["pstranscript"], out["input_truncated"])
+
+
 def run_pshistory(self, ctx: ExecutionContext) -> Result:
     ev = ctx.inputs["evidence_id"]
     out = ctx.tools.invoke("windows.pshistory", {"evidence_id": ev}).output
@@ -1202,9 +1213,9 @@ def _run_vba(ev, sha, whole, c) -> Result:
     return r
 
 
-WIN_IN = _obj({"evidence_id": _ID, "evidence_type": {"type": "string", "enum": ["evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log"]}}, ["evidence_id", "evidence_type"])
-_RUN = {"evtx": run_evtx, "registry_hive": run_registry, "windows_lnk": run_lnk, "windows_prefetch": run_prefetch, "ntfs_mft": run_mft, "ntfs_usnjrnl": run_usn, "windows_recycle_bin": run_recycle, "windows_scheduled_task": run_task, "ole_compound_file": run_compound, "windows_custom_destinations": run_customdest, "windows_powershell_history": run_pshistory, "ese_database": run_ese, "windows_setupapi_log": run_setupapi, "antivirus_log": run_avlog, "windows_pca_log": run_pca}
-_TOOL = {"evtx": "windows.evtx", "registry_hive": "windows.registry", "windows_lnk": "windows.lnk", "windows_prefetch": "windows.prefetch", "ntfs_mft": "windows.mft", "ntfs_usnjrnl": "windows.usnjrnl", "windows_recycle_bin": "windows.recyclebin", "windows_scheduled_task": "windows.schtask", "ole_compound_file": "windows.compound", "windows_custom_destinations": "windows.customdest", "windows_powershell_history": "windows.pshistory", "ese_database": "windows.ese", "windows_setupapi_log": "windows.setupapi", "antivirus_log": "windows.avlog", "windows_pca_log": "windows.pca"}
+WIN_IN = _obj({"evidence_id": _ID, "evidence_type": {"type": "string", "enum": ["evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript"]}}, ["evidence_id", "evidence_type"])
+_RUN = {"evtx": run_evtx, "registry_hive": run_registry, "windows_lnk": run_lnk, "windows_prefetch": run_prefetch, "ntfs_mft": run_mft, "ntfs_usnjrnl": run_usn, "windows_recycle_bin": run_recycle, "windows_scheduled_task": run_task, "ole_compound_file": run_compound, "windows_custom_destinations": run_customdest, "windows_powershell_history": run_pshistory, "ese_database": run_ese, "windows_setupapi_log": run_setupapi, "antivirus_log": run_avlog, "windows_pca_log": run_pca, "windows_powershell_transcript": run_pstranscript}
+_TOOL = {"evtx": "windows.evtx", "registry_hive": "windows.registry", "windows_lnk": "windows.lnk", "windows_prefetch": "windows.prefetch", "ntfs_mft": "windows.mft", "ntfs_usnjrnl": "windows.usnjrnl", "windows_recycle_bin": "windows.recyclebin", "windows_scheduled_task": "windows.schtask", "ole_compound_file": "windows.compound", "windows_custom_destinations": "windows.customdest", "windows_powershell_history": "windows.pshistory", "ese_database": "windows.ese", "windows_setupapi_log": "windows.setupapi", "antivirus_log": "windows.avlog", "windows_pca_log": "windows.pca", "windows_powershell_transcript": "windows.pstranscript"}
 
 
 class WindowsArtifactsAgent(Agent):

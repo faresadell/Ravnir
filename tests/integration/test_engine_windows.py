@@ -290,6 +290,21 @@ class Windows(_ti.Investigate):
         self.assertTrue(all(x["explanation"]["catalogued"] for x in f.values()))
         self.assertEqual(sorted(e["kind"] for e in rep["timeline"] if e["kind"].startswith("win.pca")), ["win.pca_last_launch", "win.pca_last_launch"])
 
+    def test_powershell_transcript(self):
+        S = "**********************"
+        d = "\r\n".join([S, "Windows PowerShell transcript start", "Start time: 20240301101500", "Username: CORP\\adm", "RunAs User: CORP\\adm",
+                          "Configuration Name: microsoft.powershell", "Machine: SRV01 (Microsoft Windows NT 10.0.17763.0)",
+                          "Host Application: C:\\Windows\\system32\\wsmprovhost.exe -Embedding", "Process ID: 4242", "PSVersion: 5.1.17763.1852", S,
+                          "PS C:\\Users\\adm> Set-MpPreference -DisableRealtimeMonitoring $true", "PS C:\\Users\\adm> Get-Date", "Friday", ""]).encode()
+        ts, rep = self._go(d)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "windows_powershell_transcript")
+        self.assertEqual(ts["e0.windows"]["state"], "completed")
+        f = {x["rule"]: x for x in rep["findings"] if x["rule"]}
+        self.assertEqual(sorted(f), ["pstx_defense_evasion", "pstx_remote_session"])
+        self.assertEqual(f["pstx_defense_evasion"]["basis"][0]["locator"], "line 12")
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in f.values()))
+        self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("win.")])
+
     def test_srum(self):
         rclone = "\\Device\\HarddiskVolume3\\Users\\bob\\Downloads\\rclone.exe"
         svchost = "\\Device\\HarddiskVolume3\\Windows\\System32\\svchost.exe"
