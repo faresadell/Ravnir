@@ -67,6 +67,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_usbdevices.py"
           python3 -I -m unittest discover -s tests/unit -p "test_winfirewall.py"
           python3 -I -m unittest discover -s tests/unit -p "test_avlogs.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_pca.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -258,6 +259,13 @@ jobs:
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/av/$f" "https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/$f"
           done
           ARGUS_AV_SAMPLES="$RUNNER_TEMP/av" python3 -I -m unittest discover -s tests/unit -p "test_avlogs.py" -v
+      - name: Real Windows 11 PCA logs (plaso test data, Apache-2.0; checked against pinned sha256s and plaso's own parser-test values, never committed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pca"
+          for f in PcaAppLaunchDic.txt PcaGeneralDb0.txt; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/pca/$f" "https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/$f"
+          done
+          ARGUS_PCA_SAMPLES="$RUNNER_TEMP/pca" python3 -I -m unittest discover -s tests/unit -p "test_pca.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM

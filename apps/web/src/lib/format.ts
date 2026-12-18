@@ -170,6 +170,7 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   web_access_log: "web server access log",
   windows_setupapi_log: "Windows SetupAPI device-install log",
   antivirus_log: "antivirus product log",
+  windows_pca_log: "Windows 11 Program Compatibility Assistant log",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",

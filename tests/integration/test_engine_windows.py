@@ -278,6 +278,18 @@ class Windows(_ti.Investigate):
         self.assertEqual(sorted(e["kind"] for e in rep["timeline"] if e["kind"].startswith("av.")), ["av.web_block", "av.web_block"])
         self.assertNotIn("SECRETQ", repr(rep))
 
+    def test_pca_launch_log(self):
+        d = ("C:\\Program Files\\Mozilla Firefox\\firefox.exe|2024-03-01 09:00:00.120\r\n"
+             "C:\\Users\\bob\\Downloads\\PsExec64.exe|2024-03-01 10:15:42.007\r\n").encode("utf-16-le")
+        ts, rep = self._go(d)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "windows_pca_log")
+        self.assertEqual(ts["e0.windows"]["state"], "completed")
+        f = {x["rule"]: x for x in rep["findings"] if x["rule"]}
+        self.assertEqual(sorted(f), ["pca_dual_use_tool", "pca_execution_suspect_path"])
+        self.assertEqual(f["pca_dual_use_tool"]["basis"][0]["locator"], "line 2")
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in f.values()))
+        self.assertEqual(sorted(e["kind"] for e in rep["timeline"] if e["kind"].startswith("win.pca")), ["win.pca_last_launch", "win.pca_last_launch"])
+
     def test_srum(self):
         rclone = "\\Device\\HarddiskVolume3\\Users\\bob\\Downloads\\rclone.exe"
         svchost = "\\Device\\HarddiskVolume3\\Windows\\System32\\svchost.exe"
