@@ -21,6 +21,7 @@ from .parsers.persist import detect_keys as _keys_detect
 from .parsers.persist import detect_unit as _unit_detect
 from .parsers.utmp import detect as _utmp_detect
 from .parsers.webaccess import detect as _web_detect
+from .parsers.setupapi import detect as _setupapi_detect
 
 HEAD_BYTES = 2048
 SECTOR = 512
@@ -28,9 +29,9 @@ _FS_BOOT_MARKS = ((3, 8, b"NTFS    "), (3, 8, b"EXFAT   "), (3, 8, b"MSDOS5.0"),
                   (54, 8, b"FAT12   "))
 EVIDENCE_TYPES = ("pdf", "disk_image", "pcap", "evtx", "registry_hive", "archive", "executable", "sqlite_db", "image", "filesystem_image", "linux_auth_log",
                   "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "cloud_audit_log",
-                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "unknown")
+                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "unknown")
 
-WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database")
+WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log")
 LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log")
 DOCUMENT_TYPES = ("pdf", "office_document", "image")
 CLOUD_TYPES = ("cloud_audit_log",)
@@ -107,6 +108,8 @@ def _sig(head: bytes, size: int):
         return "image", "image_magic", "JPEG or PNG signature"
     if size >= 1082 and len(head) >= 1082 and head[1080:1082] == b"\x53\xef":
         return "filesystem_image", "ext_superblock_magic", "ext2/3/4 superblock magic 0xEF53 at offset 1080"
+    if (head[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" not in head[:512]) and _setupapi_detect(head):
+        return "windows_setupapi_log", "setupapi_log", "SetupAPI text log: '[Device Install Log]'/'[SetupAPI Log]' header with '[BeginLog]' or '>>>  [' section lines"
     if head and b"\x00" not in head[:512] and _keys_detect(head):
         return "ssh_authorized_keys", "authorized_keys_lines", "SSH public key line(s) whose base64 decodes to a blob naming the same key type"
     if head and b"\x00" not in head[:512] and _unit_detect(head):

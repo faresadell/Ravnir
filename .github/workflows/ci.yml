@@ -63,6 +63,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_launchd.py"
           python3 -I -m unittest discover -s tests/unit -p "test_persist.py"
           python3 -I -m unittest discover -s tests/unit -p "test_webaccess.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_setupapi.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -238,6 +239,11 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/nginx-access.log" https://raw.githubusercontent.com/elastic/beats/8a1683ba9a536a04f010145592de16a2873f4b77/filebeat/module/nginx/access/test/access.log
           echo "95d0240e260fe7ee0526b39281cbb315e4d7f7a1da3cc8d4141bc88a4b3f8120  $RUNNER_TEMP/nginx-access.log" | sha256sum -c -
           ARGUS_WEBLOG_SAMPLE="$RUNNER_TEMP/nginx-access.log" python3 -I -m unittest discover -s tests/unit -p "test_webaccess.py" -v
+      - name: Real SetupAPI log (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own parser-test values, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/setupapi.dev.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/setupapi.dev.log
+          echo "77518a7e8f825ef19323e2ab5ab83ad74ee93ae4c91c4a7ffca05930065ea013  $RUNNER_TEMP/setupapi.dev.log" | sha256sum -c -
+          ARGUS_SETUPAPI_SAMPLE="$RUNNER_TEMP/setupapi.dev.log" python3 -I -m unittest discover -s tests/unit -p "test_setupapi.py" -v
       - name: Real-data and reference tests
         env:
           ARGUS_EVTX_DATASET: ${{ runner.temp }}/evtx

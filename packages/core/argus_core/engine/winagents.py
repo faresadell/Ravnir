@@ -25,6 +25,8 @@ from .parsers import jumplist as JL
 from .parsers import ovba as OV
 from .parsers import recyclebin as RB
 from .parsers import schtask as ST
+from .parsers import setupapi as SA
+from .setupapi_rules import run_setupapi as _setupapi_result
 from .parsers.linuxart import ips_in, redact
 from .parsers import usnjrnl as UJ
 from .parsers import prefetch as PF
@@ -140,7 +142,10 @@ def register_windows_tools(tools: ToolRegistry, svc: Any) -> None:
             ("windows.ese", "Opens an Extensible Storage Engine database read-only (pages, catalog, records; transaction logs not applied) and decides its "
              "kind from its tables; SRUM (SRUDB.dat) is summarised: network bytes and resource usage per application and user; WebCache (WebCacheV01.dat): "
              "browsing history, downloads and cookie domains, URL query strings removed.", "ese", MAX_MFT, EK.parse,
-             "windows.ese.analyze", True)):
+             "windows.ese.analyze", True),
+            ("windows.setupapi", "Reads a SetupAPI text log (setupapi.dev.log / setupapi.setup.log): device and driver install sections with local times, "
+             "exit status, warning/error counts; device instance ids decoded (USB storage vendor/product/serial, VID/PID). Nothing is resolved.",
+             "setupapi", MAX_EVTX, SA.parse, "windows.setupapi.analyze", False)):
         tools.register(ToolSpec(name, name.replace(".", " "), "1.0.0", desc, _IN, _out(key), frozenset({cap}), _guard(make(name, name, key, limit, fn, whole)),
                                 permissions=frozenset({"evidence.open_for_analysis"}), evidence_params=("evidence_id",), timeout_s=120, restrictions={**reg, "max_bytes": limit}))
 
@@ -870,6 +875,12 @@ PSHIST_TEXT = {"credential_access": "credential theft (LSASS dumps, SAM/SECURITY
 PSHIST_CONF = {"high": 0.7, "medium": 0.55, "low": 0.4}
 
 
+def run_setupapi(self, ctx: ExecutionContext) -> Result:
+    ev = ctx.inputs["evidence_id"]
+    out = ctx.tools.invoke("windows.setupapi", {"evidence_id": ev}).output
+    return _setupapi_result(ev, out["evidence_sha256"], out["setupapi"], out["input_truncated"])
+
+
 def run_pshistory(self, ctx: ExecutionContext) -> Result:
     ev = ctx.inputs["evidence_id"]
     out = ctx.tools.invoke("windows.pshistory", {"evidence_id": ev}).output
@@ -1129,14 +1140,14 @@ def _run_vba(ev, sha, whole, c) -> Result:
     return r
 
 
-WIN_IN = _obj({"evidence_id": _ID, "evidence_type": {"type": "string", "enum": ["evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database"]}}, ["evidence_id", "evidence_type"])
-_RUN = {"evtx": run_evtx, "registry_hive": run_registry, "windows_lnk": run_lnk, "windows_prefetch": run_prefetch, "ntfs_mft": run_mft, "ntfs_usnjrnl": run_usn, "windows_recycle_bin": run_recycle, "windows_scheduled_task": run_task, "ole_compound_file": run_compound, "windows_custom_destinations": run_customdest, "windows_powershell_history": run_pshistory, "ese_database": run_ese}
-_TOOL = {"evtx": "windows.evtx", "registry_hive": "windows.registry", "windows_lnk": "windows.lnk", "windows_prefetch": "windows.prefetch", "ntfs_mft": "windows.mft", "ntfs_usnjrnl": "windows.usnjrnl", "windows_recycle_bin": "windows.recyclebin", "windows_scheduled_task": "windows.schtask", "ole_compound_file": "windows.compound", "windows_custom_destinations": "windows.customdest", "windows_powershell_history": "windows.pshistory", "ese_database": "windows.ese"}
+WIN_IN = _obj({"evidence_id": _ID, "evidence_type": {"type": "string", "enum": ["evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log"]}}, ["evidence_id", "evidence_type"])
+_RUN = {"evtx": run_evtx, "registry_hive": run_registry, "windows_lnk": run_lnk, "windows_prefetch": run_prefetch, "ntfs_mft": run_mft, "ntfs_usnjrnl": run_usn, "windows_recycle_bin": run_recycle, "windows_scheduled_task": run_task, "ole_compound_file": run_compound, "windows_custom_destinations": run_customdest, "windows_powershell_history": run_pshistory, "ese_database": run_ese, "windows_setupapi_log": run_setupapi}
+_TOOL = {"evtx": "windows.evtx", "registry_hive": "windows.registry", "windows_lnk": "windows.lnk", "windows_prefetch": "windows.prefetch", "ntfs_mft": "windows.mft", "ntfs_usnjrnl": "windows.usnjrnl", "windows_recycle_bin": "windows.recyclebin", "windows_scheduled_task": "windows.schtask", "ole_compound_file": "windows.compound", "windows_custom_destinations": "windows.customdest", "windows_powershell_history": "windows.pshistory", "ese_database": "windows.ese", "windows_setupapi_log": "windows.setupapi"}
 
 
 class WindowsArtifactsAgent(Agent):
     spec = AgentSpec("windows.artifacts.agent", "Windows Artifacts Agent", "1.0.0",
-                     "Analyses Windows EVTX logs, registry hives (autoruns, Amcache, ShimCache), LNK shortcuts, Prefetch files and extracted $MFT and $UsnJrnl files with deterministic, hedged rules; read-only, nothing is executed.",
+                     "Analyses Windows EVTX logs, registry hives (autoruns, Amcache, ShimCache), LNK shortcuts, Prefetch files, extracted $MFT and $UsnJrnl files and SetupAPI device-install logs with deterministic, hedged rules; read-only, nothing is executed.",
                      (CapabilitySpec("windows.artifacts.analyze", "Normalised observations, timeline and rule-based findings from one Windows artifact", WIN_IN, SUM_OUT, timeout_s=600),),
                      frozenset({f"tool.invoke:{t}" for t in _TOOL.values()} | {"tool.invoke:windows.sigma", "evidence.open_for_analysis"}))
 

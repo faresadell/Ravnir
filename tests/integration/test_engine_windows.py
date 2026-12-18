@@ -222,6 +222,21 @@ class Windows(_ti.Investigate):
         _, rep = self._go(b"Get-Process\nGet-Service\nGet-ChildItem C:\\Temp\nSet-Location C:\\\nGet-Date\n")
         self.assertEqual([x["rule"] for x in rep["findings"] if x["rule"]], [])
 
+    def test_setupapi_device_log(self):
+        import setupapifix as SF
+        d = SF.log(SF.section("Device Install (Hardware initiated)", SF.USB),
+                   SF.section("Setup Import Driver Package", "C:\\Users\\bob\\Downloads\\drv\\gdrv.inf"),
+                   SF.section("Device Install (Hardware initiated)", SF.MOUSE))
+        ts, rep = self._go(d)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "windows_setupapi_log")
+        self.assertEqual(ts["e0.windows"]["state"], "completed")
+        f = {x["rule"]: x for x in rep["findings"] if x["rule"]}
+        self.assertEqual(sorted(f), ["setupapi_driver_user_path", "setupapi_removable_device"])
+        self.assertEqual(f["setupapi_removable_device"]["basis"][0]["locator"], "line 12")
+        self.assertIn("SanDisk Cruzer Blade", f["setupapi_removable_device"]["title"])
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in f.values()))
+        self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("win.")])
+
     def test_srum(self):
         rclone = "\\Device\\HarddiskVolume3\\Users\\bob\\Downloads\\rclone.exe"
         svchost = "\\Device\\HarddiskVolume3\\Windows\\System32\\svchost.exe"

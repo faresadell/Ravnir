@@ -168,6 +168,7 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   ssh_authorized_keys: "SSH authorized_keys",
   systemd_unit: "systemd unit file",
   web_access_log: "web server access log",
+  windows_setupapi_log: "Windows SetupAPI device-install log",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",
