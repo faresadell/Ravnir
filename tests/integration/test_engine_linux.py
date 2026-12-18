@@ -197,6 +197,22 @@ class Linux(_td.Documents):
         self.assertIn("2026-10-10T20:55:36", repr([t["when_utc"] for t in rep["timeline"]]))
         self.assertNotIn("SECRET", repr(rep))
 
+    def test_package_logs(self):
+        dpkg = (b"2026-03-01 09:00:01 install hydra:amd64 <none> 9.4-1\n2026-03-01 09:00:04 status installed hydra:amd64 9.4-1\n"
+                b"2026-03-01 09:06:00 remove auditd:amd64 1:3.0.7-1build1 <none>\n")
+        apt = (b"Start-Date: 2026-03-02  10:00:00\nCommandline: apt-get install -y chisel\nRequested-By: mallory (1001)\n"
+               b"Install: chisel:amd64 (1.7.7-1)\nEnd-Date: 2026-03-02  10:00:05\n")
+        ts, rep = self._go(dpkg, apt)
+        self.assertEqual([ts[f"e{i}.classify"]["result"]["result"]["output"]["evidence_type"] for i in range(2)], ["linux_package_log"] * 2)
+        self.assertEqual([ts[f"e{i}.authlog"]["state"] for i in range(2)], ["completed"] * 2)
+        rules = sorted(f["rule"] for f in rep["findings"] if f["rule"])
+        self.assertEqual(rules, ["pkg_offensive_tool_installed", "pkg_offensive_tool_installed", "pkg_security_tool_removed"])
+        self.assertTrue(all(f["explanation"]["catalogued"] for f in rep["findings"] if f["rule"]))
+        ch = next(f for f in rep["findings"] if "chisel" in f["title"])
+        self.assertEqual(ch["basis"][0]["locator"], "line 4")
+        self.assertIn("mallory", ch["title"])
+        self.assertEqual([t for t in rep["timeline"] if t["kind"].startswith("linux.package")], [])   # local times are not put on the UTC timeline
+
     def test_network_connections_snapshot(self):
         import json
 

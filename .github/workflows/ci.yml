@@ -71,6 +71,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_pca.py"
           python3 -I -m unittest discover -s tests/unit -p "test_pstranscript.py"
           python3 -I -m unittest discover -s tests/unit -p "test_teamviewer.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_pkglog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -290,6 +291,13 @@ jobs:
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/tv/$f" "https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/teamviewer/$f"
           done
           ARGUS_TEAMVIEWER_SAMPLES="$RUNNER_TEMP/tv" python3 -I -m unittest discover -s tests/unit -p "test_teamviewer.py" -v
+      - name: Real dpkg.log and apt history.log (plaso test data, Apache-2.0; checked against pinned sha256s and plaso's own parser-test values, never committed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkg"
+          for f in dpkg.log apt_history.log; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/pkg/$f" "https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/$f"
+          done
+          ARGUS_PKGLOG_SAMPLES="$RUNNER_TEMP/pkg" python3 -I -m unittest discover -s tests/unit -p "test_pkglog.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM
