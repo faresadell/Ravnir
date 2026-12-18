@@ -1,25 +1,40 @@
 # Website
 
-`scripts/build_site.py` builds the public website from `site/` into `dist/site/`. The output is static HTML with one stylesheet and one
-self-hosted typeface (Archivo, SIL OFL 1.1). It has no JavaScript, no cookies, no fonts or analytics from third parties, and a
-Content-Security-Policy that allows only its own stylesheet, images and font.
+`scripts/build_site.py` builds the public website from `site/` into `dist/site/`. The output is static HTML with one stylesheet, one
+self-hosted typeface (Archivo, SIL OFL 1.1), self-hosted videos and two small first-party scripts (`site.js`, `intro.js`). It has no
+cookies, no storage, no third-party fonts, scripts or analytics, and a Content-Security-Policy that allows only its own scripts,
+stylesheet, images, media and font. Every page reads correctly without JavaScript.
 
 ## Design
 
-The layout follows the conventions of enterprise security sites (reviewed on crowdstrike.com and elastic.co on 2026-12-18; splunk.com
-refused automated browsers): white pages, a black hero block with rounded corners, a single brand colour (red, `#e3141b`), centred
-section headings that set a light line over a bold line, a tabbed capability section with the active tab as a filled pill, dark
-cards, and a ticker of facts. Nothing is copied: no logos, images, text or code from those sites.
+Palette ("flare"): navy night `#050816` / `#0a1030` / `#111a44`, and one warm gradient, amber `#FFB13B` to flame `#FF6B35` to rose
+`#E5265C`. The logo is the split V: a white bar and a flare bar. The web console uses the same palette.
 
-Motion is CSS only and stops under `prefers-reduced-motion`:
+The home page, in order:
 
-- the hero case illustration plays once on load (hash reveal, verification, findings arriving);
-- the fact ticker scrolls and pauses on hover;
-- tabs and cards respond to the visitor.
+1. **Entry intro** (3D, about 3.5 s): the mark flies in from depth and settles, the name rises letter by letter over a moving
+   perspective grid, then the overlay clears. `intro.js` runs before the first paint and plays it only for a visitor arriving from
+   outside the site: not when moving between our pages, reloading, going back, opening an anchor link, or with reduced motion. It
+   uses only `document.referrer` (the site sends a referrer to itself only, `Referrer-Policy: same-origin`) and the navigation type;
+   nothing is stored. It can be skipped with the button, a click or Escape, and removes itself after 6 s whatever happens.
+2. **Hero** with a looping background video (`hero.mp4`/`.webm`, rendered procedurally, no stock footage) and a pause button.
+3. **Live demo**: a one-minute film that plays by itself while on screen, loops, and pauses off screen. It tilts up in 3D as it
+   scrolls into view. Every product frame is a real screen recording; see "Demo film" below.
+4. Interactive tour (ten real screenshots, auto-advancing), platform rings, capability tabs with screenshots, figures, security,
+   pricing teaser, what's new, honest limits, call to action.
 
-The tabs are radio inputs and labels, so they work without scripts and with the keyboard. The hero case is labelled as an
-illustration with example data. The ticker uses only statements from verified claims. There is no customer-logo row, because there
-are no customers to show yet. The row lists the evidence types instead.
+Motion stops under `prefers-reduced-motion`: no intro, no autoplay (the film shows its controls), no tilt.
+
+## Demo film
+
+1. `E2E_SCRIPT=$PWD/apps/web/e2e/demo.record.mjs E2E_SHOTS=out bash scripts/e2e_web.sh` starts a real stack (API, engine runner,
+   console) and drives a full case on synthetic evidence. It writes the screen recording, ten tour screenshots and `marks.json`
+   (when each step starts).
+2. `python3 scripts/demo_film.py out master.mp4` cuts the recording into chapters, speeds long waits up (at most 4x), places the
+   screen in a 3D camera move, and adds a caption per chapter, the title card and the end card. It adds nothing to the product
+   frames.
+3. Encode for the site: `ffmpeg -i master.mp4 -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart -an
+   site/assets/media/demo.mp4` and `-c:v libvpx-vp9 -crf 40 -b:v 0 -an site/assets/media/demo.webm`.
 
 ```
 python3 scripts/build_site.py                                              # preview build, with a "Preview build" banner
@@ -58,8 +73,13 @@ placeholder link.
 
 ## Pricing
 
-`pricing_mode` is `contact` (the owner's decision): plans are described and prices are quoted on request. Public prices are refused
-until they are decided and implemented.
+`pricing_mode` is `public`: prices per examiner per month from `site/site.json`, with a monthly/annual switch. A
+`launch_discount_percent` (integer, 0 to 90) shows the list price struck through and the launch price; `trial_days` sets the free
+trial (14). The build refuses a discount outside that range, a non-positive price, or an annual price above the monthly one.
+Online checkout is not open: "Buy" leads to the contact page with the plan filled in. `contact` mode (no prices) is still supported.
+
+Current proposal (list, monthly / annual billing, per examiner per month; launch price at 40% off in brackets): Individual 59 / 49
+(35 / 29), Professional 119 / 99 (71 / 59), Team 107 / 89 (64 / 53), Enterprise on request.
 
 ## Hosting
 
@@ -69,9 +89,9 @@ The site is hosted on Vercel, connected to the GitHub repository. `vercel.json` 
 - serves `dist/site`;
 - sets these response headers, because a `<meta>` policy cannot set them:
 
-- `Content-Security-Policy: frame-ancestors 'none'`
+- `Content-Security-Policy` (the same policy as the pages, plus `frame-ancestors 'none'`)
 - `X-Content-Type-Options: nosniff`
-- `Referrer-Policy: no-referrer`
+- `Referrer-Policy: same-origin` (no referrer to any other site)
 - `Strict-Transport-Security`
 - `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Frame-Options: DENY`
 
@@ -86,8 +106,9 @@ details, reviewed legal texts and a release manifest. The domain comes later; th
 - an unverified, missing or ambiguous row is refused;
 - an unknown ledger status is refused;
 - HTML is escaped;
-- pages make no remote references and contain no scripts;
+- pages make no remote references, and the only scripts are `site.js` and `intro.js` loaded from files (no inline code);
 - the release gate;
-- public pricing is refused.
+- launch prices are computed from the list price, and invalid prices or discounts are refused;
+- the intro is only on the home page, honours reduced motion and uses no storage, cookies or network.
 
-The pages were also loaded in Chromium with every non-local request recorded. There were none, and the console showed no errors.
+The pages were also loaded in Chromium: no non-local requests, no console errors; the intro played on a direct visit and not after\ninternal navigation, and the demo film was playing once on screen.

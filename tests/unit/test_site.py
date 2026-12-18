@@ -44,6 +44,8 @@ class Site(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pages = B.Site(cfg(), claims, rows).build(Path(d))
             self.assertIn("legal/terms.html", pages)
+            self.assertIn("trial.html", pages)
+            self.assertTrue(Path(d, "site.js").is_file() and Path(d, "intro.js").is_file())
             limits = Path(d, "limits.html").read_text()
             self.assertIn("Beta half", limits)
             self.assertIn("Gamma", limits)
@@ -57,7 +59,11 @@ class Site(unittest.TestCase):
             for p in Path(d).rglob("*.html"):
                 t = p.read_text()
                 self.assertIn("Content-Security-Policy", t)
-                self.assertNotIn("<script", t)
+                # Only the site's own scripts, loaded from files: no inline code, nothing remote.
+                for tag in re.findall(r"<script[^>]*>.*?</script>", t, re.S):
+                    self.assertRegex(tag, r'^<script src="(\.\./)*(site|intro)\.js"( defer)?></script>$', p.name)
+                self.assertIn("script-src 'self'", t)
+                self.assertIn("media-src 'self'", t)
                 self.assertFalse(re.search(r'(src|href)="(https?:)?//', t), f"{p.name} references a remote resource")
 
     def test_legal_drafts_are_marked_until_reviewed_and_tokens_resolve(self):
@@ -96,7 +102,9 @@ class Site(unittest.TestCase):
             h = {x["key"]: x["value"] for x in v["headers"][0]["headers"]}
             self.assertIn("frame-ancestors 'none'", h["Content-Security-Policy"])
             self.assertEqual(h["X-Content-Type-Options"], "nosniff")
-            self.assertEqual(h["Referrer-Policy"], "no-referrer")
+            self.assertEqual(h["Referrer-Policy"], "same-origin")      # the home-page intro tells internal from outside arrivals
+            for d_ in ("script-src 'self'", "media-src 'self'", "default-src 'none'"):
+                self.assertIn(d_, h["Content-Security-Policy"])
             self.assertIn("max-age=", h["Strict-Transport-Security"])
 
     def test_download_lists_only_manifest_files_per_platform(self):
@@ -129,10 +137,32 @@ class Site(unittest.TestCase):
             with self.assertRaises(B.SiteError):
                 B.check_release(ok, bad)
 
-    def test_public_pricing_is_refused_until_implemented(self):
-        with self.assertRaises(B.SiteError):
-            B.Site(cfg(pricing_mode="public"), [], []).pricing()
+    def test_public_prices_launch_discount_and_validation(self):
+        plans = [{"id": "a", "name": "A", "price": {"monthly": 59, "annual": 49}}, {"id": "e", "name": "E"}]
+        p = B.Site(cfg(plans=plans, launch_discount_percent=40), [], []).prices()
+        self.assertEqual(p[0]["now"], {"monthly": 35, "annual": 29})
+        self.assertEqual(p[0]["list"], {"monthly": 59, "annual": 49})
+        self.assertTrue(p[1]["custom"])
+        for bad in ({"launch_discount_percent": 95}, {"launch_discount_percent": "40"},
+                    {"plans": [{"id": "a", "name": "A", "price": {"monthly": 49, "annual": 59}}]},
+                    {"plans": [{"id": "a", "name": "A", "price": {"monthly": 0, "annual": 0}}]}):
+            with self.assertRaises(B.SiteError, msg=str(bad)):
+                B.Site(cfg(**bad), [], []).prices()
 
+    def test_home_intro_only_on_the_home_page_and_skippable(self):
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
+            index = Path(d, "index.html").read_text()
+            self.assertIn('<script src="intro.js"></script>', index)
+            self.assertIn('class="intro-skip"', index)
+            self.assertIn("autoplay muted loop playsinline", index)      # the demo film plays on its own
+            for other in ("pricing.html", "trial.html", "legal/terms.html"):
+                t = Path(d, other).read_text()
+                self.assertNotIn("intro.js", t)
+                self.assertNotIn('class="intro"', t)
+            js = Path(d, "intro.js").read_text()
+            self.assertIn("prefers-reduced-motion", js)
+            self.assertNotRegex(js, r"localStorage|sessionStorage|document\.cookie|fetch\(")
 
 if __name__ == "__main__":
     unittest.main()

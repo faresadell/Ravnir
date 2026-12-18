@@ -57,8 +57,10 @@ const browser = await playwright.chromium.launch(launch);
 const consoleErrors = [];
 const expectedFailures = new Set(); // URLs of deliberate negative checks (401/403/404 expected)
 
-async function newPage() {
+async function newPage({ tour = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  // The getting-started tour opens on a user's first sign-in; it has its own step, and is marked seen elsewhere.
+  if (!tour) await ctx.addInitScript((users) => { try { users.forEach((u) => localStorage.setItem(`ravnir.guide.v1.${u}`, "seen")); } catch { /* sandboxed frame (report preview): no storage */ } }, [ADMIN_USER, EXAMINER_USER, REVIEWER]);
   const page = await ctx.newPage();
   page.on("console", (m) => m.type() === "error" && !expectedFailures.has(m.location()?.url || "") && consoleErrors.push(`${page.url()}: ${m.text()}`));
   page.on("pageerror", (e) => consoleErrors.push(`${page.url()}: ${e.message}`));
@@ -244,6 +246,42 @@ try {
     await step("admin is refused case content by the API (separation of duties)", async () => {
       const r = await inPage(page, `${BASE}/api/v1/engine/agents`, { expectFailure: true });
       expect(r.status === 403, `status ${r.status}`);
+    });
+    await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- getting-started tour
+  {
+    const { ctx, page } = await newPage({ tour: true });
+    await step("getting-started tour opens on first sign-in, walks the console, and stays closed afterwards", async () => {
+      await login(page, EXAMINER_USER, EXAMINER_PW);
+      const dlg = page.getByRole("dialog", { name: "Welcome to Ravnir" });
+      await dlg.waitFor({ timeout: 10000 });
+      await page.getByRole("button", { name: "Start the tour" }).click();
+      const seen = [];
+      for (let k = 0; k < 20; k++) {
+        const title = (await page.locator("#guide-title").textContent()) || "";
+        seen.push(title);
+        if (title === "Cases" || title === "How a case is worked") {
+          await page.waitForTimeout(600);                    // let the spotlight and card settle
+          await shot(page, title === "Cases" ? "04b-tour-cases" : "04b-tour-flow");
+        }
+        if (title === "You are ready") break;
+        await page.getByRole("button", { name: "Next" }).click();
+      }
+      for (const t of ["Dashboard", "Cases", "How a case is worked", "Incidents", "Threat hunting", "Licence", "You are ready"])
+        if (!seen.includes(t)) throw new Error(`tour skipped "${t}": ${seen.join(" > ")}`);
+      await page.waitForTimeout(600);
+      await shot(page, "04b-tour-done");
+      await page.getByRole("link", { name: "Go to cases" }).click();
+      await page.waitForURL(/\/cases$/, { timeout: 10000 });
+      await page.reload();
+      await page.waitForTimeout(800);
+      if (await page.locator(".guide").count()) throw new Error("tour reopened after it was finished");
+      await page.getByRole("button", { name: "Guide" }).click();
+      await page.getByRole("dialog", { name: "Welcome to Ravnir" }).waitFor({ timeout: 5000 });
+      await page.keyboard.press("Escape");
+      if (await page.locator(".guide").count()) throw new Error("Escape did not close the tour");
     });
     await ctx.close();
   }

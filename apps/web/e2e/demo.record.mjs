@@ -3,7 +3,7 @@
 // created, SYNTHETIC evidence (scripts/synthetic_evidence.py) is ingested and hashed, and the investigation runs on the engine runner.
 // Output (E2E_SHOTS): demo.webm (raw screen recording) and tour-*.png (viewport screenshots for the interactive tour).
 import { createRequire } from "node:module";
-import { readFileSync, mkdirSync, renameSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, renameSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
@@ -25,20 +25,26 @@ const W = 1440, H = 900;
 
 const browser = await playwright.chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: RAW, size: { width: W, height: H } } });
+// The getting-started tour is shown separately; the walkthrough starts with it already seen.
+await ctx.addInitScript((u) => { try { localStorage.setItem(`ravnir.guide.v1.${u}`, "seen"); } catch { /* sandboxed frame */ } }, USER);
 // A visible pointer, so viewers can follow what is clicked (the recording does not show the system cursor).
 await ctx.addInitScript(() => {
   addEventListener("DOMContentLoaded", () => {
     const c = document.createElement("div");
     Object.assign(c.style, { position: "fixed", left: "0", top: "0", width: "22px", height: "22px", marginLeft: "-11px", marginTop: "-11px",
-      borderRadius: "50%", background: "rgba(227,20,27,.35)", border: "2px solid #e3141b", zIndex: "2147483647", pointerEvents: "none",
+      borderRadius: "50%", background: "rgba(255,107,53,.35)", border: "2px solid #ff6b35", zIndex: "2147483647", pointerEvents: "none",
       transition: "transform .12s ease", transform: `translate(${window.__cx || 720}px, ${window.__cy || 450}px)` });
     document.body.appendChild(c);
     addEventListener("mousemove", (e) => { window.__cx = e.clientX; window.__cy = e.clientY; c.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; });
-    addEventListener("mousedown", () => (c.style.background = "rgba(227,20,27,.8)"));
-    addEventListener("mouseup", () => (c.style.background = "rgba(227,20,27,.35)"));
+    addEventListener("mousedown", () => (c.style.background = "rgba(255,107,53,.85)"));
+    addEventListener("mouseup", () => (c.style.background = "rgba(255,107,53,.35)"));
   });
 });
 const page = await ctx.newPage();
+// Chapter marks (seconds into the recording), for cutting the promo edit.
+const t0 = Date.now();
+const marks = [];
+const mark = (id) => marks.push({ id, t: (Date.now() - t0) / 1000 });
 const pause = (ms) => page.waitForTimeout(ms);
 let last = { x: W / 2, y: H / 2 };
 
@@ -71,6 +77,7 @@ async function tour(name) {
 }
 
 // 1. Sign in
+mark("step1");
 await page.goto(`${BASE}/login`);
 await pause(900);
 await type(page.getByLabel("Username"), USER);
@@ -83,6 +90,7 @@ await pause(1500);
 await tour("dashboard");
 
 // 2. New case
+mark("step2");
 await click(page.getByRole("link", { name: "Cases" }).first());
 await page.waitForURL(/\/cases$/);
 await pause(700);
@@ -95,6 +103,7 @@ const caseUrl = page.url();
 await pause(1400);
 
 // 3. Ingest evidence: hashed while it streams in, original stored read-only
+mark("step3");
 await click(page.getByRole("link", { name: /^Evidence/ }).first());
 await page.waitForURL(/\/evidence$/);
 for (const f of ["synthetic-sysmon.evtx", "synthetic-auth.log", "synthetic-injector.exe"]) {
@@ -109,6 +118,7 @@ await pause(1000);
 await tour("evidence");
 
 // 4. Integrity check on one item
+mark("step4");
 await click(page.getByRole("link", { name: "synthetic-sysmon.evtx" }).first());
 await page.waitForURL(/\/evidence\/[^/]+$/);
 await pause(900);
@@ -118,6 +128,7 @@ await pause(1600);
 await tour("integrity");
 
 // 5. Run an investigation over everything
+mark("step5");
 await page.goto(`${caseUrl}/investigations`);
 await pause(900);
 for (const f of ["synthetic-sysmon.evtx", "synthetic-auth.log", "synthetic-injector.exe"]) {
@@ -139,6 +150,7 @@ await pause(1500);
 await tour("investigation");
 
 // 6. Detections: Sigma and static executable analysis
+mark("step6");
 await click(page.getByRole("tab", { name: /Detections/ }));
 await page.getByText("PowerShell started with an encoded command").first().waitFor({ timeout: 10000 });
 await pause(800);
@@ -148,6 +160,7 @@ await tour("detections");
 await scrollBy(-420);
 
 // 7. Findings, each with its basis
+mark("step7");
 await click(page.getByRole("tab", { name: /^Findings/ }));
 await pause(900);
 const first = page.locator(".card button[aria-expanded]").first();
@@ -156,11 +169,13 @@ await pause(1600);
 await tour("findings");
 
 // 8. Timeline
+mark("step8");
 await click(page.getByRole("tab", { name: /^Timeline/ }));
 await pause(1800);
 await tour("timeline");
 
 // 9. Report with its SHA-256
+mark("step9");
 await click(page.getByRole("tab", { name: /^Report/ }));
 await page.getByText("Report SHA-256").waitFor({ timeout: 15000 });
 await pause(1000);
@@ -168,16 +183,53 @@ await tour("report");
 await scrollBy(700, 50);
 await pause(1200);
 
-// 10. Threat hunting and incidents
+// 10. Threat hunting: a library hunt over the case's recorded events
+mark("step10");
+const CASE = "IR-2041 Suspicious PowerShell on a finance laptop";
 await click(page.getByRole("link", { name: "Threat hunting" }).first());
-await pause(1800);
+await page.waitForURL(/\/hunts$/);
+await pause(700);
+await click(page.getByRole("button", { name: "New hunt" }));
+await page.getByLabel("Case", { exact: true }).selectOption({ label: CASE });
+await pause(400);
+await page.getByLabel("Library hunt").selectOption({ label: "Local account created (T1136.001)" });
+await pause(700);
+await click(page.getByRole("button", { name: "Create hunt" }));
+await page.waitForURL(/\/hunts\/[^/]+$/, { timeout: 15000 });
+await pause(600);
+await click(page.getByRole("button", { name: "Run hunt" }));
+await page.locator("[data-run-status]").first().waitFor({ timeout: 15000 });
+await pause(1600);
 await tour("hunting");
-await click(page.getByRole("link", { name: "Incidents" }).first());
-await pause(1800);
-await tour("incidents");
 
+// 11. Incident response: open an incident, apply a playbook, request approval for a high-impact task
+mark("step11");
+await click(page.getByRole("link", { name: "Incidents" }).first());
+await page.waitForURL(/\/incidents$/);
+await pause(600);
+await click(page.getByRole("button", { name: "New incident" }));
+await page.getByLabel("Case").selectOption({ label: CASE });
+await type(page.getByLabel("Title"), "Encoded PowerShell on finance laptop");
+await page.getByLabel("Category").selectOption("malware");
+await pause(400);
+await click(page.getByRole("button", { name: "Open incident" }));
+await page.waitForURL(/\/incidents\/[^/]+$/, { timeout: 15000 });
+await pause(800);
+const pb = page.getByLabel("Playbook");
+const opts = await pb.locator("option").allTextContents();
+const want = opts.find((o) => /malware/i.test(o)) || opts.find((o) => o && !/choose|select/i.test(o));
+await pb.selectOption({ label: want });
+await pause(500);
+await click(page.getByRole("button", { name: "Apply", exact: true }));
+await pause(1500);
+await tour("incidents");
+await scrollBy(500, 40);
+await pause(1500);
+
+mark("end");
 const video = page.video();
 await ctx.close();
 await browser.close();
 renameSync(await video.path(), path.join(OUT, "demo.webm"));
+writeFileSync(path.join(OUT, "marks.json"), JSON.stringify(marks, null, 1));
 console.log("recorded", readdirSync(OUT).join(" "));

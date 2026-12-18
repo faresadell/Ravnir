@@ -8,12 +8,20 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { isAdmin, isExaminer, useMe } from "@/lib/session";
+import { Guide, GuideButton, useGuide } from "@/components/guide";
 
 export function Logo() {
   return (
     <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="ravnir-flare" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFB13B" />
+          <stop offset="0.5" stopColor="#FF6B35" />
+          <stop offset="1" stopColor="#E5265C" />
+        </linearGradient>
+      </defs>
       <path d="M2 5h7.4L18.6 27H11.2Z" fill="currentColor" />
-      <path d="M22.6 5H30l-8.2 19.6-3.7-8.8Z" fill="#e3141b" />
+      <path d="M22.6 5H30l-8.2 19.6-3.7-8.8Z" fill="url(#ravnir-flare)" />
     </svg>
   );
 }
@@ -53,6 +61,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
+  const guide = useGuide();
 
   const nav: { section: string; items: { href: string; label: string; icon: ReactNode; show: boolean }[] }[] = [
     {
@@ -112,7 +121,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="nav-section" key={s.section}>
               <div className="nav-label">{s.section}</div>
               {items.map((i) => (
-                <Link key={i.href} href={i.href} className="nav-item" aria-current={active(i.href) ? "page" : undefined} onClick={() => setOpen(false)}>
+                <Link key={i.href} href={i.href} className="nav-item" data-guide={i.href} aria-current={active(i.href) ? "page" : undefined} onClick={() => setOpen(false)}>
                   {i.icon}
                   {i.label}
                 </Link>
@@ -136,6 +145,8 @@ export function Shell({ children }: { children: ReactNode }) {
           </button>
           <Crumbs />
           <div className="spacer" />
+          <GuideButton onClick={guide.start} />
+          <span className="row" style={{ gap: 4 }} data-guide="prefs">
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
@@ -152,6 +163,7 @@ export function Shell({ children }: { children: ReactNode }) {
           >
             {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           </button>
+          </span>
           <div className="row" style={{ gap: 10, paddingInlineStart: 8, borderInlineStart: "1px solid var(--border)" }}>
             <div className="hide-sm" style={{ textAlign: "end", lineHeight: 1.2 }}>
               <div style={{ fontWeight: 600, fontSize: 13 }}>{me.username}</div>
@@ -163,6 +175,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="content">{children}</main>
+        <Guide open={guide.open} onClose={guide.close} />
       </div>
     </div>
   );

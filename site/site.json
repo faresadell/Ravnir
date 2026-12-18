@@ -5,28 +5,50 @@
   "contact_email": "[sales@your-domain]",
   "support_email": "[support@your-domain]",
   "jurisdiction": "[Governing law jurisdiction]",
-  "pricing_mode": "contact",
+  "pricing_mode": "public",
   "plans": [
     {
       "id": "individual",
       "name": "Individual",
-      "for": "One examiner on a workstation or a small server"
+      "for": "One examiner on a workstation or a small server",
+      "for_short": "For one examiner",
+      "price": {
+        "monthly": 59,
+        "annual": 49
+      },
+      "unit": "per month"
     },
     {
       "id": "professional",
       "name": "Professional",
-      "for": "One examiner who also needs endpoint collection, cloud logs and the API"
+      "for": "One examiner who also needs endpoint collection, cloud logs and the API",
+      "for_short": "Endpoints, cloud logs and API",
+      "price": {
+        "monthly": 119,
+        "annual": 99
+      },
+      "unit": "per month",
+      "badge": "Most popular"
     },
     {
       "id": "team",
       "name": "Team",
-      "for": "A DFIR team sharing cases, up to 10 examiner seats by default"
+      "for": "A DFIR team sharing cases, up to 10 examiners",
+      "for_short": "For DFIR teams",
+      "price": {
+        "monthly": 107,
+        "annual": 89
+      },
+      "unit": "per examiner per month"
     },
     {
       "id": "enterprise",
       "name": "Enterprise",
-      "for": "Larger teams, with seats and terms as licensed"
+      "for": "Larger teams, with seats and terms as licensed",
+      "for_short": "For large organisations"
     }
   ],
-  "legal_reviewed": false
+  "legal_reviewed": false,
+  "trial_days": 14,
+  "launch_discount_percent": 40
 }

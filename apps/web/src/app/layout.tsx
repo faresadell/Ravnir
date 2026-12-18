@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0a101c" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#070b1f" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
