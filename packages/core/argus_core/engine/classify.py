@@ -152,7 +152,7 @@ def _sig(head: bytes, size: int):
     if ae := _apache_err_detect(head):
         return ae
     if head and b"\x00" not in head[:512] and _web_detect(head):
-        return "web_access_log", "web_access_lines", "web server access log: at least two Common/Combined Log Format request lines, or an IIS W3C '#Fields:' directive with request columns"
+        return "web_access_log", "web_access_lines", "web server access log: at least two Common/Combined Log Format or AWS ELB request lines, or an IIS W3C '#Fields:' directive with request columns"
     if head and b"\x00" not in head[:512] and len(_AUTH_LINE.findall(head)) >= 2:
         return "linux_auth_log", "auth_log_lines", "at least two syslog-style sshd/sudo/login lines in the first 2 KiB"
     if head and b"\x00" not in head[:512]:

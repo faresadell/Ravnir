@@ -78,6 +78,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_vsftpd.py"
           python3 -I -m unittest discover -s tests/unit -p "test_pglog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_apacheerr.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_awselb.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -336,6 +337,11 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/apache_error.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/apache_error.log
           echo "3415aaf21b43703b79c28333788e23e35ab140379bbbf676d0da464d16d658c4  $RUNNER_TEMP/apache_error.log" | sha256sum -c -
           ARGUS_APACHE_ERROR_SAMPLE="$RUNNER_TEMP/apache_error.log" python3 -I -m unittest discover -s tests/unit -p "test_apacheerr.py" -v
+      - name: Real AWS ELB access log (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own parser-test values, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/aws_elb_access.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/aws_elb_access.log
+          echo "2e7a9f24a66e5f9dcb6d13da722115134c10738efd31f7889c38b4c26d6ebad2  $RUNNER_TEMP/aws_elb_access.log" | sha256sum -c -
+          ARGUS_AWS_ELB_SAMPLE="$RUNNER_TEMP/aws_elb_access.log" python3 -I -m unittest discover -s tests/unit -p "test_awselb.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM

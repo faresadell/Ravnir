@@ -5,6 +5,10 @@ Recognised per line from the documented layouts (never from a file name):
             The bracketed time carries its own UTC offset, so it is converted to UTC.
   iis_w3c   '#Fields:' directive naming the columns, then space-separated values ('-' empty, '+' for spaces in the user agent).
             IIS writes date and time in UTC in W3C logs; a log written with local time cannot be told apart and would be shifted.
+  aws_elb   AWS Elastic Load Balancing access logs: Application Load Balancer ('type time elb client:port target:port ... "request" "user-agent" ...'),
+            Classic Load Balancer (the same without the type), and Network Load Balancer TLS lines ('tls 2.0 time elb listener client:port ...').
+            Times are UTC ('Z'). The request target is an absolute URL; its scheme and host are dropped like a query string. TCP entries ('- - -')
+            and NLB TLS lines carry no HTTP request: they are counted as connections, not requests.
 
 What is returned per request: client address, authenticated user name, time, method, PATH WITHOUT its query string, whether a query was present,
 status, bytes, the referer's host only, and the user agent (cut to 200 characters). Query strings are never returned (they carry tokens and session
@@ -55,6 +59,26 @@ def classes_of(target: str, ua: str = "", ref: str = "") -> list:
     return out
 
 
+_ELB = re.compile(r'^(?:(https?|h2|grpcs?|wss?) )?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d{1,9})?Z (\S{1,255}) (\S{1,128}) (\S{1,128}) '
+                  r'(-?[\d.]{1,20}) (-?[\d.]{1,20}) (-?[\d.]{1,20}) (\d{3}|-) (\d{3}|-) (-?\d{1,20}|-) (-?\d{1,20}|-) ' + _Q + ' ' + _Q + r' (\S{1,128}) (\S{1,64})(?: (.{0,8192}))?$')
+_NLB = re.compile(r'^tls (\d\.\d) (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}) (\S{1,255}) (\S{1,64}) (\S{1,128}) (\S{1,128}) (\d{1,20}|-) (\d{1,20}|-) (\d{1,20}|-) (\d{1,20}|-) ')
+_ABS = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,20}://[^/?#\s]{1,255}")
+
+
+def _hostport(v: str) -> tuple:
+    if v in ("-", ""):
+        return None, None
+    m = re.match(r"^\[?([0-9A-Fa-f:.]{2,64}?)\]?:(\d{1,5})$", v)
+    return (m.group(1), int(m.group(2))) if m else (v, None)
+
+
+def _elb_extra(rest: str) -> dict:
+    """The ALB fields after ssl_protocol: target group, "trace", "domain", "cert", priority, request time, "actions", "redirect", "error_reason", ..."""
+    q = re.findall(r'"((?:[^"\\]|\\.){0,2048})"', rest or "")
+    return {"domain": (q[1] if len(q) > 1 and q[1] != "-" else None), "actions": (q[3] if len(q) > 3 and q[3] != "-" else None),
+            "error_reason": (q[5] if len(q) > 5 and q[5] != "-" else None)}
+
+
 def _ref_host(ref: str) -> Optional[str]:
     if not ref or ref == "-":
         return None
@@ -103,13 +127,17 @@ def _unescape(s: Optional[str]) -> str:
 
 
 def detect_line(s: str) -> Optional[str]:
-    if len(s) <= MAX_LINE and CLF.match(s):
+    if len(s) > MAX_LINE:
+        return None
+    if CLF.match(s):
         return "clf"
+    if _ELB.match(s) or _NLB.match(s):
+        return "aws_elb"
     return None
 
 
 def detect(head: bytes) -> bool:
-    """At least two CLF lines among the first lines, or an IIS/W3C '#Fields:' directive naming the request columns."""
+    """At least two CLF or AWS ELB lines among the first lines, or an IIS/W3C '#Fields:' directive naming the request columns."""
     try:
         txt = head.decode("utf-8")
     except UnicodeDecodeError:
@@ -130,6 +158,7 @@ def parse(text: str) -> dict:
     fields: Optional[list] = None
     header_date: Optional[str] = None
     truncated = False
+    conns = 0
     for i, ln in enumerate(text.splitlines(), 1):
         if i > MAX_LINES:
             truncated = True
@@ -169,6 +198,27 @@ def parse(text: str) -> dict:
             continue
         m = CLF.match(s)
         if not m:
+            e = _ELB.match(s)
+            if e:
+                fmt = fmt or "aws_elb"
+                g = e.groups()
+                req = _unescape(g[12])
+                if req.strip() in ("- - -", ""):                   # TCP/SSL listener entry: a connection, not an HTTP request
+                    conns += 1
+                    continue
+                method, target, proto = _split_req(req)
+                target = _ABS.sub("", target) or "/"
+                client, _ = _hostport(g[3])
+                backend, _ = _hostport(g[4])
+                sent = _int(g[11])
+                ev = _ev("aws_elb", i, client or "", "-", f"{g[1]}Z", method, target, proto, _int(g[8]), sent, "", _unescape(g[13]))
+                ev |= {"lb_name": g[2][:255], "backend": backend, "backend_status": _int(g[9]), "request_type": g[0]} | _elb_extra(g[16] or "")
+                out.append(ev)
+                continue
+            if _NLB.match(s):
+                fmt = fmt or "aws_elb"
+                conns += 1
+                continue
             unmatched += 1
             continue
         fmt = fmt or "clf"
@@ -177,5 +227,5 @@ def parse(text: str) -> dict:
         out.append(_ev("clf", i, g[0], g[2], _clf_time(*g[3:12]), method, target, proto, _int(g[13]), _int(g[14]),
                        _unescape(g[15]), _unescape(g[16])))
     if fmt is None and not out:
-        raise ValueError("no web server access-log lines (Common/Combined Log Format or IIS W3C) found")
-    return {"format": "web_access", "log_format": fmt, "requests": out, "unmatched_lines": unmatched, "truncated": truncated}
+        raise ValueError("no web server access-log lines (Common/Combined Log Format, IIS W3C or AWS ELB) found")
+    return {"format": "web_access", "log_format": fmt, "requests": out, "unmatched_lines": unmatched, "truncated": truncated, "connections": conns}

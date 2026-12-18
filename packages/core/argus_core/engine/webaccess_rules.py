@@ -1,7 +1,9 @@
-"""Web server access-log rules (Apache/Nginx CLF, IIS W3C). `digest` runs in the tool over every parsed request and keeps a bounded summary;
+"""Web server access-log rules (Apache/Nginx CLF, IIS W3C, AWS ELB). `digest` runs in the tool over every parsed request and keeps a bounded summary;
 `run_web` turns it into findings and timeline events. Deterministic and hedged: an access log records requests and the server's status code,
 not what the application did with them; a 200 to an attack string does not show the attack worked."""
 from __future__ import annotations
+
+from typing import Optional
 
 from ..errors import ValidationError
 from .results import EvidenceRef, Result
@@ -90,7 +92,25 @@ def digest(p: dict) -> dict:
             "untimed": len(rs) - len(times), "forwarded": sum(1 for r in rs if r.get("forwarded_chain")), "malformed": methods.get("(malformed)", 0), "baseline": baseline,
             "classes": [{**x, "clients": top(x["clients"]), "client_count": len(x["clients"])} for x in cls.values()],
             "scanners": [{**t, "clients": top(t["clients"]), "client_count": len(t["clients"])} for t in tools.values()],
-            "error_bursts": bursts[:20], "rare_script_posts": rare[:20], "timeline": [t for t in tl if t["time"]][:MAX_TL]}
+            "error_bursts": bursts[:20], "rare_script_posts": rare[:20], "timeline": [t for t in tl if t["time"]][:MAX_TL], "elb": _elb(p)}
+
+
+def _elb(p: dict) -> Optional[dict]:
+    """AWS ELB facts the other formats lack: WAF actions, ELB error reasons, answers the load balancer gave itself (no target), and TCP/TLS connections."""
+    if p.get("log_format") != "aws_elb":
+        return None
+    rs = [r for r in p["requests"] if r.get("format") == "aws_elb"]
+    reasons: dict = {}
+    for r in rs:
+        if r.get("error_reason"):
+            reasons[r["error_reason"][:64]] = reasons.get(r["error_reason"][:64], 0) + 1
+    waf = [r for r in rs if r.get("actions") and "waf" in r["actions"].split(",")]
+    blocked = [r for r in waf if r["status"] == 403 and r.get("backend") is None]
+    lb_only = [r for r in rs if r.get("backend") is None and r["status"] is not None and r["status"] >= 500]
+    return {"load_balancers": sorted({r["lb_name"] for r in rs if r.get("lb_name")})[:20], "waf_evaluated": len(waf), "waf_blocked": len(blocked),
+            "waf_blocked_first": blocked[0]["line"] if blocked else None, "error_reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])[:20]),
+            "lb_5xx_without_target": len(lb_only), "connections": p.get("connections", 0),
+            "domains": sorted({r["domain"] for r in rs if r.get("domain")})[:20]}
 
 
 def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
@@ -140,7 +160,7 @@ def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
     for x in d["timeline"]:
         try:
             r.timeline_event(x["kind"], x["description"][:400], x["time"], ts_kind="iso", basis=at(x["line"]),
-                             source_field="access-log request time (CLF: written with its UTC offset; IIS W3C: UTC by format)", data={"line": x["line"]})
+                             source_field="access-log request time (CLF: written with its UTC offset; IIS W3C and AWS ELB: UTC by format)", data={"line": x["line"]})
         except (ValidationError, TimestampError):
             pass
     if not d["baseline"]:
@@ -150,6 +170,14 @@ def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
                           "and a client can forge it")
     if d["untimed"]:
         r.warnings.append(f"{d['untimed']} request(s) had no usable time and are not on the timeline")
+    e = d.get("elb")
+    if e:
+        r.observation(f"AWS load balancer access log ({', '.join(e['load_balancers']) or 'unnamed'}): {e['waf_evaluated']} request(s) evaluated by AWS WAF, "
+                      f"{e['waf_blocked']} answered 403 by the load balancer after WAF (blocked); {e['lb_5xx_without_target']} 5xx answer(s) with no target; "
+                      f"{e['connections']} TCP/TLS connection entr(y/ies) without an HTTP request"
+                      + (f"; error reasons: {e['error_reasons']}" if e["error_reasons"] else ""),
+                      basis=at(e["waf_blocked_first"]) if e["waf_blocked_first"] else [whole],
+                      data={"artifact": "aws_elb", **e})
     if a["log_format"] == "iis_w3c":
         r.warnings.append("IIS W3C times are taken as UTC (the format's default); a server configured for local-time rollover with local timestamps would be shifted")
     if a["truncated"]:
