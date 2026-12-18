@@ -4,6 +4,7 @@ Read these first:
 1. `docs/PROJECT_MAP.md`: what the project is, the layout, how to run things, what is done and what is missing, and the rules.
 2. `docs/LAUNCH_PROGRAM.md`: the ledger. A status changes only with a commit plus a test that ran.
 3. `docs/AI_AGENTS_PLAN.md`: the next big program (Director agent, specialist agents, assistant, LLM providers).
+4. `docs/FINAL_REPORT.md`: hand-over report (state at 8ba7d64, tests that ran, website structure, owner actions, next steps).
 
 ## Non-negotiable rules (short form; full list in docs/PROJECT_MAP.md §7)
 

@@ -230,7 +230,7 @@ Every item below is V in the ledger unless marked.
 - CycloneDX SBOM.
 - OSV vulnerability gate (I).
 
-**Website, live at nirsec.vercel.app as a preview**
+**Website, live at nirsec.vercel.app as a preview** (current structure: `docs/FINAL_REPORT.md` §5 and `docs/WEBSITE.md`)
 - Dark navy and flare brand.
 - Intro.
 - Moving hero.
