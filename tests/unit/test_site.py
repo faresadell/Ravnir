@@ -176,7 +176,7 @@ class Site(unittest.TestCase):
                 for f in (f"{name}.mp4", f"{name}.webm", f"{name}-poster.jpg"):
                     self.assertTrue((ROOT / "site" / "assets" / "media" / f).is_file(), f)
             self.assertNotIn('id="ad-box"', trial)
-            hero = index[index.index('<section class="hero">'):index.index('<section class="tools"')]
+            hero = index[index.index('<section class="hero">'):index.index('<section class="band pillars3"')]
             self.assertIn('<div class="hero-film" id="films"><button type="button" class="adcard"', hero)   # the film sits under the hero buttons
             self.assertNotIn('class="adstrip"', index)
             self.assertNotIn("Introducing Ask", index)

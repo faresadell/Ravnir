@@ -85,6 +85,14 @@ Every scene is a real tour screenshot of the console on synthetic evidence; only
 title restates a verified claim. To change a film, edit its entry in `ADS` (intro lines, scenes, poster scene) and run the script with
 its name. The site lists the films in `FILMS` in `scripts/build_site.py`.
 
+The site's film is `brand` (15 s, live action): a dramatised night on a breach with AI-generated actors, made with Canva's video
+generator and converted with ffmpeg to `brand.mp4`, `brand.webm` and `brand-poster.jpg`. Its lightbox says it is a dramatisation and
+points to the live demo for real screens. It makes no claim beyond hashing on intake, findings linked to evidence and signed reports.
+
+The home page follows the order of Splunk's: hero, the film card, three pillars with 3D icons and outline buttons, a large gradient
+statement, feature sections (accent bar, heading, screen, text, outline button), the live demo, the toolchain, platform, figures,
+capabilities, pricing, news, reviews, and the limits in a glass card.
+
 On the home page the film sits directly under the hero buttons (`#films`, "Videos" in the footer): one large card with the play
 button at its lower left. It opens one `<dialog>` lightbox that loads the film (WebM where supported, else MP4). There is no
 scene strip and no Ask Ravnir announcement band; the floating Ask button stays. The pricing page shows the film too. No banner sits above the header: the draft notice is on each legal page, and the launch offer is on the pricing page and the price cards. The live demo
