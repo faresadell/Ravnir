@@ -74,6 +74,8 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_pkglog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_santa.py"
           python3 -I -m unittest discover -s tests/unit -p "test_esxi.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_viminfo.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_vsftpd.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -312,6 +314,16 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/esxi.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/esxi.log
           echo "9b47ea72d4e0a1ade58d89d62a5d1decaabf0d94693ffc0d651974dfde245dec  $RUNNER_TEMP/esxi.log" | sha256sum -c -
           ARGUS_ESXI_SAMPLE="$RUNNER_TEMP/esxi.log" python3 -I -m unittest discover -s tests/unit -p "test_esxi.py" -v
+      - name: Real viminfo and vsftpd samples (plaso test data, Apache-2.0; checked against pinned sha256s and plaso's own parser-test values, never committed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/vim"
+          for f in .viminfo .viminfo_alt; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/vim/$f" "https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/$f"
+          done
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vsftpd.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/vsftpd.log
+          echo "c24da8b269e77d0afd2813e45ad93e6f6c4fe4afa45038275e2b74630e04f41d  $RUNNER_TEMP/vsftpd.log" | sha256sum -c -
+          ARGUS_VIMINFO_SAMPLES="$RUNNER_TEMP/vim" python3 -I -m unittest discover -s tests/unit -p "test_viminfo.py" -v
+          ARGUS_VSFTPD_SAMPLE="$RUNNER_TEMP/vsftpd.log" python3 -I -m unittest discover -s tests/unit -p "test_vsftpd.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM
