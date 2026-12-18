@@ -204,19 +204,18 @@ class Site(unittest.TestCase):
             with self.assertRaises(B.SiteError, msg=bad):
                 B.Site(cfg(portal_url=bad), [], []).portal()
 
-    def test_home_intro_only_on_the_home_page_and_skippable(self):
+    def test_intro_plays_whenever_the_site_is_opened_and_is_skippable(self):
         with tempfile.TemporaryDirectory() as d:
             B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
             index = Path(d, "index.html").read_text()
             self.assertIn('<script src="intro.js"></script>', index)
             self.assertIn('class="intro-skip"', index)
             self.assertIn("autoplay muted loop playsinline", index)      # the demo film plays on its own
-            for other in ("pricing.html", "trial.html", "legal/terms.html"):
-                t = Path(d, other).read_text()
-                self.assertNotIn("intro.js", t)
-                self.assertNotIn('class="intro"', t)
+            for other in ("pricing.html", "trial.html"):                  # a shared link to any page opens with it too
+                self.assertIn('<script src="intro.js"></script>', Path(d, other).read_text())
+            self.assertIn('<script src="../intro.js"></script>', Path(d, "legal/terms.html").read_text())
             js = Path(d, "intro.js").read_text()
-            self.assertIn("prefers-reduced-motion", js)
+            self.assertIn("document.referrer", js)                        # moving between our own pages skips it
             self.assertNotRegex(js, r"localStorage|sessionStorage|document\.cookie|fetch\(")
 
 if __name__ == "__main__":

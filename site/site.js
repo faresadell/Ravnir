@@ -7,7 +7,7 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.documentElement.classList.add("js");
 
-  // Entry intro (home page, first arrival only; intro.js sets the class). Skippable; ends by itself.
+  // Entry intro (whenever the site is opened from outside; intro.js sets the class). Skippable; ends by itself.
   const intro = $("div.intro");
   if (intro) {
     const root = document.documentElement;
