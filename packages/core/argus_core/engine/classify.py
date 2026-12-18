@@ -23,6 +23,7 @@ from .parsers.utmp import detect as _utmp_detect
 from .parsers.webaccess import detect as _web_detect
 from .parsers.pkglog import detect as _pkg_detect
 from .parsers.santa import detect as _santa_detect
+from .parsers.esxi import detect as _esxi_detect
 from .parsers.setupapi import detect as _setupapi_detect
 from .parsers.avlogs import which as _av_which
 from .parsers.pca import which as _pca_which
@@ -35,10 +36,10 @@ _FS_BOOT_MARKS = ((3, 8, b"NTFS    "), (3, 8, b"EXFAT   "), (3, 8, b"MSDOS5.0"),
                   (54, 8, b"FAT12   "))
 EVIDENCE_TYPES = ("pdf", "disk_image", "pcap", "evtx", "registry_hive", "archive", "executable", "sqlite_db", "image", "filesystem_image", "linux_auth_log",
                   "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "cloud_audit_log",
-                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log", "linux_package_log", "macos_santa_log", "unknown")
+                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log", "linux_package_log", "macos_santa_log", "esxi_log", "unknown")
 
 WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log")
-LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "linux_package_log", "macos_santa_log")
+LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "linux_package_log", "macos_santa_log", "esxi_log")
 DOCUMENT_TYPES = ("pdf", "office_document", "image")
 CLOUD_TYPES = ("cloud_audit_log",)
 EMAIL_TYPES = ("email_message", "email_mbox")
@@ -136,6 +137,8 @@ def _sig(head: bytes, size: int):
         return pkg
     if st := _santa_detect(head):
         return st
+    if ex := _esxi_detect(head):
+        return ex
     if head and b"\x00" not in head[:512] and _web_detect(head):
         return "web_access_log", "web_access_lines", "web server access log: at least two Common/Combined Log Format request lines, or an IIS W3C '#Fields:' directive with request columns"
     if head and b"\x00" not in head[:512] and len(_AUTH_LINE.findall(head)) >= 2:

@@ -175,6 +175,7 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   teamviewer_log: "TeamViewer log",
   linux_package_log: "Linux package log (dpkg/apt)",
   macos_santa_log: "macOS Santa log",
+  esxi_log: "VMware ESXi log",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",

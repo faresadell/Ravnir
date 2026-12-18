@@ -227,6 +227,20 @@ class Linux(_td.Documents):
         self.assertEqual((rev["severity"], rev["basis"][0]["locator"]), ("high", "line 1"))
         self.assertEqual(sorted(t["when_utc"][:19] for t in rep["timeline"] if t["kind"] == "macos.santa_exec"), ["2026-04-01T10:00:00", "2026-04-01T10:00:05"])
 
+    def test_esxi_log(self):
+        log = ("2026-05-01T02:00:30.000Z info vobd[2002]: [UserLevelCorrelator] 1234us: [vob.user.ssh.enabled] SSH access has been enabled\n"
+               + "".join(f"2026-05-01T02:0{i}:00.000Z shell[2100]: [root]: esxcli vm process kill --type=force --world-id=100{i}\n" for i in range(1, 4))
+               + "2026-05-01T02:05:00.000Z shell[2100]: [root]: rm -rf /var/log/hostd.log\n").encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "esxi_log")
+        self.assertEqual(ts["e0.authlog"]["state"], "completed")
+        rules = sorted(f["rule"] for f in rep["findings"] if f["rule"])
+        self.assertEqual(rules, ["esxi_command_log_tampering", "esxi_command_vm_stop", "esxi_mass_vm_stop", "esxi_ssh_enabled"])
+        self.assertTrue(all(f["explanation"]["catalogued"] for f in rep["findings"] if f["rule"]))
+        burst = next(f for f in rep["findings"] if f["rule"] == "esxi_mass_vm_stop")
+        self.assertEqual((burst["severity"], burst["basis"][0]["locator"]), ("high", "line 2"))
+        self.assertEqual(len([t for t in rep["timeline"] if t["kind"] == "esxi.command"]), 4)
+
     def test_network_connections_snapshot(self):
         import json
 
