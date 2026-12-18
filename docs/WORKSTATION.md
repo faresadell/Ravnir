@@ -59,7 +59,7 @@ Everything that differs between the platforms is in `packages/core/argus_core/co
 |---|---|---|
 | Opening evidence and secrets without following links | `O_NOFOLLOW` | `lstat` check refusing symbolic links and reparse points, then open. Two steps, so weaker against a racing local attacker; the data folder is private to the user, which keeps other users out of that race. |
 | Byte-exact reads and writes | default | `O_BINARY` on every open (text mode would rewrite CR/LF and stop at Ctrl-Z) |
-| Owner-only secrets | mode 0600 / 0700, owner checked | ACL with the user only, set when the folder is created (`icacls /inheritance:r`); the file check requires a regular file |
+| Owner-only secrets | mode 0600 / 0700, owner checked | a protected DACL with one entry, the user's SID, set when the folder is created (Win32 `SetFileSecurityW`); the file check requires a regular file |
 | Exclusive locks | `flock` | `msvcrt.locking` |
 | Stopping services | process group, SIGTERM then SIGKILL | `taskkill /T /F` (SQLite's journal keeps the database consistent) |
 | Third-party analysis tools | Linux: Landlock + seccomp where available, recorded per run. macOS: no confinement backend; a tool needs network isolation (`unshare`), which macOS lacks, so it is refused by default; RLIMIT_AS is not enforced by macOS and is not set or claimed | never started: `run_isolated` and `run_bounded` refuse (fail closed) |

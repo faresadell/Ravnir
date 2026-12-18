@@ -96,19 +96,34 @@ def hostname() -> str:
     return platform.node() or "unknown"
 
 
+def _windows_user_sid() -> str:
+    r = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True)
+    sid = r.stdout.strip().rsplit(",", 1)[-1].strip().strip('"') if r.returncode == 0 else ""
+    if not sid.startswith("S-1-"):
+        raise OSError(f"cannot determine the current user's SID: {r.stderr.strip()}")
+    return sid
+
+
 def restrict_to_user(path) -> None:
-    """Make `path` (file or folder) accessible to the current user only. POSIX: chmod 0600/0700. Windows: replace the ACL with one entry
-    for the current user (icacls), removing inherited entries, and fail if that does not work."""
+    """Make `path` (file or folder) accessible to the current user only. POSIX: chmod 0600/0700. Windows: replace the DACL with a
+    PROTECTED one (no inheritance from the parent) holding a single full-control entry for the current user's SID, so explicit entries
+    for SYSTEM, Administrators or anyone else are removed too; for a folder the entry is inherited by everything created inside.
+    Raises OSError if that does not work."""
     p = os.fspath(path)
     if not WINDOWS:
         os.chmod(p, 0o700 if os.path.isdir(p) else 0o600)
         return
-    user = os.environ.get("USERNAME")
-    if not user:
-        raise OSError("USERNAME is not set; cannot restrict access")
-    domain = os.environ.get("USERDOMAIN")
-    who = f"{domain}\\{user}" if domain else user
-    grant = f"{who}:(OI)(CI)F" if os.path.isdir(p) else f"{who}:F"
-    r = subprocess.run(["icacls", p, "/inheritance:r", "/grant:r", grant], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise OSError(f"icacls failed for {p}: {r.stdout.strip()} {r.stderr.strip()}")
+    import ctypes
+    from ctypes import wintypes
+    sddl = f"D:P(A;{'OICI' if os.path.isdir(p) else ''};FA;;;{_windows_user_sid()})"
+    adv = ctypes.WinDLL("advapi32", use_last_error=True)
+    sd = ctypes.c_void_p()
+    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(ctypes.c_wchar_p(sddl), 1, ctypes.byref(sd), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        DACL, PROTECTED_DACL = 0x4, 0x80000000
+        adv.SetFileSecurityW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p]
+        if not adv.SetFileSecurityW(p, DACL | PROTECTED_DACL, sd):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        ctypes.WinDLL("kernel32").LocalFree(sd)
