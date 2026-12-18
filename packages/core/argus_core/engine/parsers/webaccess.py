@@ -28,9 +28,9 @@ SCRIPT = re.compile(r"\.(php\d?|phtml|phar|jsp|jspx|asp|aspx|ashx|asmx|cfm|cgi|p
 # Attack-pattern classes, matched on the lower-cased, twice-URL-decoded target (and on user agent / referer where noted). Bounded, no nested quantifiers.
 PATTERNS = {
     "sql_injection": re.compile(r"union[\s/*+]{1,20}(?:all[\s/*+]{1,20})?select\b|information_schema|\bsleep\(\s{0,5}\d|benchmark\(|waitfor\s{1,5}delay|"
-                                r"'\s{0,5}or\s{1,5}'?\d{1,5}'?\s{0,5}=\s{0,5}'?\d|\bor\s{1,5}1\s{0,3}=\s{0,3}1\b|extractvalue\(|updatexml\("),
+                                r"'\s{0,5}(?:or|and)\s{1,5}[\w@']{1,20}\s{0,5}(?:=|like\b)|\bor\s{1,5}1\s{0,3}=\s{0,3}1\b|extractvalue\(|updatexml\(|@@version|xp_cmdshell"),
     "path_traversal": re.compile(r"\.\./|\.\.\\|/etc/passwd|/etc/shadow|win\.ini|boot\.ini|/proc/self/environ"),
-    "command_injection": re.compile(r"[;|`]\s{0,5}(?:(?:id|whoami|uname|bash)\b|cat\s|wget\s|curl\s|nc\s|sh\s)|\$\((?:id|whoami|uname|curl|wget)|cmd\.exe|/bin/(?:ba)?sh\b|powershell"
+    "command_injection": re.compile(r"[;|`]\s{0,5}(?:(?:id|whoami|uname|bash)\b|cat\s|wget\s|curl\s|nc\s|sh\s)|\$\((?:id|whoami|uname|curl|wget)|cmd\.exe|/bin/(?:ba)?sh\b|powershell(?:\.exe\b|\s{1,5}-[a-z])"
                                     r"|[?&](?:cmd|exec|command|execute)=(?:id|whoami|uname|ls|dir|cat|ipconfig|ifconfig|net\s|wget|curl)\b"),
     "xss": re.compile(r"<script|javascript:|onerror\s{0,5}=|onload\s{0,5}=|<svg[^>]{0,40}onload"),
     "jndi_lookup": re.compile(r"\$\{\s{0,5}(?:jndi|\$\{|lower:|upper:|env:|::-j)"),
@@ -128,6 +128,7 @@ def parse(text: str) -> dict:
     unmatched = 0
     fmt = None
     fields: Optional[list] = None
+    header_date: Optional[str] = None
     truncated = False
     for i, ln in enumerate(text.splitlines(), 1):
         if i > MAX_LINES:
@@ -140,22 +141,26 @@ def parse(text: str) -> dict:
             if s.startswith("#Fields:"):
                 fields = s[8:].split()
                 fmt = fmt or "iis_w3c"
+            elif s.startswith("#Date:"):
+                m = re.match(r"#Date:\s*(\d{4}-\d{2}-\d{2})\s", s + " ")
+                header_date = m.group(1) if m else None
             continue
         if len(s) > MAX_LINE:
             unmatched += 1
             continue
         if fields is not None:
-            v = s.split(" ")
+            v = s.split()                                         # IIS separates with one space; some writers leave two around an empty field
             if len(v) != len(fields):
                 unmatched += 1
                 continue
             row = {k: ("" if x == "-" else x) for k, x in zip(fields, v)}
             time = None
-            if row.get("date") and row.get("time") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", row["date"]) and re.fullmatch(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?", row["time"]):
-                time = f"{row['date']}T{row['time'][:8]}Z"
+            day = row.get("date") or ("date" not in fields and header_date) or ""   # no date column: the '#Date:' directive's day (plaso does the same)
+            if day and row.get("time") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and re.fullmatch(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?", row["time"]):
+                time = f"{day}T{row['time'][:8]}Z"
             target = row.get("cs-uri-stem", "") + (("?" + row["cs-uri-query"]) if row.get("cs-uri-query") else "")
             method = row.get("cs-method") or None
-            if not target or (method and not re.fullmatch(r"[A-Z]{2,15}", method)):
+            if not target or (method and not re.fullmatch(r"[A-Z][A-Z_-]{1,30}", method)):
                 unmatched += 1
                 continue
             out.append(_ev("iis_w3c", i, row.get("c-ip") or "", row.get("cs-username", ""), time, method, target, row.get("cs-version") or None,
