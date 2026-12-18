@@ -85,9 +85,15 @@ Every scene is a real tour screenshot of the console on synthetic evidence; only
 title restates a verified claim. To change a film, edit its entry in `ADS` (intro lines, scenes, poster scene) and run the script with
 its name. The site lists the films in `FILMS` in `scripts/build_site.py`.
 
-The site's film is `brand` (15 s, live action): a dramatised night on a breach with AI-generated actors, made with Canva's video
+The site's film is `brand` (34 s: two 15-second live-action parts and a 4-second end card, assembled by `scripts/brand_film.py`): a dramatised night on a breach with AI-generated actors, made with Canva's video
 generator and converted with ffmpeg to `brand.mp4`, `brand.webm` and `brand-poster.jpg`. Its lightbox says it is a dramatisation and
 points to the live demo for real screens. It makes no claim beyond hashing on intake, findings linked to evidence and signed reports.
+
+Site structure, modelled on a large vendor's site: the home page gives the overview and each pillar leads to its own page.
+`investigation.html` (evidence, integrity, analysis, detections, findings, timeline, report, platform and every capability) and
+`response.html` (hunting, two-person response, audit controls) use one product-page layout: title bar, two start cards (free trial,
+live demo), a visual, an announcement, an intro, sections with screens, a feature list and a closing section. Every inner page has a
+sticky title bar whose menu lists the page's sections, built from its `h2` headings.
 
 The home page follows the order of Splunk's: hero, the film card, three pillars with 3D icons and outline buttons, a large gradient
 statement, feature sections (accent bar, heading, screen, text, outline button), the live demo, the toolchain, platform, figures,

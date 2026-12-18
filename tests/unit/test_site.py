@@ -52,7 +52,12 @@ class Site(unittest.TestCase):
             self.assertNotIn("Alpha works", limits)
             self.assertIn("<code>more</code>", limits)
             index = Path(d, "index.html").read_text()
-            self.assertIn("Alpha &lt;b&gt;", index)                         # escaped
+            self.assertIn("Alpha &lt;b&gt;", Path(d, "investigation.html").read_text())   # capabilities, escaped, on the investigation page
+            for page in ("investigation.html", "response.html"):                   # product pages: title bar with the page's sections
+                t = Path(d, page).read_text()
+                self.assertIn('<div class="subnav">', t)
+                self.assertIn('class="pcards"', t)
+            self.assertNotIn('<div class="subnav">', index)
             self.assertNotIn("Preview build", index)                      # the draft notice sits on the legal pages
             self.assertIn("no public release", Path(d, "download.html").read_text())
             self.assertIn("Draft, requires legal review", Path(d, "legal/privacy.html").read_text())
