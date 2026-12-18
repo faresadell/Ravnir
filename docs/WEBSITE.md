@@ -90,7 +90,7 @@ strip of scene stills. Each opens one `<dialog>` lightbox that loads that film (
 and starts at the scene picked. Ask Ravnir has its own announcement band below. The pricing page shows the film too. No banner sits above the header: the draft notice is on each legal page, and the launch offer is on the pricing page and the price cards. The live demo
 has its own page, `demo.html` ("Live demo" in the menu): the full demo recording and every tour step with its screenshot.
 
-Icons on the cards and the capabilities list are illustrative 64x64 SVGs (`ART` in `scripts/build_site.py`): a white line drawing
+Where `site/assets/media/3d/<name>.jpg` exists (vault, shield, chain, server, search, restore: 3D renders in the brand colours, no text, made with Higgsfield), the card shows it, blended into the card with a gentle float; otherwise icons on the cards and the capabilities list are illustrative 64x64 SVGs (`ART` in `scripts/build_site.py`): a white line drawing
 over one shape filled with the flare gradient (`#rv-fill`). They are decorative (`aria-hidden`).
 
 ```

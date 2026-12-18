@@ -833,3 +833,5 @@ html.has-intro body{overflow:hidden}
 }
 @keyframes r3d-float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-8px) rotate(-2deg)}}
 @media (max-width:760px){.ico .r3d{width:6rem;height:6rem}}
+.r3d{-webkit-mask-image:radial-gradient(circle,#000 52%,transparent 71%);mask-image:radial-gradient(circle,#000 52%,transparent 71%);border-radius:0}
+@media (max-width:760px){.live-pill{display:none}}
