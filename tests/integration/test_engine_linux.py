@@ -302,6 +302,20 @@ class Linux(_td.Documents):
         self.assertTrue(all(x["explanation"]["catalogued"] for x in rep["findings"] if x["rule"]))
         self.assertEqual(rep["timeline"], [])                                   # no year, no zone: nothing on the UTC timeline
 
+    def test_container_cri_log(self):
+        log = ("2026-03-03T10:00:00.000000001Z stderr F 2026/03/03 10:00:00 HTTP service listening on 0.0.0.0:80\n"
+               '2026-03-03T10:00:02.5Z stdout F 203.0.113.9:2 - - [Tue, 03 Mar 2026 10:00:02 UTC] "GET /cgi-bin/../../etc/passwd?token=SeCrEtCri HTTP/1.1" curl/8\n'
+               "2026-03-03T10:00:05Z stdout P  * POOL #1      stratum+tcp://pool.example.net:3333 algo auto\n"
+               "2026-03-03T10:00:05.1Z stdout F  (xmrig/6.21)\n").encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "container_cri_log")
+        self.assertEqual(ts["e0.authlog"]["state"], "completed")
+        f = sorted((x["rule"], x["basis"][0]["locator"]) for x in rep["findings"] if x["rule"])
+        self.assertEqual(f, [("cri_cryptominer_output", "line 3"), ("cri_web_path_traversal", "line 2")])
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in rep["findings"] if x["rule"]))
+        self.assertEqual(sorted(e["kind"] for e in rep["timeline"]), ["container.miner_output", "container.web_attack"])   # runtime-written UTC times
+        self.assertNotIn("SeCrEtCri", repr(rep))
+
     def test_aws_elb_access_log(self):
         def alb(ip, target, req, status, actions="forward"):
             tgt = f"{target}:8080" if target else "-"
