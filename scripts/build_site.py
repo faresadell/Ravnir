@@ -39,6 +39,8 @@ FLARE_DEFS = ('<svg width="0" height="0" class="defs" aria-hidden="true"><defs><
               '<stop offset="0" stop-color="#FFB13B"/><stop offset=".5" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/>'
               '</linearGradient><linearGradient id="rv-ico" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21">'
               '<stop offset="0" stop-color="#FFC15A"/><stop offset=".55" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/>'
+              '</linearGradient><linearGradient id="rv-fill" gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="54" y2="60">'
+              '<stop offset="0" stop-color="#FFC15A"/><stop offset=".5" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/>'
               '</linearGradient></defs></svg>')   # rv-ico: in user space, so straight horizontal strokes keep their colour
 
 # The entry intro, on every page: shown whenever someone opens the site from outside it (intro.js decides, before first paint).
@@ -121,7 +123,7 @@ HERO_CARDS = [("Live demo", "See a real investigation, start to finish", "#demo"
 NEWS = [("Threat hunting", "Hunts that stay with the case", "Run hunts over evidence and keep queries, results and coverage in the case record.",
          "news-hunting.jpg", "index.html#capabilities"),
         ("Incident response", "Playbooks with two-person approval", "Response tasks are requested by one responder and approved and verified by another.",
-         "news-incidents.jpg", "index.html#capabilities"),
+         "ad-incidents.jpg", "index.html#capabilities"),
         ("Timeline", "One timeline across every evidence item", "Events from all the evidence in a case on one deterministic timeline, with undated items kept apart.",
          "tour/07-timeline.jpg", "index.html#capabilities")]
 PLAN_FEATURES = {
@@ -134,6 +136,62 @@ PLAN_FEATURES = {
     "team": ["Everything in Professional", "Shared casework with per-case membership", "Up to 10 examiners, priced per examiner"],
     "enterprise": ["Everything in Team", "Examiners as licensed", "Single sign-on with OpenID Connect (preview)", "Terms agreed with you"],
 }
+
+
+# Illustrative icons (64 x 64): one solid shape in the flare gradient behind a white line drawing, offset so the two layers read.
+F = 'fill="url(#rv-fill)" stroke="none"'
+ART = {
+    "shield": f'<path {F} d="M37 12l18 6.5v14c0 11.5-7.5 20-18 25-10.5-5-18-13.5-18-25v-14Z"/>'
+              '<path d="M29 6l20 7v17c0 13-8.5 22.5-20 28C17.5 52.5 9 43 9 30V13Z"/><path d="M20 31l6.5 6.5L39 24"/>',
+    "vault": f'<circle {F} cx="36" cy="33" r="13"/><rect x="7" y="9" width="46" height="40" rx="5"/><path d="M15 49v6M45 49v6"/>'
+             '<circle cx="30" cy="29" r="11"/><path d="M30 20v4M30 34v4M21 29h4M35 29h4"/><circle cx="30" cy="29" r="2.5"/>',
+    "chain": f'<rect {F} x="27" y="13" width="30" height="17" rx="8.5" transform="rotate(-35 42 21.5)"/>'
+             '<rect x="27" y="13" width="30" height="17" rx="8.5" transform="rotate(-35 42 21.5)"/>'
+             '<rect x="7" y="34" width="30" height="17" rx="8.5" transform="rotate(-35 22 42.5)"/><path d="M26 38l12-8"/>',
+    "search": f'<circle {F} cx="31" cy="29" r="15"/><circle cx="26" cy="24" r="16"/><path d="M38 36l17 17" stroke-width="5"/>'
+              '<path d="M18 22a9 9 0 0 1 8-7"/>',
+    "target": f'<circle {F} cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="14"/>'
+              '<path d="M32 3v10M32 51v10M3 32h10M51 32h10"/><circle cx="32" cy="32" r="3"/>',
+    "laptop": f'<rect {F} x="17" y="17" width="34" height="21" rx="2"/><rect x="11" y="11" width="42" height="31" rx="3"/>'
+              '<path d="M4 48h56l-4 7H8Z"/><path d="M27 51h10"/>',
+    "building": f'<rect {F} x="35" y="27" width="20" height="29" rx="1"/><path d="M10 56V14l22-8v50M32 20l22 7v29M5 56h54"/>'
+                '<path d="M17 20h7M17 29h7M17 38h7M17 47h7M40 36h8M40 45h8"/>',
+    "server": f'<rect {F} x="13" y="28" width="44" height="13" rx="3"/><rect x="8" y="7" width="44" height="13" rx="3"/>'
+              '<rect x="8" y="25" width="44" height="13" rx="3"/><rect x="8" y="43" width="44" height="13" rx="3"/>'
+              '<path d="M15 13.5h14M15 31.5h14M15 49.5h14M44 13.5h.1M44 31.5h.1M44 49.5h.1" stroke-width="3"/>',
+    "users": f'<circle {F} cx="40" cy="24" r="9"/><path {F} d="M23 55c0-10 7.5-16 17-16s17 6 17 16Z"/>'
+             '<circle cx="23" cy="20" r="8.5"/><path d="M6 51c0-9 7.5-15 17-15 4.5 0 8.5 1.3 11.5 3.6"/><circle cx="40" cy="24" r="9"/>',
+    "restore": f'<circle {F} cx="34" cy="34" r="12"/><path d="M53 32a21 21 0 1 1-6.2-14.9"/><path d="M48 7v11H37"/>'
+               '<path d="M32 22v10l7 5"/>',
+    "download": f'<path {F} d="M9 43h48v9a5 5 0 0 1-5 5H14a5 5 0 0 1-5-5Z"/><path d="M32 6v32M20 26l12 12 12-12"/>'
+                '<path d="M6 40v9a5 5 0 0 0 5 5h40a5 5 0 0 0 5-5v-9"/>',
+    "mail": f'<path {F} d="M14 20h44v32a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3Z"/><rect x="6" y="13" width="46" height="35" rx="4"/>'
+            '<path d="M7 16l22 17 22-17"/>',
+    "card": f'<rect {F} x="14" y="22" width="44" height="31" rx="4"/><rect x="6" y="13" width="44" height="31" rx="4"/>'
+            '<path d="M6 23h44M13 35h11M29 35h6"/>',
+    "clock": f'<path {F} d="M32 32V10a22 22 0 0 1 21 15.5Z"/><circle cx="32" cy="32" r="22"/><path d="M32 18v14l9 6"/>'
+             '<path d="M32 6v3M32 55v3M6 32h3M55 32h3"/>',
+    "doc": f'<rect {F} x="26" y="24" width="30" height="34" rx="3"/><path d="M14 6h22l12 12v40H14Z"/><path d="M36 6v12h12"/>'
+           '<path d="M21 30h20M21 38h20M21 46h12"/>',
+    "lock": f'<rect {F} x="16" y="30" width="40" height="27" rx="4"/><rect x="10" y="25" width="40" height="27" rx="4"/>'
+            '<path d="M18 25v-7a12 12 0 0 1 24 0v7M30 35v7"/>',
+}
+
+
+ASK_ART = ('<svg viewBox="0 0 200 160" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+           '<defs><linearGradient id="rv-ask" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC15A"/>'
+           '<stop offset=".5" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/></linearGradient></defs>'
+           '<path d="M70 30h96a14 14 0 0 1 14 14v46a14 14 0 0 1-14 14h-50l-26 22v-22h-20a14 14 0 0 1-14-14V44a14 14 0 0 1 14-14Z" fill="url(#rv-ask)"/>'
+           '<path d="M34 56h78a12 12 0 0 1 12 12v40a12 12 0 0 1-12 12H62l-22 18v-18h-6a12 12 0 0 1-12-12V68a12 12 0 0 1 12-12Z" '
+           'fill="#0a1033" stroke="#fff" stroke-width="2.4"/>'
+           '<path d="M44 88v8M54 80v24M64 74v36M74 82v20M84 86v12M94 78v28M104 88v8" stroke="#fff" stroke-width="3"/>'
+           '<path d="M128 52h30M128 64h20M128 76h26" stroke="#1a0b05" stroke-width="3" opacity=".55"/></svg>')
+
+
+def art(name: str) -> str:
+    # decorative, so hidden from assistive technology like the line icons
+    return (f'<svg class="art" viewBox="0 0 64 64" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" '
+            f'aria-hidden="true"><g stroke="#fff">{ART[name]}</g></svg>')
 
 
 def icon(name: str, cls: str = "") -> str:
@@ -319,7 +377,7 @@ class Site:
 <main id="main">
 {body.replace("__UP__", up)}
 </main>
-{self.ask_markup()}
+{self.lightbox().replace("__UP__", up) if 'data-ad="' in body else ""}{self.ask_markup()}
 <footer><div class="wrap">
 <div class="fgrid">
 <div class="fbrand"><a class="brand" href="{up}index.html">{LOGO}<span>{e(p)}</span></a><p>{e(c['tagline'])}</p>
@@ -522,7 +580,7 @@ class Site:
         for i, g in enumerate(self.claims, 1):
             ic, _ = CAP_MEDIA[(i - 1) % len(CAP_MEDIA)]
             items = "".join(f'<li><h4>{e(c["title"])}</h4><p>{e(c["text"])}</p></li>' for c in g["items"])
-            rows.append(f'<details{" open" if i == 1 else ""}><summary><span class="ti">{icon(ic)}</span><b>{e(g["group"])}</b>'
+            rows.append(f'<details{" open" if i == 1 else ""}><summary><span class="ti">{art(ic)}</span><b>{e(g["group"])}</b>'
                         f'<span class="chev" aria-hidden="true"></span></summary><ul class="cap-items">{items}</ul></details>')
         caps = f'<div class="caps-list">{"".join(rows)}</div>'
         n_limits = len(self.public_rows())
@@ -535,6 +593,7 @@ class Site:
         marquee = "".join(f"<li>{t}</li>" for t in tools)
         plans = self.prices()
         teaser = "".join(self.plan_card(x, compact=True) for x in plans)
+        ad_card, ad_strip = self.ad_card(strip=True)
         news = "".join(f'<a class="news" href="{href}"><span class="ni"><img src="assets/media/{img}" alt="" loading="lazy" width="720" height="450"></span>'
                        f'<span class="nk">{e(kind)}</span><h3>{e(t)}</h3><p>{e(d)}</p><span class="more">Learn more {icon("arrow", "arr")}</span></a>'
                        for kind, t, d, img, href in NEWS)
@@ -560,6 +619,13 @@ the evidence, tool and run behind every result.</p>
 <h2 id="st-h" class="flare-text">Forensics you can prove, from intake to court</h2>
 <p class="lede">{p} keeps the evidence, the tool and the run behind every result, so the work holds up when someone checks it.</p>
 <div class="actions"><a class="btn pill" href="#demo">See it work {icon("arrow", "arr")}</a></div>
+</div></section>
+
+<section class="band ads" aria-labelledby="ad-h"><div class="wrap">
+<div class="center-head"><p class="kicker">Watch and ask</p><h2 id="ad-h">See {p} in 30 seconds</h2>
+<p class="lede">A short film made from real console screens, and an assistant that answers your questions about {p}.</p></div>
+<div class="adgrid">{ad_card}{self.ask_card()}</div>
+{ad_strip}
 </div></section>
 
 <section class="band stories" aria-label="What {p} does for an investigation"><div class="wrap">{stories}</div></section>
@@ -590,9 +656,9 @@ that show their basis.</p></div>
 <div class="center-head"><p class="kicker">Security</p><h2 id="sec-h">Controls that protect every case</h2>
 <p class="lede">The controls that protect a case are part of the product, not a setting you have to remember.</p></div>
 <div class="points">
-<div><span class="ico">{icon("vault")}</span><h3>Your evidence stays with you</h3><p>{p} runs on infrastructure you control. Licences are verified locally, and support bundles contain no evidence, names or hashes.</p></div>
-<div><span class="ico">{icon("shield")}</span><h3>Tools cannot reach out</h3><p>Analysis tools run without network access, on copies they cannot write back to. Malware samples are analysed statically and never executed.</p></div>
-<div><span class="ico">{icon("chain")}</span><h3>Changes leave a trace</h3><p>Actions are written to a hash-chained audit log. Response tasks need a second person to approve and verify them.</p></div>
+<div><span class="ico">{art("vault")}</span><h3>Your evidence stays with you</h3><p>{p} runs on infrastructure you control. Licences are verified locally, and support bundles contain no evidence, names or hashes.</p></div>
+<div><span class="ico">{art("shield")}</span><h3>Tools cannot reach out</h3><p>Analysis tools run without network access, on copies they cannot write back to. Malware samples are analysed statically and never executed.</p></div>
+<div><span class="ico">{art("chain")}</span><h3>Changes leave a trace</h3><p>Actions are written to a hash-chained audit log. Response tasks need a second person to approve and verify them.</p></div>
 </div>
 <div class="actions center"><a class="btn line-d" href="security.html">How {p} protects a case {icon("arrow", "arr")}</a></div>
 </div></section>
@@ -616,9 +682,9 @@ that show their basis.</p></div>
 missing, and none of them is advertised anywhere else on this site.</p>
 <div class="actions"><a class="btn dark-btn" href="limits.html">See the current limits {icon("arrow", "arr")}</a></div></div>
 <div class="points stack">
-<div><span class="ico">{icon("server")}</span><h3>One installation per customer</h3><p>No shared cloud tenant. The API, runner, worker and console run next to your evidence store.</p></div>
-<div><span class="ico">{icon("users")}</span><h3>Your accounts</h3><p>Argon2id passwords, authenticator codes, deny-by-default roles and per-case membership.</p></div>
-<div><span class="ico">{icon("restore")}</span><h3>Tested recovery</h3><p>A scripted drill backs up, destroys, restores and re-verifies a deployment, evidence hashes included.</p></div>
+<div><span class="ico">{art("server")}</span><h3>One installation per customer</h3><p>No shared cloud tenant. The API, runner, worker and console run next to your evidence store.</p></div>
+<div><span class="ico">{art("users")}</span><h3>Your accounts</h3><p>Argon2id passwords, authenticator codes, deny-by-default roles and per-case membership.</p></div>
+<div><span class="ico">{art("restore")}</span><h3>Tested recovery</h3><p>A scripted drill backs up, destroys, restores and re-verifies a deployment, evidence hashes included.</p></div>
 </div>
 </div></section>
 
@@ -627,8 +693,8 @@ missing, and none of them is advertised anywhere else on this site.</p>
 <a class="btn glass" href="pricing.html">View pricing</a></div></div></section>"""
 
     def billing_switch(self) -> str:
-        return ('<div class="billing" data-billing><span id="bl-m">Monthly</span><button type="button" role="switch" aria-checked="true" '
-                'aria-labelledby="bl-m bl-a"><i></i></button><span id="bl-a">Annual <em>2 months free</em></span></div>')
+        return ('<div class="billing" data-billing><button type="button" role="switch" aria-checked="true" aria-label="Annual billing">'
+                '<i aria-hidden="true"></i><span class="seg-m">Monthly</span><span class="seg-a">Annual <em>2 months free</em></span></button></div>')
 
     def plan_card(self, x: dict, compact: bool = False) -> str:
         feats = PLAN_FEATURES.get(x["id"], [])
@@ -640,12 +706,73 @@ missing, and none of them is advertised anywhere else on this site.</p>
         else:
             d = self.cfg.get("launch_discount_percent") or 0
             was = (f'<s data-m="${x["list"]["monthly"]}" data-a="${x["list"]["annual"]}">${x["list"]["annual"]}</s>') if d else ""
+            save = (x["now"]["monthly"] - x["now"]["annual"]) * 12
+            per = "per examiner" if "examiner" in x.get("unit", "") else ""
+            keep = (f'<span class="save" data-m="Annual billing saves ${save} a year{(" " + per) if per else ""}" '
+                    f'data-a="You save ${save} a year{(" " + per) if per else ""}">You save ${save} a year{(" " + per) if per else ""}</span>') if save > 0 else ""
             price = (f'<div class="price">{was}<b data-m="${x["now"]["monthly"]}" data-a="${x["now"]["annual"]}">${x["now"]["annual"]}</b>'
-                     f'<span class="unit">{unit}<span class="bill" data-m="billed monthly" data-a="billed annually">billed annually</span></span></div>')
+                     f'<span class="unit">{unit}<span class="bill" data-m="billed monthly" data-a="billed annually">billed annually</span></span>{keep}</div>')
             cta = f'<a class="btn flare" href="trial.html">Start free trial</a><a class="btn line" href="contact.html?plan={e(x["id"])}">Buy {e(x["name"])}</a>'
         badge = f'<span class="badge">{e(x["badge"])}</span>' if x.get("badge") else ""
-        return (f'<div class="plan{" pop" if x.get("badge") else ""}">{badge}<p class="pfor">{e(x["for_short"] if compact and x.get("for_short") else x["for"])}</p>'
-                f'<h3>{e(x["name"])}</h3>{price}<div class="pcta">{cta}</div>{flist}</div>')
+        return (f'<div class="plan{" pop" if x.get("badge") else ""}">{badge}<h3>{e(x["name"])}</h3>'
+                f'<p class="pfor">{e(x["for_short"] if compact and x.get("for_short") else x["for"])}</p>{price}<div class="pcta">{cta}</div>{flist}</div>')
+
+    def compare(self) -> str:
+        """Plan comparison, derived from PLAN_FEATURES so the table and the cards cannot disagree."""
+        tiers = [x for x in self.prices()]
+        ids = [x["id"] for x in tiers]
+        seats = {"individual": "1", "professional": "1", "team": "Up to 10", "enterprise": "As licensed"}
+        skip = ("Everything in", "1 examiner", "Up to 10 examiners", "Examiners as licensed")
+        rows, seen = [], set()
+        for i, t in enumerate(ids):
+            for f in PLAN_FEATURES.get(t, []):
+                if f.startswith(skip) or f in seen:
+                    continue
+                seen.add(f)
+                rows.append((f, i))
+        yes = f'<span class="yes">{icon("check")}<span class="sr">Included</span></span>'
+        no = '<span class="no" aria-hidden="true"></span><span class="sr">Not included</span>'
+        head = "".join(f'<th scope="col"{" class=pop" if x.get("badge") else ""}>{e(x["name"])}</th>' for x in tiers)
+        body = ('<tr><th scope="row">Examiners</th>' + "".join(f"<td>{e(seats.get(t, ''))}</td>" for t in ids) + "</tr>"
+                + "<tr><th scope=\"row\">Cases</th>" + "<td>Unlimited</td>" * len(ids) + "</tr>"
+                + "".join(f'<tr><th scope="row">{e(f)}</th>' + "".join(f"<td>{yes if j >= i else no}</td>" for j in range(len(ids))) + "</tr>"
+                          for f, i in rows))
+        return (f'<div class="cmp-wrap" tabindex="0" role="region" aria-labelledby="cmp-h"><table class="cmp"><thead><tr><th scope="col">'
+                f'<span class="sr">Feature</span></th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+
+    AD_SCENES = [("ad-evidence.jpg", "Hashed the moment it arrives", 3.0), ("ad-detections.jpg", "Detections with the proof attached", 7.4),
+                 ("ad-findings.jpg", "Every finding shows its basis", 11.8), ("ad-incidents.jpg", "Two people approve every response", 16.2),
+                 ("ad-report.jpg", "Reports that prove their own integrity", 20.6)]
+
+    def ad_card(self, strip: bool = False) -> str:
+        """The 30-second film (scripts/promo_ad.py: real console screens on synthetic evidence), opened in a lightbox."""
+        p = e(self.cfg["product"])
+        card = (f'<button type="button" class="adcard" data-ad="0" aria-haspopup="dialog"><img src="__UP__assets/media/ad-poster.jpg" '
+                f'alt="" width="1280" height="720" loading="lazy"><span class="ad-shade" aria-hidden="true"></span>'
+                f'<span class="ad-copy"><span class="ad-k">Film, 30 seconds</span><span class="ad-t">{p} in 30 seconds</span>'
+                f'<span class="ad-s">From intake to a signed report, on real screens.</span></span>'
+                f'<span class="ad-play" aria-hidden="true">{icon("play")}</span><span class="sr">Play the film</span></button>')
+        if not strip:
+            return card
+        thumbs = "".join(f'<li><button type="button" class="adthumb" data-ad="{t}" aria-haspopup="dialog"><img src="__UP__assets/media/{img}" alt="" '
+                         f'width="960" height="540" loading="lazy"><span>{e(h)}</span><span class="sr">: play from this scene</span></button></li>'
+                         for img, h, t in self.AD_SCENES)
+        return card, f'<ul class="adstrip" aria-label="Scenes from the film">{thumbs}</ul>'
+
+    def lightbox(self) -> str:
+        p = e(self.cfg["product"])
+        return (f'<dialog class="lightbox" id="ad-box" aria-label="{p} in 30 seconds"><div class="lb-in">'
+                f'<button class="lb-x" type="button" aria-label="Close the film">{icon("close")}</button>'
+                '<video controls playsinline preload="none" poster="__UP__assets/media/ad-poster.jpg">'
+                '<source src="__UP__assets/media/ad.webm" type="video/webm"><source src="__UP__assets/media/ad.mp4" type="video/mp4"></video>'
+                f'<p class="lb-note">Real {p} screens on synthetic evidence generated by our test suite. Titles were added.</p></div></dialog>')
+
+    def ask_card(self) -> str:
+        p = e(self.cfg["product"])
+        return (f'<article class="annc"><div class="annc-art" aria-hidden="true">{ASK_ART}</div><div class="annc-copy">'
+                f'<p class="annc-k">Introducing</p><h3>Ask {p}</h3><p>Questions about plans, the trial, security or what {p} can and cannot do yet. '
+                'Type or speak in your own language, and get answers drawn from what this site publishes.</p>'
+                f'<button type="button" class="btn flare" data-ask-open hidden>Ask a question {icon("arrow", "arr")}</button></div></article>')
 
     def head(self, title: str, lede: str = "", actions: str = "") -> str:
         """Inner-page title over the same moving background as the home page. __UP__ is replaced by page() with the path prefix."""
@@ -750,14 +877,14 @@ missing, and none of them is advertised anywhere else on this site.</p>
 <section class="band" id="controls" aria-labelledby="c-h"><div class="wrap">
 <div class="sec-head"><h2 id="c-h" class="flare-text">Four controls protect every case</h2><p>They are part of the product, not settings you have to remember.</p></div>
 <div class="points two">
-<div><span class="ico">{icon("vault")}</span><h3>Your evidence stays with you</h3><p>{p} runs on infrastructure you control. Evidence is never sent to us. Licences are verified locally, and
+<div><span class="ico">{art("vault")}</span><h3>Your evidence stays with you</h3><p>{p} runs on infrastructure you control. Evidence is never sent to us. Licences are verified locally, and
 support bundles are created on your side for you to read before you decide to send them. They contain no evidence.</p></div>
-<div><span class="ico">{icon("shield")}</span><h3>Analysis tools are confined</h3><p>Third-party analysis tools run on read-only private copies of the evidence, under Landlock file-system rules, a seccomp
+<div><span class="ico">{art("shield")}</span><h3>Analysis tools are confined</h3><p>Third-party analysis tools run on read-only private copies of the evidence, under Landlock file-system rules, a seccomp
 filter, resource limits, an isolated network namespace and a timeout. Each result records the isolation that applied. Malware samples
 are analysed statically and are never executed. Tool confinement needs a Linux host; other operating systems have no confinement backend yet.</p></div>
-<div><span class="ico">{icon("chain")}</span><h3>Integrity you can check</h3><p>Evidence is hashed on intake and re-hashed after analysis. Actions are recorded in a hash-chained audit log. Case exports are
+<div><span class="ico">{art("chain")}</span><h3>Integrity you can check</h3><p>Evidence is hashed on intake and re-hashed after analysis. Actions are recorded in a hash-chained audit log. Case exports are
 signed, and a standalone verifier checks every file against the signed manifest.</p></div>
-<div><span class="ico">{icon("users")}</span><h3>Accounts and approvals</h3><p>Passwords are hashed with Argon2id, authenticator codes are supported, and roles deny by default. Administrators are kept apart
+<div><span class="ico">{art("users")}</span><h3>Accounts and approvals</h3><p>Passwords are hashed with Argon2id, authenticator codes are supported, and roles deny by default. Administrators are kept apart
 from examiners, and response tasks need approval and verification by a second person.</p></div>
 </div></div></section>
 {self.stats("inline")}
@@ -781,7 +908,7 @@ from examiners, and response tasks need approval and verification by a second pe
             return self.head("Pricing", "Prices are quoted on request.") + f'<div class="page"><div class="wrap"><div class="plans">{plans}</div></div></div>'
         days = self.cfg.get("trial_days", 14)
         p = e(self.cfg["product"])
-        trial = (f'<div class="plan trial"><p class="pfor">Try everything first</p><h3>Free trial</h3><div class="price"><b>Free</b>'
+        trial = (f'<div class="plan trial"><h3>Free trial</h3><p class="pfor">Try everything first, on your own evidence</p><div class="price"><b>Free</b>'
                  f'<span class="unit">for {days} days<span class="bill">no credit card</span></span></div><div class="pcta">'
                  f'<a class="btn flare" href="trial.html">Start free trial</a></div><ul class="feat">'
                  + "".join(f"<li>{icon('check')}{e(f)}</li>" for f in PLAN_FEATURES["trial"]) + "</ul></div>")
@@ -795,14 +922,19 @@ from examiners, and response tasks need approval and verification by a second pe
 <section class="band" aria-labelledby="how-h"><div class="wrap">
 <div class="sec-head"><h2 id="how-h" class="flare-text">How buying works</h2></div>
 <div class="points">
-<div><span class="ico">{icon("card")}</span><h3>How the launch offer works</h3><p>{f"Prices shown are {d}% below the list price, which is struck through. The discount applies to your first year; from the second year the list price applies." if d else "Prices shown are list prices."}</p></div>
-<div><span class="ico">{icon("clock")}</span><h3>When the trial ends</h3><p>Your installation becomes read-only. Cases and evidence stay available to read, verify and export. Nothing is deleted.</p></div>
-<div><span class="ico">{icon("doc")}</span><h3>Paying</h3><p>Prices are in US dollars per examiner, excluding tax. Administrators and the analysis runner take no seat. Online checkout is
+<div><span class="ico">{art("card")}</span><h3>How the launch offer works</h3><p>{f"Prices shown are {d}% below the list price, which is struck through. The discount applies to your first year; from the second year the list price applies." if d else "Prices shown are list prices."}</p></div>
+<div><span class="ico">{art("clock")}</span><h3>When the trial ends</h3><p>Your installation becomes read-only. Cases and evidence stay available to read, verify and export. Nothing is deleted.</p></div>
+<div><span class="ico">{art("doc")}</span><h3>Paying</h3><p>Prices are in US dollars per examiner, excluding tax. Administrators and the analysis runner take no seat. Online checkout is
 not open yet: choose Buy and we send you an invoice and a signed licence.</p></div>
 </div></div></section>
+<section class="band" aria-labelledby="cmp-h"><div class="wrap">
+<div class="sec-head"><h2 id="cmp-h" class="flare-text">Compare plans</h2><p>Every plan includes the full investigation workflow. Higher plans add
+collection, integrations and teamwork. The free trial includes all of it.</p></div>
+{self.compare()}
+</div></section>
 <section class="band" aria-labelledby="pd-h"><div class="wrap">
 <div class="sec-head"><h2 id="pd-h">See what every plan includes</h2><p>A real case worked in the {p} console, from intake to a signed report.</p></div>
-{self.reel()}
+<div class="adsolo">{self.ad_card()}</div>
 </div></section>
 </div>"""
 
@@ -849,11 +981,11 @@ exportable, and nothing is deleted.</p><div class="actions"><a class="btn line" 
         ways = f"""<section class="band" aria-labelledby="ways-h"><div class="wrap">
 <div class="sec-head"><h2 id="ways-h" class="flare-text">Two ways to run {p}</h2></div>
 <div class="points two">
-<div><span class="ico">{icon("server")}</span><h3>Server</h3><p>A Linux server with Docker runs the API, the analysis runner, the worker and the console next to your evidence store. Tool confinement needs a Linux host.</p></div>
-<div><span class="ico">{icon("laptop")}</span><h3>Workstation</h3><p>One examiner on Windows, macOS or Linux. Your evidence stays on your machine and the licence is verified offline.</p></div>
+<div><span class="ico">{art("server")}</span><h3>Server</h3><p>A Linux server with Docker runs the API, the analysis runner, the worker and the console next to your evidence store. Tool confinement needs a Linux host.</p></div>
+<div><span class="ico">{art("laptop")}</span><h3>Workstation</h3><p>One examiner on Windows, macOS or Linux. Your evidence stays on your machine and the licence is verified offline.</p></div>
 </div></div></section>"""
         if not m:
-            cards = "".join(f'<div><span class="ico">{icon("download")}</span><h3>{name}</h3><p class="none">Not published yet.</p></div>' for name, _ in PLATFORMS)
+            cards = "".join(f'<div><span class="ico">{art("download")}</span><h3>{name}</h3><p class="none">Not published yet.</p></div>' for name, _ in PLATFORMS)
             return self.head("Download", "There is no public release yet. Evaluation builds are provided on request.",
                              f'<a class="btn flare" href="contact.html">Request an evaluation {icon("arrow", "arr")}</a>') + f"""
 <div class="page">
@@ -867,7 +999,7 @@ before it has passed our release gate.</p></div></section>
             files = [f for f in m["files"] if any(k in str(f.get("platform", "")).lower() for k in keys)]
             body = "".join(f'<div class="file"><a href="{e(f["url"])}">{e(f["name"])}</a><span class="muted"> {e(f["platform"])}</span>'
                            f'<code class="hash">SHA-256 {e(f["sha256"])}</code></div>' for f in files) or '<p class="none">Not available for this platform in this release.</p>'
-            cards.append(f'<div><span class="ico">{icon("download")}</span><h3>{name}</h3>{body}</div>')
+            cards.append(f'<div><span class="ico">{art("download")}</span><h3>{name}</h3>{body}</div>')
         return self.head(f"Download {m['version']}", f"Released {e(m['date'])}.") + f"""
 <div class="page">
 <section class="band" aria-label="Installers"><div class="wrap"><div class="dl">{''.join(cards)}</div>
@@ -883,8 +1015,8 @@ before it has passed our release gate.</p></div></section>
         return self.head("Talk to us", "Purchases, free trials, quotes and support.") + f"""
 <div class="page">
 <section class="band" aria-label="Contact"><div class="wrap"><div class="points two">
-<div><span class="ico">{icon("mail")}</span><h3>Sales, purchases and trials</h3><p class="plan-note" data-plan-note hidden></p>{f"<p>{sales.replace('<a ', '<a data-plan ', 1)}</p>" if sales else later}<p class="muted">Tell us the plan, the number of examiners and the kinds of evidence you handle. We reply with an invoice or a trial licence.</p>{portal}</div>
-<div><span class="ico">{icon("shield")}</span><h3>Support for customers</h3>{f"<p>{support}</p>" if support else later}<p class="muted">Attach a diagnostic bundle if you have one. Never send case evidence by email.</p></div>
+<div><span class="ico">{art("mail")}</span><h3>Sales, purchases and trials</h3><p class="plan-note" data-plan-note hidden></p>{f"<p>{sales.replace('<a ', '<a data-plan ', 1)}</p>" if sales else later}<p class="muted">Tell us the plan, the number of examiners and the kinds of evidence you handle. We reply with an invoice or a trial licence.</p>{portal}</div>
+<div><span class="ico">{art("shield")}</span><h3>Support for customers</h3>{f"<p>{support}</p>" if support else later}<p class="muted">Attach a diagnostic bundle if you have one. Never send case evidence by email.</p></div>
 </div></div></section>
 <section class="band" aria-labelledby="nx-h"><div class="wrap">
 <div class="sec-head"><h2 id="nx-h">Prefer to look first?</h2><p>Start the free trial or read what {e(self.cfg["product"])} cannot do yet before you write to us.</p></div>

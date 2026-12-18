@@ -179,6 +179,25 @@
     btn.addEventListener("click", () => apply(btn.getAttribute("aria-checked") !== "true"));
   });
 
+  // The film opens in a lightbox; a scene thumbnail starts the film at that scene
+  const lb = $("#ad-box");
+  if (lb && typeof lb.showModal === "function") {
+    const v = $("video", lb);
+    const shut = () => lb.close();
+    $$("[data-ad]").forEach((b) => b.addEventListener("click", () => {
+      lb.showModal();
+      const t = parseFloat(b.dataset.ad) || 0;
+      const go = () => {
+        try { v.currentTime = t; } catch (err) { void err; }
+        v.play().catch(() => {});
+      };
+      if (v.readyState >= 1) go(); else { v.addEventListener("loadedmetadata", go, { once: true }); v.load(); }
+    }));
+    $(".lb-x", lb).addEventListener("click", shut);
+    lb.addEventListener("click", (ev) => ev.target === lb && shut());
+    lb.addEventListener("close", () => v.pause());
+  }
+
   // The platform rings draw once when they come into view
   $$(".rings-wrap").forEach((el) => IO && el.classList.add("pre"));
   once($$(".rings-wrap"), (el) => el.classList.add("in"), { threshold: 0.3 });
@@ -297,6 +316,7 @@
       askBtn.focus();
     };
     askBtn.addEventListener("click", open);
+    $$("[data-ask-open]").forEach((b) => { b.hidden = false; b.addEventListener("click", open); });
     $(".x", box).addEventListener("click", close);
     box.addEventListener("keydown", (ev) => ev.key === "Escape" && close());
     form.addEventListener("submit", (ev) => { ev.preventDefault(); ask(inp.value); inp.value = ""; });

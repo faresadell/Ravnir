@@ -73,6 +73,18 @@ Motion stops under `prefers-reduced-motion`: the intro is a still card, no autop
 3. Encode for the site: `ffmpeg -i master.mp4 -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart -an
    site/assets/media/demo.mp4` and `-c:v libvpx-vp9 -crf 40 -b:v 0 -an site/assets/media/demo.webm`.
 
+## Promotional film and stills
+
+`python3 scripts/promo_ad.py` (Pillow, NumPy, fontTools and ffmpeg; about two minutes) renders a 29-second 1280x720 film
+(`site/assets/media/ad.mp4` and `ad.webm`), its poster (`ad-poster.jpg`) and one 960x540 still per scene (`ad-evidence.jpg`,
+`ad-detections.jpg`, `ad-findings.jpg`, `ad-incidents.jpg`, `ad-report.jpg`). Every scene is a real tour screenshot of the console on
+synthetic evidence; only titles, motion and the end card are added, and every title restates a verified claim. The home page shows
+the film as a card with a play button next to the "Introducing Ask Ravnir" card, with a strip of scene stills; each opens the film in
+a `<dialog>` lightbox at that scene. The pricing page shows the film card too. The lightbox is only emitted on pages that link to it.
+
+Icons on the cards and the capabilities list are illustrative 64x64 SVGs (`ART` in `scripts/build_site.py`): a white line drawing
+over one shape filled with the flare gradient (`#rv-fill`). They are decorative (`aria-hidden`).
+
 ```
 python3 scripts/build_site.py                                              # preview build, with a "Preview build" banner
 python3 scripts/build_site.py --release --release-manifest release.json    # publishable build
@@ -120,6 +132,10 @@ placeholder link.
 `launch_discount_percent` (integer, 0 to 90) shows the list price struck through and the launch price; `trial_days` sets the free
 trial (14). The build refuses a discount outside that range, a non-positive price, or an annual price above the monthly one.
 Online checkout is not open: "Buy" leads to the contact page with the plan filled in. `contact` mode (no prices) is still supported.
+
+The switch is one `role="switch"` button ("Annual billing", on by default) drawn as two segments with a sliding thumb. Each card shows
+the yearly saving of annual billing, computed from the launch prices. The comparison table on the pricing page is generated from
+`PLAN_FEATURES`, so the table and the cards cannot disagree; a test checks every listed feature appears in it.
 
 Current proposal (list, monthly / annual billing, per examiner per month; launch price at 40% off in brackets): Individual 59 / 49
 (35 / 29), Professional 119 / 99 (71 / 59), Team 107 / 89 (64 / 53), Enterprise on request.

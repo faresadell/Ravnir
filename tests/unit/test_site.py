@@ -149,6 +149,37 @@ class Site(unittest.TestCase):
             with self.assertRaises(B.SiteError, msg=str(bad)):
                 B.Site(cfg(**bad), [], []).prices()
 
+    def test_pricing_switch_comparison_and_film(self):
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
+            pricing, index = Path(d, "pricing.html").read_text(), Path(d, "index.html").read_text()
+            trial = Path(d, "trial.html").read_text()
+            # one accessible switch, annual on by default, monthly and annual figures for every priced plan
+            self.assertEqual(pricing.count('role="switch" aria-checked="true" aria-label="Annual billing"'), 1)
+            self.assertIn('data-m="$71" data-a="$59">$59</b>', pricing)
+            self.assertIn("You save $144 a year", pricing)                 # (71 - 59) x 12, from site.json and the discount
+            # the comparison table is derived from the plan cards: every listed feature appears in it
+            table = pricing[pricing.index('<table class="cmp"'):pricing.index("</table>")]
+            for plan in ("individual", "professional", "team", "enterprise"):
+                for f in B.PLAN_FEATURES[plan]:
+                    if not f.startswith(("Everything in", "1 examiner", "Up to 10 examiners", "Examiners as licensed")):
+                        self.assertIn(B.e(f), table)
+            row = table[table.index("Shared casework"):].split("</tr>")[0]
+            self.assertEqual((row.count(">Not included<"), row.count(">Included<")), (2, 2))   # Team and Enterprise only
+            # the film: our own media, played in a lightbox only where a page offers it
+            for page in (index, pricing):
+                self.assertEqual(page.count('id="ad-box"'), 1)
+                self.assertIn('src="assets/media/ad.mp4"', page)
+            self.assertNotIn('id="ad-box"', trial)
+            for f in ("ad.mp4", "ad.webm", "ad-poster.jpg", "ad-evidence.jpg", "ad-detections.jpg", "ad-findings.jpg",
+                      "ad-incidents.jpg", "ad-report.jpg"):
+                self.assertTrue((ROOT / "site" / "assets" / "media" / f).is_file(), f)
+            self.assertIn("data-ask-open hidden", index)                    # shown only when the assistant script is running
+            # illustrative icons: decorative, and every name used exists
+            self.assertNotIn('class="ico"><svg viewBox="0 0 24 24"', index + pricing)
+            self.assertIn('<svg class="art" viewBox="0 0 64 64"', index)
+            self.assertIn('id="rv-fill"', index)
+
     def test_limits_page_uses_customer_wording_and_refuses_internal_notes(self):
         rows = [{"section": "s", "capability": "Alpha works", "status": "V", "gap": ""},
                 {"section": "s", "capability": "Beta half", "status": "P", "gap": "L7f: needs the **B** owner key"},
