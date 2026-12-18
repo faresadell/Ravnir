@@ -15,11 +15,14 @@ from .auditd_rules import run_auditd
 from .journal_rules import digest as journal_digest
 from .launchd_rules import run_launchd
 from .persist_rules import run_keys, run_unit
+from .webaccess_rules import digest as web_digest
+from .webaccess_rules import run_web
 from .journal_rules import run_journal
 from .parsers import auditlog as AUD
 from .parsers import journal as JR
 from .parsers import launchd as PLD
 from .parsers import persist as PST
+from .parsers import webaccess as WEB
 from .parsers import linuxart as LA
 from .parsers import netconns as NC
 from .parsers import proclist as PL
@@ -104,6 +107,19 @@ def register_linux_tools(tools: ToolRegistry, svc: Any) -> None:
                 raise ToolFailed(str(e)[:200], code="unsupported_input")
             art["format"] = "launchd"
             return {"evidence_id": r["evidence_id"], "evidence_sha256": r["evidence_sha256"], "input_truncated": r["truncated"], "evidence_type": et, "artifact": art}
+        if et == "web_access_log":
+            if r["truncated"]:
+                r = svc._read_for_parse_as(_actor(call), p["evidence_id"], "linux.artifacts", MAX_JOURNAL)
+            try:
+                w = WEB.parse(r["data"].decode("utf-8", "replace"))
+            except ValueError as e:
+                raise ToolFailed(f"web access log: {e}"[:200], code="unsupported_input")
+            d = web_digest(w)
+            flagged = [x for x in w["requests"] if x["classes"] or x["scanner"]]
+            keep = ("line", "client", "user", "time", "method", "path", "status", "bytes", "user_agent", "scanner", "classes")
+            art = {k: v for k, v in w.items() if k != "requests"} | {"entries": [{k: x[k] for k in keep} for x in (flagged[:300] + w["requests"][-100:])],
+                                                                 "entries_total": len(w["requests"]), "digest": d}
+            return {"evidence_id": r["evidence_id"], "evidence_sha256": r["evidence_sha256"], "input_truncated": r["truncated"], "evidence_type": et, "artifact": art}
         if et == "linux_audit_log":
             try:
                 a = AUD.parse(r["data"].decode("utf-8", "replace"))
@@ -143,7 +159,7 @@ def register_linux_tools(tools: ToolRegistry, svc: Any) -> None:
         return {"evidence_id": r["evidence_id"], "evidence_sha256": r["evidence_sha256"], "input_truncated": r["truncated"], "evidence_type": et, "artifact": art}
 
     tools.register(ToolSpec("linux.artifacts", "Linux text artifact parser", "1.0.0",
-                            "Parses passwd-style account files, crontab files, shell history, utmp/wtmp/btmp login records, auditd logs, macOS launchd property lists and endpoint snapshots (<=8 MiB), and systemd journal files (<=64 MiB) by CONTENT; password hashes are never returned and command text is redacted. "
+                            "Parses passwd-style account files, crontab files, shell history, utmp/wtmp/btmp login records, auditd logs, macOS launchd property lists, SSH authorized_keys, systemd units and endpoint snapshots (<=8 MiB), and systemd journal files and web server access logs (<=64 MiB) by CONTENT; password hashes are never returned and command text is redacted. "
                             "Auth logs are recognised and handed to linux.auth_log.", _IN, OUT, frozenset({"linux.artifacts.analyze"}), _guard(lx_tool),
                             permissions=frozenset({"evidence.open_for_analysis"}), evidence_params=("evidence_id",), timeout_s=120,
                             restrictions={"reads_content": True, "network": "none", "shell": False, "max_bytes": MAX_JOURNAL}))
@@ -151,7 +167,7 @@ def register_linux_tools(tools: ToolRegistry, svc: Any) -> None:
 
 class LinuxArtifactsAgent(Agent):
     spec = AgentSpec("linux.artifacts.agent", "Linux Artifacts Agent", "1.0.0",
-                     "Analyses Linux auth logs, passwd-style account files, crontab files, shell history and login records (utmp/wtmp/btmp), systemd journal files, auditd logs, macOS launchd job plists, endpoint process-list and network-connection snapshots with deterministic, referenced rules.",
+                     "Analyses Linux auth logs, passwd-style account files, crontab files, shell history and login records (utmp/wtmp/btmp), systemd journal files, auditd logs, macOS launchd job plists, SSH authorized_keys files, systemd units, web server access logs (Apache/Nginx CLF, IIS W3C), endpoint process-list and network-connection snapshots with deterministic, referenced rules.",
                      (CapabilitySpec("linux.artifacts.analyze", "Linux account, persistence, shell-history and auth-log indicators", _IN, SUM_OUT, timeout_s=180),),
                      frozenset({"tool.invoke:linux.artifacts", "tool.invoke:linux.auth_log", "evidence.open_for_analysis"}))
 
@@ -173,7 +189,7 @@ class LinuxArtifactsAgent(Agent):
         r = Result("partial" if out["input_truncated"] or a.get("truncated") else "ok", f"{a['format']}: {a.get('entries_total', len(a['entries']))} entr(y/ies)", output={"counts": {"entries": a.get("entries_total", len(a["entries"])), "unmatched": a["unmatched_lines"]}},
                    evidence_refs=[ref])
         {"passwd": self._passwd, "crontab": self._cron, "shell_history": self._hist, "process_list": self._procs,
-         "network_connections": self._conns, "utmp": self._utmp, "journal": run_journal, "auditd": run_auditd, "launchd": run_launchd, "authorized_keys": run_keys, "systemd_unit": run_unit}[a["format"]](r, a, ev, sha)
+         "network_connections": self._conns, "utmp": self._utmp, "journal": run_journal, "auditd": run_auditd, "launchd": run_launchd, "authorized_keys": run_keys, "systemd_unit": run_unit, "web_access": run_web}[a["format"]](r, a, ev, sha)
         if a["unmatched_lines"]:
             r.warnings.append(f"{a['unmatched_lines']} line(s) did not match the format and were not interpreted")
         if out["input_truncated"]:

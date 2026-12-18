@@ -180,6 +180,23 @@ class Linux(_td.Documents):
         self.assertNotIn("SECRET", txt)
         self.assertNotIn("AAAAC3NzaC1lZDI1NTE5", txt)                     # key material never reaches the report
 
+    def test_web_access_log(self):
+        def l(ip, path, st=200, m="GET", ua="Mozilla/5.0"):
+            return f'{ip} - - [10/Oct/2026:13:55:36 -0700] "{m} {path} HTTP/1.1" {st} 512 "-" "{ua}"'
+        lines = [l(f"10.0.0.{i}", "/") for i in range(1, 6)]
+        lines.append(l("203.0.113.66", "/item.php?id=1%27%20OR%20%271%27%3D%271&token=SECRET", 500, ua="sqlmap/1.8"))
+        lines.append(l("203.0.113.66", "/uploads/img.php", 200, "POST"))
+        ts, rep = self._go(("\n".join(lines) + "\n").encode())
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "web_access_log")
+        rules = sorted(f["rule"] for f in rep["findings"] if f["rule"])
+        self.assertEqual(rules, ["web_attack_pattern", "web_attack_then_script_post", "web_rare_script_post", "web_scanner_tool"])
+        chain = next(f for f in rep["findings"] if f["rule"] == "web_attack_then_script_post")
+        self.assertEqual(chain["basis"][0]["locator"], "line 7")
+        self.assertTrue(all(f["explanation"]["catalogued"] for f in rep["findings"] if f["rule"]))
+        self.assertIn("web.script_post", {t["kind"] for t in rep["timeline"]})
+        self.assertIn("2026-10-10T20:55:36", repr([t["when_utc"] for t in rep["timeline"]]))
+        self.assertNotIn("SECRET", repr(rep))
+
     def test_network_connections_snapshot(self):
         import json
 

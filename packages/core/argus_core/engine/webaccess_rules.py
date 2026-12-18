@@ -1,0 +1,158 @@
+"""Web server access-log rules (Apache/Nginx CLF, IIS W3C). `digest` runs in the tool over every parsed request and keeps a bounded summary;
+`run_web` turns it into findings and timeline events. Deterministic and hedged: an access log records requests and the server's status code,
+not what the application did with them; a 200 to an attack string does not show the attack worked."""
+from __future__ import annotations
+
+from ..errors import ValidationError
+from .results import EvidenceRef, Result
+from .timeline import TimestampError
+
+SEVERE = ("sql_injection", "command_injection", "path_traversal", "jndi_lookup", "shellshock")
+ERR_MIN, ERR_PATHS = 50, 30                         # one client: >= 50 requests answered 404 over >= 30 distinct paths
+RARE_CLIENTS = 2                                    # a script path requested by at most this many client addresses
+BASELINE_CLIENTS = 3                                # ... in a log with at least this many client addresses overall
+MAX_TL = 500
+
+
+def _ok(st) -> bool:
+    return st is not None and 200 <= st < 300
+
+
+def digest(p: dict) -> dict:
+    rs = p["requests"]
+    clients: dict = {}
+    statuses: dict = {}
+    methods: dict = {}
+    cls: dict = {}
+    tools: dict = {}
+    nf: dict = {}
+    paths: dict = {}
+    first_bad: dict = {}                            # client -> line of its first attack-pattern or scanner request
+    times = [r["time"] for r in rs if r["time"]]
+    for r in rs:
+        c = r["client"]
+        clients[c] = clients.get(c, 0) + 1
+        k = str(r["status"]) if r["status"] is not None else "-"
+        statuses[k] = statuses.get(k, 0) + 1
+        mk = r["method"] or "(malformed)"
+        methods[mk] = methods.get(mk, 0) + 1
+        for x in r["classes"]:
+            e = cls.setdefault(x, {"class": x, "count": 0, "accepted": 0, "clients": {}, "first": r["line"], "first_time": r["time"],
+                                   "example_path": r["path"], "statuses": {}})
+            e["count"] += 1
+            e["accepted"] += _ok(r["status"])
+            e["clients"][c] = e["clients"].get(c, 0) + 1
+            e["statuses"][k] = e["statuses"].get(k, 0) + 1
+        if r["scanner"]:
+            t = tools.setdefault(r["scanner"], {"tool": r["scanner"], "count": 0, "clients": {}, "first": r["line"], "first_time": r["time"]})
+            t["count"] += 1
+            t["clients"][c] = t["clients"].get(c, 0) + 1
+        if (r["classes"] or r["scanner"]) and c not in first_bad:
+            first_bad[c] = {"line": r["line"], "time": r["time"], "why": (r["classes"] or ["scanner:" + r["scanner"]])[0]}
+        if r["status"] == 404:
+            n = nf.setdefault(c, {"client": c, "count": 0, "paths": set(), "first": r["line"], "first_time": r["time"], "last_time": r["time"]})
+            n["count"] += 1
+            if len(n["paths"]) < 1000:
+                n["paths"].add(r["path"])
+            n["last_time"] = r["time"] or n["last_time"]
+        if r["script"]:
+            s = paths.setdefault(r["path"], {"path": r["path"], "clients": set(), "requests": 0, "posts_ok": 0, "first_post": None, "posters": {}})
+            s["requests"] += 1
+            if len(s["clients"]) <= RARE_CLIENTS:
+                s["clients"].add(c)
+            if r["method"] == "POST" and _ok(r["status"]):
+                s["posts_ok"] += 1
+                s["posters"].setdefault(c, {"line": r["line"], "time": r["time"]})
+                if s["first_post"] is None:
+                    s["first_post"] = {"line": r["line"], "time": r["time"], "client": c}
+    baseline = len(clients) >= BASELINE_CLIENTS
+    rare = []
+    if baseline:
+        for s in paths.values():
+            if s["posts_ok"] and len(s["clients"]) <= RARE_CLIENTS:
+                after = [{"client": c, "line": v["line"], "time": v["time"], "earlier": first_bad[c]} for c, v in s["posters"].items()
+                         if c in first_bad and first_bad[c]["line"] < v["line"]]
+                rare.append({"path": s["path"], "requests": s["requests"], "posts_ok": s["posts_ok"], "clients": sorted(s["clients"]),
+                             "first_post": s["first_post"], "after_attack": after[:5]})
+        rare.sort(key=lambda x: (-x["posts_ok"], x["path"]))
+    bursts = [{**n, "paths": len(n["paths"])} for n in nf.values() if n["count"] >= ERR_MIN and len(n["paths"]) >= ERR_PATHS]
+    bursts.sort(key=lambda x: -x["count"])
+    top = lambda d, n=10: [k for k, _ in sorted(d.items(), key=lambda kv: -kv[1])[:n]]  # noqa: E731
+    tl = []
+    for x in sorted(cls.values(), key=lambda x: x["first"]):
+        tl.append({"kind": "web.attack_request", "time": x["first_time"], "line": x["first"],
+                   "description": f"first request matching '{x['class']}' ({x['count']} in total) to {x['example_path']}"})
+    for x in rare[:50]:
+        fp = x["first_post"]
+        tl.append({"kind": "web.script_post", "time": fp["time"], "line": fp["line"], "description": f"first successful POST to {x['path']} from {fp['client']}"})
+    return {"requests": len(rs), "clients": len(clients), "top_clients": [{"client": k, "requests": clients[k]} for k in top(clients)],
+            "statuses": statuses, "methods": methods, "first_time": min(times) if times else None, "last_time": max(times) if times else None,
+            "untimed": len(rs) - len(times), "forwarded": sum(1 for r in rs if r.get("forwarded_chain")), "malformed": methods.get("(malformed)", 0), "baseline": baseline,
+            "classes": [{**x, "clients": top(x["clients"]), "client_count": len(x["clients"])} for x in cls.values()],
+            "scanners": [{**t, "clients": top(t["clients"]), "client_count": len(t["clients"])} for t in tools.values()],
+            "error_bursts": bursts[:20], "rare_script_posts": rare[:20], "timeline": [t for t in tl if t["time"]][:MAX_TL]}
+
+
+def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
+    d = a["digest"]
+    whole = EvidenceRef(ev, sha)
+
+    def at(line):
+        return [EvidenceRef(ev, sha, f"line {line}")]
+
+    r.observation(f"web access log ({a['log_format']}): {d['requests']} request(s) from {d['clients']} client address(es), {d['first_time'] or '?'} to {d['last_time'] or '?'}; "
+                  f"status codes: " + ", ".join(f"{k} ({n})" for k, n in sorted(d["statuses"].items(), key=lambda kv: -kv[1])[:8]), basis=[whole],
+                  data={"artifact": "web_access", "log_format": a["log_format"], "statuses": d["statuses"], "methods": d["methods"], "top_clients": d["top_clients"]})
+    for x in sorted(d["classes"], key=lambda x: x["class"]):
+        severe = x["class"] in SEVERE
+        sev = ("high" if x["accepted"] else "medium") if severe else "low"
+        r.finding(f"{x['count']} request(s) matching '{x['class']}' from {x['client_count']} client address(es) ({', '.join(x['clients'][:5])})", basis=at(x["first"]),
+                  severity=sev, confidence=0.7,
+                  detail=f"First at {x['first_time'] or 'an unrecorded time'} to {x['example_path']}; status codes {x['statuses']}; {x['accepted']} answered 2xx. "
+                         "Matched on the decoded request target (query strings are not reproduced). A 2xx answer does not show the attack worked: many "
+                         "applications answer errors with 200; an error status does not show it failed.",
+                  data={"rule": "web_attack_pattern", "class": x["class"], "count": x["count"], "accepted": x["accepted"], "clients": x["clients"]})
+    for x in sorted(d["scanners"], key=lambda x: x["tool"]):
+        r.finding(f"User agent names the scanning tool '{x['tool']}': {x['count']} request(s) from {', '.join(x['clients'][:5])}", basis=at(x["first"]), severity="low",
+                  confidence=0.8, detail=f"First at {x['first_time'] or 'an unrecorded time'}. The user agent is chosen by the client; scanners can hide it and "
+                                         "anyone can send it. Authorised vulnerability scans produce the same lines.",
+                  data={"rule": "web_scanner_tool", "tool": x["tool"], "count": x["count"], "clients": x["clients"]})
+    for x in d["error_bursts"]:
+        r.finding(f"{x['client']} received {x['count']} 'not found' answers across {x['paths']} distinct paths", basis=at(x["first"]), severity="low", confidence=0.7,
+                  detail=f"{x['first_time'] or '?'} to {x['last_time'] or '?'}; the threshold is {ERR_MIN} answers over {ERR_PATHS} paths in the whole file. "
+                         "Content discovery (forced browsing) looks like this; so do broken links, crawlers and monitoring.",
+                  data={"rule": "web_error_burst", "client": x["client"], "count": x["count"], "paths": x["paths"]})
+    for x in d["rare_script_posts"]:
+        fp = x["first_post"]
+        r.finding(f"Successful POSTs to {x['path']} from only {len(x['clients'])} client address(es) ({', '.join(x['clients'])})", basis=at(fp["line"]),
+                  severity="medium", confidence=0.4,
+                  detail=f"{x['posts_ok']} POST(s) answered 2xx, {x['requests']} request(s) to the path in total, first POST at {fp['time'] or 'an unrecorded time'}. "
+                         "A server-side script that only one or two addresses ever talk to by POST is how a web shell looks in an access log; admin pages, "
+                         "APIs and webhooks look the same. Check the file on the server.",
+                  data={"rule": "web_rare_script_post", "path": x["path"], "posts_ok": x["posts_ok"], "clients": x["clients"]})
+        for y in x["after_attack"]:
+            e = y["earlier"]
+            r.finding(f"{y['client']} POSTed successfully to {x['path']} after its own attack-pattern or scanner requests", basis=at(y["line"]), severity="high",
+                      confidence=0.5,
+                      detail=f"Earlier request at line {e['line']} ({e['why']}, {e['time'] or 'untimed'}); POST at line {y['line']} ({y['time'] or 'untimed'}). "
+                             "The same address does not prove the same actor (NAT, proxies), and the log does not show what the POST did.",
+                      data={"rule": "web_attack_then_script_post", "client": y["client"], "path": x["path"], "earlier_line": e["line"], "post_line": y["line"]})
+    for x in d["timeline"]:
+        try:
+            r.timeline_event(x["kind"], x["description"][:400], x["time"], ts_kind="iso", basis=at(x["line"]),
+                             source_field="access-log request time (CLF: written with its UTC offset; IIS W3C: UTC by format)", data={"line": x["line"]})
+        except (ValidationError, TimestampError):
+            pass
+    if not d["baseline"]:
+        r.warnings.append(f"Fewer than {BASELINE_CLIENTS} client addresses in the log: the rare-script-POST rule needs a baseline and was not evaluated")
+    if d.get("forwarded"):
+        r.warnings.append(f"{d['forwarded']} request(s) were logged with an address list (X-Forwarded-For style): the first address was used as the client, "
+                          "and a client can forge it")
+    if d["untimed"]:
+        r.warnings.append(f"{d['untimed']} request(s) had no usable time and are not on the timeline")
+    if a["log_format"] == "iis_w3c":
+        r.warnings.append("IIS W3C times are taken as UTC (the format's default); a server configured for local-time rollover with local timestamps would be shifted")
+    if a["truncated"]:
+        r.warnings.append("Not every line was read (line limit reached)")
+    r.warnings.append("An access log records requests and status codes only: request bodies, the application's behaviour and blocked traffic are not in it; "
+                      "client addresses may be a proxy or load balancer; query strings are matched but never reproduced")

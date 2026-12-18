@@ -167,6 +167,7 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   macos_plist: "macOS property list (launchd job)",
   ssh_authorized_keys: "SSH authorized_keys",
   systemd_unit: "systemd unit file",
+  web_access_log: "web server access log",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",

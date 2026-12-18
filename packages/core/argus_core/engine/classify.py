@@ -20,17 +20,18 @@ from .parsers.launchd import detect as _plist_detect
 from .parsers.persist import detect_keys as _keys_detect
 from .parsers.persist import detect_unit as _unit_detect
 from .parsers.utmp import detect as _utmp_detect
+from .parsers.webaccess import detect as _web_detect
 
 HEAD_BYTES = 2048
 SECTOR = 512
 _FS_BOOT_MARKS = ((3, 8, b"NTFS    "), (3, 8, b"EXFAT   "), (3, 8, b"MSDOS5.0"), (3, 8, b"MSWIN4.1"), (82, 8, b"FAT32   "), (54, 8, b"FAT16   "),
                   (54, 8, b"FAT12   "))
 EVIDENCE_TYPES = ("pdf", "disk_image", "pcap", "evtx", "registry_hive", "archive", "executable", "sqlite_db", "image", "filesystem_image", "linux_auth_log",
-                  "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "cloud_audit_log",
+                  "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "cloud_audit_log",
                   "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "unknown")
 
 WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database")
-LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit")
+LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log")
 DOCUMENT_TYPES = ("pdf", "office_document", "image")
 CLOUD_TYPES = ("cloud_audit_log",)
 EMAIL_TYPES = ("email_message", "email_mbox")
@@ -112,6 +113,8 @@ def _sig(head: bytes, size: int):
         return "systemd_unit", "systemd_unit_sections", "systemd unit sections ([Unit] plus [Service]/[Timer]/[Socket]/[Path]) with Key=Value lines"
     if head and b"\x00" not in head[:512] and _audit_detect(head):
         return "linux_audit_log", "audit_log_lines", "at least two Linux audit records (type=... msg=audit(epoch.ms:serial):) in the first lines"
+    if head and b"\x00" not in head[:512] and _web_detect(head):
+        return "web_access_log", "web_access_lines", "web server access log: at least two Common/Combined Log Format request lines, or an IIS W3C '#Fields:' directive with request columns"
     if head and b"\x00" not in head[:512] and len(_AUTH_LINE.findall(head)) >= 2:
         return "linux_auth_log", "auth_log_lines", "at least two syslog-style sshd/sudo/login lines in the first 2 KiB"
     if head and b"\x00" not in head[:512]:
