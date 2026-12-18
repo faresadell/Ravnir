@@ -110,6 +110,21 @@ class Windows(_ti.Investigate):
         ts, rep = self._go(W.build_hive(tree, name="N" + os.urandom(2).hex()), pe)
         self.assertEqual([c for c in rep["correlations"] if c["rule"] == "amcache_hash_matches_executable"], [])
 
+    def test_system_hive_usb_history(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "unit"))
+        import test_usbdevices as U
+        ts, rep = self._go(U.usb_hive())
+        self.assertEqual(ts["e0.windows"]["state"], "completed")
+        f = [x for x in rep["findings"] if x["rule"] == "reg_usb_storage_device"]
+        self.assertEqual(len(f), 2)
+        sd = next(x for x in f if "SanDisk" in x["title"])
+        self.assertEqual(sd["basis"][0]["locator"], f"ControlSet001\\Enum\\USBSTOR\\{U.DEV}\\4C530001090528114341&0")
+        self.assertIn("drive E:", sd["title"])
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in f))
+        tl = sorted((e["kind"], e["when_utc"]) for e in rep["timeline"] if e["kind"].startswith("win.usb_"))
+        self.assertEqual([k for k, _ in tl], ["win.usb_first_install", "win.usb_last_arrival", "win.usb_last_removal"])
+        self.assertTrue(tl[0][1].startswith("2026-03-02T10:15:22"))
+
     def test_system_hive_shimcache(self):
         t = W.ft(2024, 3, 4, 22, 15)
         shim = W.shim_win10([("C:\\Users\\bob\\AppData\\Local\\Temp\\upd.exe", t), ("C:\\Windows\\System32\\svchost.exe", t)] +

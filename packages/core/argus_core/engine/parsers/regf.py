@@ -200,7 +200,7 @@ def parse(data: bytes) -> dict:
     h = Hive(data)
     root = h.root()
     out: dict = {"hive_name": h.name, "version": h.version, "last_written": h.last_written, "checksum_ok": h.checksum_ok, "dirty": h.dirty, "root_key": root["name"],
-                 "root_subkeys": [c["name"] for c in h.children(root)][:200], "amcache": None, "autoruns": [], "shimcache": None, "shellbags": None, "user_activity": None, "errors": []}
+                 "root_subkeys": [c["name"] for c in h.children(root)][:200], "amcache": None, "autoruns": [], "shimcache": None, "shellbags": None, "user_activity": None, "usb": None, "errors": []}
     try:
         for rel in RUN_KEYS:
             k = h.find(rel)
@@ -244,5 +244,10 @@ def parse(data: bytes) -> dict:
                                     "totals": {k: len(ua[k]) for k in ("userassist", "run_mru", "typed_paths", "bam", "services")}}
     except ValueError as e:
         out["errors"].append(f"User activity: {str(e)[:120]}")
+    try:
+        from . import usbdevices
+        out["usb"] = usbdevices.from_hive(h)
+    except ValueError as e:
+        out["errors"].append(f"USBSTOR: {str(e)[:120]}")
     out["autoruns"] = out["autoruns"][:500]
     return out

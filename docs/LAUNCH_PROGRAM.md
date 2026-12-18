@@ -38,6 +38,7 @@ ARGUS is **not launch-ready** until every row in sections 1–12 is V, D, or B w
 | Windows EVTX + Sigma | V (real data: 37,364 records) | `parsers/evtx.py`, `engine/sigma.py` | Message DLL text is not rendered |
 | Linux auth/syslog | I | `parsers/authlog.py`, `linuxagents.py` | Real-data corpus validation |
 | Registry (regf), Amcache, ShimCache (AppCompatCache), Prefetch, LNK | I | `parsers/regf.py`, `shimcache.py`, `prefetch.py`, `lnk.py`, `winagents.py` | Real-data validation; ShimCache XP/Vista layouts not supported |
+| USB storage history from the SYSTEM hive: USBSTOR devices (vendor, product, serial), first install / last connected / last removed times, drive letters from MountedDevices | I | `parsers/usbdevices.py`, `winagents.py` (`windows.registry`) | Checked against plaso's real Windows 7 SYSTEM hive (values from plaso's own test) plus synthetic hives; current control set only; copied files not recorded |
 | Browser history | I | `parsers/browser.py` | — |
 | Disk images: partitions, fls, deleted files (TSK) | V | `analysis/sleuthkit.py`, `mmls.py`, `engine/recovery.py` | Extracted `$MFT` files are parsed (row below); `$MFT` inside a disk image is still listed through TSK only |
 | NTFS `$MFT` (extracted file): deleted records, `$SI`/`$FN` timestomping, ADS, Zone.Identifier | I | `parsers/mft.py`, `winagents.py` (`windows.mft`) | Synthetic fixtures only (MFTECmd oracle comparison pending); attribute lists, `$UsnJrnl`, `$LogFile`, `$I30` slack not read |
