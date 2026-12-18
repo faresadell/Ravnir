@@ -251,13 +251,40 @@
       const h = K.entries.find((x) => x.k.indexOf("hello") >= 0);
       if (h) say(h[lang], "bot", "", lang);
     };
+    // With the server assistant on (site.json ask_remote), questions go to /api/ask (Grok, any language, site facts only); if it is
+    // not configured or not reachable, the built-in answers above are used instead.
+    let remote = !!K.remote;
+    const history = [];
+    const local = (q, voice) => {
+      const [text, link, l] = answer(q);
+      if (l !== lang) { lang = l; chips(); }
+      setTimeout(() => say(text, "bot", link, l, voice), 280);
+    };
     const ask = (q, voice) => {
       q = (q || "").trim().slice(0, 300);
       if (!q) return;
       say(q, "me", "", AR.test(q) ? "ar" : "en");
-      const [text, link, l] = answer(q);
-      if (l !== lang) { lang = l; chips(); }
-      setTimeout(() => say(text, "bot", link, l, voice), 280);
+      if (!remote) return local(q, voice);
+      const wait = document.createElement("p");
+      wait.className = "bot wait";
+      wait.textContent = "…";
+      log.append(wait);
+      log.scrollTop = log.scrollHeight;
+      fetch(up + "api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ q: q, history: history.slice(-6) }) })
+        .then((r) => {
+          if (!r.ok && r.status !== 429 && r.status !== 502) remote = false;   // not configured or not deployed: answer locally from now on
+          return r.ok ? r.json() : Promise.reject(r.status);
+        })
+        .then((d) => {
+          wait.remove();
+          const text = String(d.answer || "").slice(0, 2500), l = AR.test(text) ? "ar" : "en";
+          if (!text) return local(q, voice);
+          history.push({ role: "user", text: q }, { role: "assistant", text: text });
+          if (l !== lang) { lang = l; chips(); }
+          say(text, "bot", "", l, voice);
+        })
+        .catch(() => { wait.remove(); local(q, voice); });
     };
     const open = () => {
       box.hidden = false; askBtn.setAttribute("aria-expanded", "true");

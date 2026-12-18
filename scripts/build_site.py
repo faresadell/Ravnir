@@ -24,8 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 LEDGER = ROOT / "docs" / "LAUNCH_PROGRAM.md"
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; base-uri 'none'; "
-       "form-action 'none'")  # frame-ancestors only works as an HTTP header (vercel.json, docs/WEBSITE.md)
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; "
+       "base-uri 'none'; form-action 'none'")  # frame-ancestors only works as an HTTP header (vercel.json, docs/WEBSITE.md)
 NAV = [("index.html", "Platform"), ("index.html#demo", "Live demo"), ("pricing.html", "Pricing"), ("security.html", "Security"),
        ("limits.html", "Current limits"), ("download.html", "Download")]
 LEGAL = {"privacy": "Privacy notice", "terms": "Terms", "eula": "End-User Licence Agreement"}
@@ -103,7 +103,7 @@ TOUR = [("01-dashboard.jpg", "Sign in", "Examiners land on a dashboard computed 
         ("08-report.jpg", "Signed report", "The report carries its own SHA-256 and lists how each result was produced."),
         ("09-hunting.jpg", "Threat hunting", "Run hunts across cases and keep the queries and results with the case."),
         ("10-incidents.jpg", "Incident response", "Playbooks with tasks that need a second person to approve and verify.")]
-STORIES = [("02-evidence.jpg", "Evidence you can defend in court",
+STORIES = [("02-evidence.jpg", "Evidence that stays untouched",
             "Every item is hashed with SHA-256, SHA-1 and MD5 while it streams in, checked against the hash declared at collection and stored "
             "read-only. Re-hash it at any time and compare it with the hashes taken on intake.", "See how a case is protected", "security.html"),
            ("06-findings.jpg", "Findings that show their basis",
@@ -122,8 +122,8 @@ NEWS = [("Threat hunting", "Hunts that stay with the case", "Run hunts over evid
          "news-hunting.jpg", "index.html#capabilities"),
         ("Incident response", "Playbooks with two-person approval", "Response tasks are requested by one responder and approved and verified by another.",
          "news-incidents.jpg", "index.html#capabilities"),
-        ("Reporting", "Reports that prove their own integrity", "Each report records its SHA-256 and how every result in it was produced.",
-         "news-report.jpg", "index.html#capabilities")]
+        ("Timeline", "One timeline across every evidence item", "Events from all the evidence in a case on one deterministic timeline, with undated items kept apart.",
+         "tour/07-timeline.jpg", "index.html#capabilities")]
 PLAN_FEATURES = {
     "trial": ["Every feature of every plan", "Up to 3 examiners and 10 cases", "Then read-only: your cases stay readable and exportable"],
     "individual": ["1 examiner, unlimited cases", "Evidence intake, chain of custody and signed export",
@@ -341,6 +341,9 @@ class Site:
         """The floating 'Ask Ravnir' button and its chat panel. site.js runs it; without JavaScript the button stays hidden."""
         p = e(self.cfg["product"])
         mark = LOGO
+        note = ("Answers come from this website's facts, written by our assistant service with xAI Grok. Do not type case details or "
+                "personal data. Voice input uses your browser's speech service." if self.cfg.get("ask_remote") else
+                "Answers come only from this website. Your questions are not sent to us. Voice input uses your browser's speech service.")
         return (f'<button class="ask-btn" type="button" aria-expanded="false" aria-controls="ask" hidden><span class="mk">{mark}</span>'
                 f'<span class="t">Ask {p}</span></button>\n'
                 f'<section class="ask" id="ask" role="dialog" aria-label="Ask {p}" hidden><div class="ask-top">{mark}<span><b>Ask {p}</b>'
@@ -352,7 +355,7 @@ class Site:
                 f'<form class="ask-in"><input type="text" name="q" autocomplete="off" maxlength="300" aria-label="Your question" placeholder="Ask in English or Arabic">'
                 f'<button class="mic" type="button" aria-pressed="false" aria-label="Ask by voice" hidden>{icon("mic")}</button>'
                 f'<button class="send" type="submit" aria-label="Send">{icon("send")}</button></form>'
-                f'<p class="ask-note">Answers come only from this website. Your questions are not sent to us. Voice input uses your browser\'s speech service.</p></section>\n')
+                f'<p class="ask-note">{note}</p></section>\n')
 
     def portal(self) -> str:
         """The customer portal's https base URL (site.json `portal_url`), or "" while there is none: then the trial page falls back to
@@ -389,6 +392,16 @@ class Site:
         return out
 
     # ---- Ask Ravnir: the site assistant's answers ------------------------------------------------------------------------
+    def ask_facts(self) -> dict:
+        """Facts for the server-side assistant (api/ask.py): the same verified text as the pages, as plain text."""
+        kb = self.ask_kb()
+        names = {"I": "limited verification", "P": "partial", "M": "not built yet", "B": "blocked", "D": "deferred"}
+        lines = [x["en"] for x in kb["entries"] if x["link"]]
+        lines += [f"Capability ({g['group']}): {c['title']}: {c['text']}" for g in self.claims for c in g["items"]]
+        lines += [f"Plan {k}: " + "; ".join(v) for k, v in PLAN_FEATURES.items()]
+        lines += [f"Current limit ({names[code]}): {re.sub(r'[`*]', '', cap)}" for code, cap, _gap in self.public_rows()]
+        return {"product": self.cfg["product"], "facts": "\n".join(lines)}
+
     def ask_kb(self) -> dict:
         """Answers for the on-site assistant, built from the same verified text as the pages (no network, no model). Each entry has
         keywords in English and Arabic, an answer in both languages and a link to the page that says more."""
@@ -492,7 +505,7 @@ class Site:
              "I am the Ravnir site assistant. I answer from this website's verified text, in English and Arabic, typed or spoken. Your questions are not sent to us; spoken input uses your browser's speech service.",
              "أنا مساعد موقع Ravnir. أجيب من النصوص الموثقة في هذا الموقع، بالعربية والإنجليزية، كتابةً أو صوتًا. أسئلتك لا تُرسل إلينا، والإدخال الصوتي يستخدم خدمة الكلام في متصفحك.", ""),
         ]
-        return {"product": p, "entries": [{"k": k, "en": en, "ar": ar, "link": link} for k, en, ar, link in E],
+        return {"product": p, "remote": bool(self.cfg.get("ask_remote")), "entries": [{"k": k, "en": en, "ar": ar, "link": link} for k, en, ar, link in E],
                 "fallback": {"en": f"I can only answer from this website. Try asking about pricing, the free trial, installation, evidence protection or the current limits, or contact us.",
                              "ar": "أستطيع الإجابة فقط من محتوى هذا الموقع. جرّب أن تسأل عن الأسعار أو التجربة المجانية أو التثبيت أو حماية الأدلة أو الحدود الحالية، أو تواصل معنا.",
                              "link": "contact.html"},
@@ -536,7 +549,7 @@ class Site:
 the evidence, tool and run behind every result.</p>
 <div class="actions"><a class="btn flare" href="trial.html">Start 14-day free trial {icon("arrow", "arr")}</a>
 <a class="btn glass" href="#demo">{icon("play", "pl")}Watch the live demo</a></div>
-<ul class="assure"><li>{icon("check")}No credit card</li><li>{icon("check")}Runs on your infrastructure</li><li>{icon("check")}Evidence never leaves it</li></ul>
+<ul class="assure"><li>{icon("check")}No credit card</li><li>{icon("check")}Runs on your own servers</li><li>{icon("check")}Your evidence stays with you</li></ul>
 </div>
 </section>
 
@@ -553,10 +566,10 @@ the evidence, tool and run behind every result.</p>
 
 <section class="band dark demo" id="demo" aria-labelledby="demo-h"><div class="wrap">
 <div class="center-head"><p class="kicker">Live demo</p><h2 id="demo-h">Watch {p} work a case from start to finish</h2>
-<p class="lede">A real session in the {p} console: a case is opened, evidence is hashed on intake, an investigation runs on the engine
-and findings come back with their basis. Every product frame is a real screen recording on synthetic evidence; only the titles were added.</p></div>
+<p class="lede">A real session in the {p} console: open a case, hash the evidence on intake, run an investigation and get findings
+that show their basis.</p></div>
 {self.reel()}
-<p class="note">Screens and recording are from {p} running the same build as this release, on synthetic evidence generated by our test suite.</p>
+<p class="note">Every product frame is a real screen recording on synthetic evidence generated by our test suite; only the titles were added.</p>
 </div></div></section>
 
 <section class="band" id="platform" aria-labelledby="flow-h"><div class="wrap">
@@ -574,7 +587,7 @@ and findings come back with their basis. Every product frame is a real screen re
 </div></section>
 
 <section class="band dark" aria-labelledby="sec-h"><div class="wrap">
-<div class="center-head"><p class="kicker">Security</p><h2 id="sec-h">Built for evidence that may end up in court</h2>
+<div class="center-head"><p class="kicker">Security</p><h2 id="sec-h">Controls that protect every case</h2>
 <p class="lede">The controls that protect a case are part of the product, not a setting you have to remember.</p></div>
 <div class="points">
 <div><span class="ico">{icon("vault")}</span><h3>Your evidence stays with you</h3><p>{p} runs on infrastructure you control. Licences are verified locally, and support bundles contain no evidence, names or hashes.</p></div>
@@ -592,7 +605,7 @@ and findings come back with their basis. Every product frame is a real screen re
 </div></section>
 
 <section class="band grey" aria-labelledby="new-h"><div class="wrap">
-<div class="row-head"><div><p class="kicker dark">What's new</p><h2 id="new-h">Recently shipped in {p}</h2></div><a class="btn line small" href="limits.html">What is still missing</a></div>
+<div class="row-head"><div><p class="kicker dark">What's new</p><h2 id="new-h">New in {p}</h2></div><a class="btn line small" href="limits.html">What is still missing</a></div>
 <div class="newsgrid">{news}</div>
 </div></section>
 {self.reviews()}
@@ -664,8 +677,12 @@ missing, and none of them is advertised anywhere else on this site.</p>
         """Customer reviews from site/reviews.json. Only entries the reviewer approved (approved: true, with their own words) are shown;
         nothing is shown until there is at least one."""
         shown = [r for r in self.review_data if r.get("approved") is True and str(r.get("text", "")).strip() and str(r.get("name", "")).strip()]
+        write = (f'<div class="actions center"><a class="btn pill" href="{e(self.portal())}/portal/review">Write a review {icon("arrow", "arr")}</a></div>'
+                 if self.portal() else "")
         if not shown:
-            return ""
+            return (f'<section class="band" aria-labelledby="rev-h"><div class="wrap"><div class="center-head"><p class="kicker dark">Reviews</p>'
+                    f'<h2 id="rev-h">Used {e(self.cfg["product"])}? Tell other examiners</h2><p class="lede">Reviews are written by customers '
+                    f'from their portal account and published after we check them.</p></div>{write}</div></section>') if write else ""
         cards = []
         for r in shown:
             n = r.get("stars")
@@ -676,7 +693,7 @@ missing, and none of them is advertised anywhere else on this site.</p>
                          f'<span><b>{e(r["name"])}</b>{f"<small>{e(role)}</small>" if role else ""}</span></figcaption></figure>')
         return f"""<section class="band" aria-labelledby="rev-h"><div class="wrap">
 <div class="center-head"><p class="kicker dark">Reviews</p><h2 id="rev-h">What examiners say about {e(self.cfg["product"])}</h2></div>
-<div class="reviews">{"".join(cards)}</div></div></section>"""
+<div class="reviews">{"".join(cards)}</div>{write}</div></section>"""
 
     def public_rows(self) -> list[tuple]:
         """(code, capability, gap) for the limits page: every row that is not V, in customer wording.
@@ -934,7 +951,10 @@ def main(argv=None) -> int:
             check_release(cfg, manifest)
         public = json.loads((SITE / "limits_public.json").read_text(encoding="utf-8"))
         reviews = json.loads((SITE / "reviews.json").read_text(encoding="utf-8")).get("reviews", [])
-        pages = Site(cfg, claims, rows, manifest, draft=not a.release, public=public, reviews=reviews).build(Path(a.out))
+        site = Site(cfg, claims, rows, manifest, draft=not a.release, public=public, reviews=reviews)
+        pages = site.build(Path(a.out))
+        # Facts for the server-side assistant (api/ask.py). Kept in the repository too: tests check it matches the site.
+        (ROOT / "api" / "ask_kb.json").write_text(json.dumps(site.ask_facts(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     except SiteError as ex:
         print(f"site build refused: {ex}", file=sys.stderr)
         return 1

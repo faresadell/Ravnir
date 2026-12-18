@@ -30,18 +30,33 @@ The home page, in order:
    honest limits, call to action. Every section uses the same night navy; there are no light sections.
 
 Customer reviews come from `site/reviews.json`. A review is published only when `approved` is true and `text` holds the reviewer's own
-words, which they have confirmed; `draft` is a suggestion for the reviewer to edit or replace and is never published, and stars appear only
-if the reviewer gave them. Until one review is approved the home page has no reviews section (tested).
+words. Customers write reviews themselves in the portal (`/portal/review`, signed in, with a star rating and a confirmation that they wrote
+it and agree to its publication); an admin publishes or rejects each one at `/admin/reviews`; `python3 scripts/pull_reviews.py
+https://portal.example.com` copies the published ones into `site/reviews.json`. `draft` entries are suggestions and are never shown.
+When the portal URL is set, the home page shows a "Write a review" button even before the first review.
 
 Motion: every section rises into view as it is scrolled to (cards one after another, screens and cards tilting in from 3D), numbers count
 up when they come into view, and every inner page has the moving hero background under its title and, on pricing, trial and security,
 the demo film. With reduced motion turned on, content still fades in, numbers still count and the tool names still scroll slowly; only
 3D tilts, slides and the background zoom are dropped.
 
-Ask Ravnir, the floating assistant on every page, answers in English or Arabic, typed or spoken, from `ask-kb.js`, which the build
-generates from the same verified text as the pages (prices and trial length come from site.json). It is not a language model and sends
-nothing to us: speech uses the browser's own recognition and synthesis (the browser vendor may process the audio, which the panel says).
-A multilingual assistant backed by a model needs a provider decision and a network endpoint, which the site's CSP does not allow today.
+## Ask Ravnir (site assistant)
+
+The floating assistant on every page answers questions about Ravnir, typed or spoken.
+
+- **Server answers (any language):** with `ask_remote: true` in site.json, the page sends the question (and the last few turns) to
+  `/api/ask`, a Vercel Python function (`api/ask.py`, standard library only). It asks xAI's Grok with a system prompt that allows only
+  questions about Ravnir and only the facts in `api/ask_kb.json`, which the site build writes from the same verified text as the pages
+  (a test fails if the file is stale). Set these in the Vercel project (Settings, Environment Variables), never in the repository:
+  `XAI_API_KEY` (required) and optionally `XAI_MODEL` (default `grok-4`; use a model your xAI account offers) and
+  `ASK_ALLOWED_ORIGINS` (extra origins, comma-separated, e.g. `https://ravnir.org`).
+- **Guards:** same-origin POST with JSON only, 8 KB bodies, 500-character questions, 6 history turns, rate limits per address
+  (8 a minute, 80 a day) and per instance (600 an hour), no logging of questions, answers returned as plain text and inserted as text.
+  For a hard limit add a Vercel Firewall rate-limit rule on `/api/ask`.
+- **Built-in answers:** without the key (the function answers 503) or when it fails, the page answers from `ask-kb.js` in English
+  and Arabic, with no request at all.
+- **Voice:** the browser's own speech recognition and synthesis; the panel says the browser's speech service may process the audio.
+  The `Permissions-Policy` header allows the microphone for this site only (`microphone=(self)`), and the CSP allows `connect-src 'self'`.
 
 Motion stops under `prefers-reduced-motion`: the intro is a still card, no autoplay (the film shows its controls), no tilt.
 

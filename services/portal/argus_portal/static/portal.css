@@ -66,3 +66,9 @@ form.inline{display:flex;gap:.6rem;margin-top:1rem}
 ul.plain{list-style:none;padding:0;margin:0;display:grid;gap:.35rem}ul.plain small{color:var(--faint)}
 section.card{margin-bottom:1.2rem}
 @media (max-width:900px){.split,.grid2,.cards{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,1fr)}.top-nav{gap:.8rem}}
+/* Reviews */
+textarea{width:100%;font:inherit;color:var(--text);background:var(--input,#0e1640);border:1px solid var(--line2);border-radius:10px;padding:.7rem .8rem;resize:vertical}
+fieldset.stars{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem}fieldset.stars legend{font-weight:600;font-size:.9rem;margin-bottom:.4rem}
+.star{display:flex;gap:.35rem;align-items:center;border:1px solid var(--line2);border-radius:99px;padding:.35rem .8rem;font-size:.9rem;cursor:pointer}
+.star input{width:auto;margin:0}.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line2);box-shadow:none}
+td.acts{display:flex;gap:.4rem;flex-wrap:wrap}

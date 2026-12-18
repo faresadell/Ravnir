@@ -19,6 +19,8 @@ There is no third-party auth or database service, so no customer data leaves the
    - *Start my 14-day trial*: one self-service trial per account, signed at once and also announced by email;
    - how to load the licence in the console (Administration → Licence).
 4. **Account** (`/account`): change the password (this signs out every other session).
+5. **Write a review** (`/portal/review`): a name to show, optional role and organisation, 1 to 5 stars, 20 to 600 characters, and a
+   confirmation that the customer wrote it and agrees to its publication. One review per account; editing it sends it back for approval.
 
 Forgot password (`/forgot`): an emailed link that works once and expires in 1 hour. Using it ends every session of the account.
 
@@ -31,6 +33,9 @@ customer the admin can:
 - **enable** it again;
 - **resend** the activation email;
 - **issue another trial licence**, which needs a written reason.
+
+`/admin/reviews` lists every review; *Publish* or *Do not publish* (audited). `/reviews.json` serves published reviews only (name, role,
+organisation, stars, text; never an email address), and `scripts/pull_reviews.py` copies them into the website.
 
 Every action is recorded in the audit log, with who did it and from which address. Admin accounts are made only on the server
 (`create-admin`) and sign in with a password **and** an authenticator code.

@@ -316,6 +316,37 @@ class Admin(Base):
         self.assertIn("extended pilot", self.c.get("/admin/audit").text)
         self.assertEqual(self.c.get("/admin/trials").status_code, 200)
 
+    def test_reviews_are_written_by_customers_and_published_only_after_approval(self):
+        customer = self.client()
+        self.activate(customer)
+        tok = self.csrf(customer, "/portal/review")
+        good = {"csrf": tok, "name": "Ana Silva", "role": "DFIR analyst", "org": "Acme DFIR", "stars": "5",
+                "text": "Every finding pointed back to the evidence it came from.", "consent": "1"}
+        self.assertEqual(customer.post("/portal/review", data={**good, "csrf": "x"}).status_code, 403)
+        self.assertEqual(customer.post("/portal/review", data={**good, "consent": ""}).status_code, 400)
+        self.assertEqual(customer.post("/portal/review", data={**good, "stars": "6"}).status_code, 400)
+        self.assertEqual(customer.post("/portal/review", data={**good, "text": "too short"}).status_code, 400)
+        self.assertEqual(customer.post("/portal/review", data=good).status_code, 200)
+        self.assertEqual(json.loads(self.c.get("/reviews.json").text), {"reviews": []})        # nothing public before approval
+        self.assertEqual(customer.get("/admin/reviews").status_code, 403)
+        _, secret = self.admin()
+        self.admin_login(self.c, secret)
+        atok = self.csrf(self.c, "/admin")
+        page = self.c.get("/admin/reviews").text
+        self.assertIn("Every finding pointed back", page)
+        rid = re.search(r'/admin/reviews/(rv_[0-9a-f]+)/approve', page).group(1)
+        self.assertEqual(self.c.post(f"/admin/reviews/{rid}/approve", data={"csrf": "x"}).status_code, 403)
+        self.assertEqual(self.c.post(f"/admin/reviews/{rid}/approve", data={"csrf": atok}).status_code, 303)
+        pub = json.loads(self.client().get("/reviews.json").text)["reviews"]
+        self.assertEqual(pub, [{"name": "Ana Silva", "role": "DFIR analyst", "org": "Acme DFIR", "stars": 5,
+                                "text": "Every finding pointed back to the evidence it came from.", "approved": True}])
+        self.assertNotIn("ana@example.com", json.dumps(pub))
+        customer.post("/portal/review", data={**good, "text": "Edited: the signed export made handing the case over simple."})
+        self.assertEqual(json.loads(self.c.get("/reviews.json").text), {"reviews": []})        # an edit goes back for approval
+        actions = [e["action"] for e in self.store.audit_log(100)]
+        self.assertIn("review_submitted", actions)
+        self.assertIn("review_approved", actions)
+
     def test_audit_log_is_append_only(self):
         self.store.audit("x", "y")
         with self.assertRaises(sqlite3.DatabaseError):

@@ -518,6 +518,69 @@ def create_app(p: Portal) -> Starlette:
             return forbidden(request)
         return html(V.admin_audit(S.audit_log(500)), "Audit log", request, user=sess["account"], csrf=sess["csrf"], wide=True)
 
+    # ---- reviews --------------------------------------------------------------------------------------------------------------------
+    async def review(request: Request):
+        sess = need_user(request)
+        if not sess:
+            return RedirectResponse("/login", status_code=303)
+        a = sess["account"]
+        if a["role"] != "customer":
+            return Response("customers only", status_code=403)
+        mine = S.review_of(a["id"])
+        if request.method == "GET":
+            return html(V.review_form(a, sess["csrf"], mine), "Write a review", request, user=a, csrf=sess["csrf"])
+        f = await _form(request)
+        if not csrf_ok(sess, f):
+            return Response("missing or wrong CSRF token", status_code=403)
+        clean = {k: " ".join(str(f.get(k, "")).split()) for k in ("name", "role", "org")}
+        clean["text"] = str(f.get("text", "")).strip().replace("\r\n", "\n")
+        clean["stars"] = f.get("stars", "")
+        def again(err):
+            return html(V.review_form(a, sess["csrf"], mine, clean, err), "Write a review", request, user=a, csrf=sess["csrf"], status=400)
+        if not p.limiter.hit("review", a["id"], 5, 3600):
+            return again("Too many attempts. Try again in an hour.")
+        if not 2 <= len(clean["name"]) <= 80 or len(clean["role"]) > 80 or len(clean["org"]) > 120:
+            return again("Give a name of 2 to 80 characters; role and organisation are limited to 80 and 120.")
+        if clean["stars"] not in ("1", "2", "3", "4", "5"):
+            return again("Choose a rating from 1 to 5 stars.")
+        if not 20 <= len(clean["text"]) <= 600:
+            return again("The review needs 20 to 600 characters.")
+        if f.get("consent") != "1":
+            return again("Confirm that you wrote the review and agree to its publication.")
+        rid = S.save_review(a["id"], clean["name"], clean["role"], clean["org"], int(clean["stars"]), clean["text"])
+        S.audit(a["email"], "review_submitted", a["id"], rid, _ip(request))
+        return html(V.review_form(a, sess["csrf"], S.review_of(a["id"]), info="Thank you. We will check your review and publish it."),
+                    "Write a review", request, user=a, csrf=sess["csrf"])
+
+    async def admin_reviews(request: Request):
+        sess = need_admin(request)
+        if not sess:
+            return forbidden(request)
+        msg = {"approve": "Review published.", "reject": "Review will not be published."}.get(request.query_params.get("done", ""), "")
+        return html(V.admin_reviews(S.reviews(), sess["csrf"], msg), "Reviews", request, user=sess["account"], csrf=sess["csrf"], wide=True)
+
+    async def admin_review_action(request: Request):
+        sess = need_admin(request)
+        if not sess:
+            return forbidden(request)
+        if not csrf_ok(sess, await _form(request)):
+            return Response("missing or wrong CSRF token", status_code=403)
+        act = request.path_params["action"]
+        if act not in ("approve", "reject"):
+            return Response("not found", status_code=404)
+        r = S.decide_review(request.path_params["review_id"], "approved" if act == "approve" else "rejected", sess["account"]["email"])
+        if not r:
+            return Response("not found", status_code=404)
+        S.audit(sess["account"]["email"], f"review_{act}d", r["account_id"], r["id"], _ip(request))
+        return RedirectResponse(f"/admin/reviews?done={act}", status_code=303)
+
+    async def reviews_json(_request: Request):
+        """Approved reviews only, for the website build (scripts/pull_reviews.py). No email addresses or account ids."""
+        import json as _json
+        out = [{"name": r["name"], "role": r["role"], "org": r["org"], "stars": r["stars"], "text": r["text"], "approved": True}
+               for r in S.reviews("approved")]
+        return Response(_json.dumps({"reviews": out}, ensure_ascii=False), media_type="application/json")
+
     async def health(_request: Request):
         return Response('{"status":"ok"}', media_type="application/json")
 
@@ -533,6 +596,8 @@ def create_app(p: Portal) -> Starlette:
         Route("/admin", admin_home), Route("/admin/accounts", admin_accounts), Route("/admin/accounts/{account_id}", admin_account),
         Route("/admin/accounts/{account_id}/{action}", admin_action, methods=["POST"]),
         Route("/admin/trials", admin_trials), Route("/admin/audit", admin_audit),
+        Route("/portal/review", review, methods=["GET", "POST"]), Route("/admin/reviews", admin_reviews),
+        Route("/admin/reviews/{review_id}/{action}", admin_review_action, methods=["POST"]), Route("/reviews.json", reviews_json),
         Mount("/static", StaticFiles(directory=str(STATIC)), name="static"),
     ]
     async def bad_form(_request: Request, ex: ValidationError):

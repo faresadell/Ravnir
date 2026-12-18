@@ -149,7 +149,8 @@ def portal(user: dict, csrf: str, trials: list, downloads: Iterable[dict], files
 <li class="card"><span class="num">1</span><h2>Download Ravnir</h2>{dl}</li>
 <li class="card"><span class="num">2</span><h2>Your licence</h2>{lic}</li>
 <li class="card"><span class="num">3</span><h2>Activate in the app</h2><p>Open Ravnir, sign in as the administrator, go to
-<b>Licence</b> and load the licence file. Activation works offline: nothing is sent back to us.</p></li></ol>"""
+<b>Licence</b> and load the licence file. Activation works offline: nothing is sent back to us.</p></li></ol>
+<p class="muted">Used Ravnir? <a href="/portal/review">Write a review</a>. We publish it on our website once we have checked it.</p>"""
 
 
 def account_page(user: dict, csrf: str, error: str = "", info: str = "") -> str:
@@ -166,13 +167,15 @@ def account_page(user: dict, csrf: str, error: str = "", info: str = "") -> str:
 
 # ---- admin -----------------------------------------------------------------------------------------------------------------------------
 def admin_nav(active: str) -> str:
-    items = [("/admin", "Overview"), ("/admin/accounts", "Customers"), ("/admin/trials", "Trials"), ("/admin/audit", "Audit log")]
+    items = [("/admin", "Overview"), ("/admin/accounts", "Customers"), ("/admin/trials", "Trials"), ("/admin/reviews", "Reviews"),
+             ("/admin/audit", "Audit log")]
     return '<nav class="tabs">' + "".join(f'<a href="{h}"{" aria-current=page" if h == active else ""}>{t}</a>' for h, t in items) + "</nav>"
 
 
 def admin_overview(fig: dict, recent: list) -> str:
     tiles = [("Customer accounts", fig["accounts"]), ("Activated", fig["verified"]), ("Sign-ups, last 7 days", fig["signups_7d"]),
-             ("Trials issued", fig["trials"]), ("Trials active now", fig["trials_active"]), ("Downloads, last 7 days", fig["downloads_7d"])]
+             ("Trials issued", fig["trials"]), ("Trials active now", fig["trials_active"]), ("Downloads, last 7 days", fig["downloads_7d"]),
+             ("Reviews waiting for approval", fig.get("reviews_pending", 0))]
     t = "".join(f'<div class="tile"><b>{v}</b><span>{e(k)}</span></div>' for k, v in tiles)
     return f"""<h1>Admin</h1>{admin_nav("/admin")}<div class="tiles">{t}</div>
 <h2>Newest customers</h2>{accounts_table(recent)}"""
@@ -241,3 +244,43 @@ def admin_audit(rows: list) -> str:
     return (f'<h1>Audit log</h1>{admin_nav("/admin/audit")}<p class="muted">Append-only: the database refuses changes and deletions.</p>'
             f'<div class="table-wrap"><table><thead><tr><th>#</th><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th>'
             f'<th>IP</th></tr></thead><tbody>{body}</tbody></table></div>')
+
+
+# ---- reviews -----------------------------------------------------------------------------------------------------------------------------
+STATUS_TEXT = {"pending": "Waiting for approval", "approved": "Published", "rejected": "Not published"}
+
+
+def review_form(user: dict, csrf: str, mine: dict | None, form: dict | None = None, error: str = "", info: str = "") -> str:
+    f = form or mine or {"name": user["name"], "org": user["company"], "role": "", "stars": 5, "text": ""}
+    state = f'<p class="muted">Your review: <b>{e(STATUS_TEXT[mine["status"]])}</b>.</p>' if mine else ""
+    stars = "".join(f'<label class="star"><input type="radio" name="stars" value="{n}"{" checked" if int(f.get("stars") or 5) == n else ""} required>'
+                    f'<span>{n} {"star" if n == 1 else "stars"}</span></label>' for n in range(5, 0, -1))
+    return f"""<h1>Write a review</h1>{notice(error, "error") if error else ""}{notice(info, "ok") if info else ""}{state}
+<form class="card" method="post" action="/portal/review" novalidate>{csrf_field(csrf)}
+<p>Tell other examiners what Ravnir did for you. We publish reviews on our website after checking them; we never change your words.</p>
+{field("name", "Name to show", value=f.get("name", ""), auto="name")}
+{field("role", "Your role (optional)", value=f.get("role", ""), required=False, hint="For example: DFIR analyst")}
+{field("org", "Organisation (optional)", value=f.get("org", ""), auto="organization", required=False)}
+<fieldset class="field stars"><legend>Your rating</legend>{stars}</fieldset>
+<label class="field" for="text"><span>Your review</span><textarea id="text" name="text" rows="6" maxlength="600" required>{e(f.get("text", ""))}</textarea>
+<small>20 to 600 characters. Please do not include case details or evidence.</small></label>
+<label class="check"><input type="checkbox" name="consent" value="1" required> I wrote this review myself, it describes my own use of Ravnir, and Ravnir
+may publish it on its website with the name, role and organisation above.</label>
+<button class="btn" type="submit">{"Update my review" if mine else "Send my review"}</button></form>"""
+
+
+def admin_reviews(rows: list, csrf: str, msg: str = "") -> str:
+    def actions(r):
+        out = ""
+        for act, label in (("approve", "Publish"), ("reject", "Do not publish")):
+            if (act == "approve" and r["status"] != "approved") or (act == "reject" and r["status"] != "rejected"):
+                out += (f'<form method="post" action="/admin/reviews/{e(r["id"])}/{act}">{csrf_field(csrf)}'
+                        f'<button class="btn small{" ghost" if act == "reject" else ""}" type="submit">{label}</button></form>')
+        return out
+    body = "".join(f'<tr><td>{e(r["name"])}<br><small class="muted">{e(" · ".join(x for x in (r["role"], r["org"]) if x))}</small></td>'
+                   f'<td>{"★" * int(r["stars"])}</td><td>{e(r["text"])}</td><td>{e(STATUS_TEXT[r["status"]])}<br><small class="muted">{_date(r["created_at"])}</small></td>'
+                   f'<td class="acts">{actions(r)}</td></tr>' for r in rows)
+    table = (f'<div class="table-wrap"><table><thead><tr><th>Reviewer</th><th>Rating</th><th>Review</th><th>State</th><th></th></tr></thead>'
+             f'<tbody>{body}</tbody></table></div>') if rows else '<p class="muted">No reviews yet.</p>'
+    return (f'<h1>Reviews</h1>{admin_nav("/admin/reviews")}{notice(msg, "ok") if msg else ""}<p class="muted">Published reviews are served at '
+            f'<code>/reviews.json</code>; <code>scripts/pull_reviews.py</code> copies them into the website.</p>{table}')

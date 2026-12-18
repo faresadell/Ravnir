@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS audit (
   detail TEXT NOT NULL, ip TEXT NOT NULL);
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
+CREATE TABLE IF NOT EXISTS reviews (
+  id TEXT PRIMARY KEY, account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id), name TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL,
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5), text TEXT NOT NULL, consent INTEGER NOT NULL CHECK (consent = 1),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')), created_at TEXT NOT NULL, decided_at TEXT, decided_by TEXT);
 CREATE INDEX IF NOT EXISTS trials_account ON trials(account_id);
 CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account_id);
 """
@@ -216,6 +220,35 @@ class Store:
             q, args = q + " WHERE target=? OR actor=?", (target, target)
         return [dict(zip(cols, r)) for r in self._db.execute(q + " ORDER BY seq DESC LIMIT ?", args + (limit,))]
 
+    # ---- reviews: written by a signed-in customer, published only after an admin approves them ------------------------------------
+    REVIEW_COLS = ("id", "account_id", "name", "role", "org", "stars", "text", "status", "created_at", "decided_at", "decided_by")
+
+    def save_review(self, account_id: str, name: str, role: str, org: str, stars: int, text: str) -> str:
+        """One review per account. Writing it again replaces the text and sends it back for approval."""
+        rid = "rv_" + secrets.token_hex(8)
+        self._db.execute("INSERT INTO reviews (id, account_id, name, role, org, stars, text, consent, status, created_at) "
+                         "VALUES (?,?,?,?,?,?,?,1,'pending',?) ON CONFLICT(account_id) DO UPDATE SET name=excluded.name, role=excluded.role, "
+                         "org=excluded.org, stars=excluded.stars, text=excluded.text, status='pending', created_at=excluded.created_at, "
+                         "decided_at=NULL, decided_by=NULL", (rid, account_id, name, role, org, stars, text, iso(self.clock())))
+        return self._one("SELECT id FROM reviews WHERE account_id=?", (account_id,))[0]
+
+    def review_of(self, account_id: str) -> dict | None:
+        r = self._one(f"SELECT {', '.join(self.REVIEW_COLS)} FROM reviews WHERE account_id=?", (account_id,))
+        return dict(zip(self.REVIEW_COLS, r)) if r else None
+
+    def reviews(self, status: str | None = None) -> list:
+        q, args = f"SELECT {', '.join(self.REVIEW_COLS)} FROM reviews", ()
+        if status:
+            q, args = q + " WHERE status=?", (status,)
+        return [dict(zip(self.REVIEW_COLS, r)) for r in self._db.execute(q + " ORDER BY created_at DESC", args)]
+
+    def decide_review(self, review_id: str, status: str, by: str) -> dict | None:
+        if status not in ("approved", "rejected"):
+            raise ValueError("status")
+        self._db.execute("UPDATE reviews SET status=?, decided_at=?, decided_by=? WHERE id=?", (status, iso(self.clock()), by, review_id))
+        r = self._one(f"SELECT {', '.join(self.REVIEW_COLS)} FROM reviews WHERE id=?", (review_id,))
+        return dict(zip(self.REVIEW_COLS, r)) if r else None
+
     def figures(self) -> dict:
         t = self.clock()
         week = iso(t - timedelta(days=7))
@@ -228,4 +261,5 @@ class Store:
             "trials_active": one("SELECT count(*) FROM trials WHERE not_after>?", (iso(t),)),
             "downloads_7d": one("SELECT count(*) FROM downloads WHERE at>=?", (week,)),
             "disabled": one("SELECT count(*) FROM accounts WHERE disabled_at IS NOT NULL"),
+            "reviews_pending": one("SELECT count(*) FROM reviews WHERE status='pending'"),
         }
