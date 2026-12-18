@@ -270,6 +270,22 @@ class Linux(_td.Documents):
         self.assertEqual(next(f for f in rep["findings"] if f["rule"] == "pg_statement_program_execution")["basis"][0]["locator"], "line 7")
         self.assertNotIn("TopSECRETpw", repr(rep))
 
+    def test_apache_error_log(self):
+        log = ("[Tue Mar 03 10:00:00.000100 2026] [mpm_event:notice] [pid 100:tid 100] AH00489: Apache/2.4.62 (Unix) configured -- resuming normal operations\n"
+               "[Tue Mar 03 10:00:01.000100 2026] [core:error] [pid 200:tid 201] [client 203.0.113.9:4000] AH10244: invalid URI path (/cgi-bin/.%2e/.%2e/etc/passwd?token=SeCrEtKeY1)\n"
+               "[Tue Mar 03 10:01:00.000100 2026] [php:warn] [pid 300] [client 203.0.113.50:6000] PHP Warning:  system() has been disabled for security reasons "
+               "in /var/www/html/wp-content/uploads/x.php on line 2\n"
+               "[Tue Mar 03 10:02:00.000100 2026] [core:info] [pid 200:tid 201] [client 203.0.113.9:4002] AH00128: File does not exist: /var/www/html/.env\n").encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "apache_error_log")
+        self.assertEqual(ts["e0.authlog"]["state"], "completed")
+        rules = sorted(f["rule"] for f in rep["findings"] if f["rule"])
+        self.assertEqual(rules, ["apache_php_disabled_function", "apache_php_in_upload_dir", "apache_request_path_traversal", "apache_request_sensitive_file_probe"])
+        self.assertTrue(all(f["explanation"]["catalogued"] for f in rep["findings"] if f["rule"]))
+        self.assertEqual(next(f for f in rep["findings"] if f["rule"] == "apache_request_path_traversal")["basis"][0]["locator"], "line 2")
+        self.assertEqual(rep["timeline"], [])                                   # host local time: nothing on the UTC timeline
+        self.assertNotIn("SeCrEtKeY1", repr(rep))
+
     def test_network_connections_snapshot(self):
         import json
 
