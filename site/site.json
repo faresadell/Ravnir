@@ -50,5 +50,6 @@
   ],
   "legal_reviewed": false,
   "trial_days": 14,
-  "launch_discount_percent": 40
+  "launch_discount_percent": 40,
+  "portal_url": ""
 }

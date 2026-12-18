@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+# Ravnir customer portal (vendor side: accounts, activation email, downloads, trial licences, admin). Non-root, no secrets baked in.
+# Build from the repository root:  docker build -f deploy/docker/Dockerfile.portal -t ravnir-portal:local .
+# Run behind an HTTPS reverse proxy; mount the database directory and the secret files read-only. See docs/PORTAL.md.
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+COPY requirements/api.txt requirements/auth.txt /tmp/requirements/
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi; \
+    pip install -r /tmp/requirements/api.txt -r /tmp/requirements/auth.txt \
+ && rm -rf /tmp/requirements \
+ && groupadd --system --gid 10002 portal && useradd --system --uid 10002 --gid portal --home-dir /var/lib/portal --shell /usr/sbin/nologin portal \
+ && mkdir -p /var/lib/portal && chown portal:portal /var/lib/portal && chmod 700 /var/lib/portal
+WORKDIR /opt/ravnir
+COPY packages/core/argus_core packages/core/argus_core
+COPY services/portal/argus_portal services/portal/argus_portal
+ENV PYTHONPATH=/opt/ravnir/packages/core:/opt/ravnir/services/portal ARGUS_PORTAL_DB=/var/lib/portal/portal.db
+USER portal
+EXPOSE 8095
+CMD ["python", "-m", "argus_portal", "serve", "--host", "0.0.0.0", "--port", "8095"]

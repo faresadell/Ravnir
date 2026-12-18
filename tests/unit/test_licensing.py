@@ -82,6 +82,15 @@ class Verify(unittest.TestCase):
             d["seats"] = None
             L.verify(L.sign(d, self.k, "test-1"), self.keys)
 
+    def test_a_trial_only_key_cannot_sign_a_paid_plan(self):
+        tk = Ed25519PrivateKey.generate()
+        keys = {**self.keys, "trial-portal-1": tk.public_key()}
+        trial = payload(plan="trial", not_after="2027-01-15T00:00:00+00:00")
+        self.assertEqual(L.verify(L.sign(trial, tk, "trial-portal-1"), keys).plan, "trial")
+        for plan in ("individual", "professional", "team", "enterprise"):
+            with self.assertRaisesRegex(ValidationError, "only sign trial"):
+                L.verify(L.sign(payload(plan=plan), tk, "trial-portal-1"), keys)
+
 
 class Evaluate(unittest.TestCase):
     def setUp(self):

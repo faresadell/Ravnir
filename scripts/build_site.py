@@ -240,6 +240,7 @@ class Site:
         promo = (f'<div class="promo"><div class="wrap"><p><span class="promo-tag">Launch offer</span>{e(offer)}'
                  f'<a href="{up}pricing.html">See pricing {icon("arrow", "arr")}</a></p></div></div>') if offer else ""
         legal = "".join(f'<li><a href="{up}legal/{k}.html">{e(v)}</a></li>' for k, v in LEGAL.items())
+        signin = f'<a class="signin" href="{e(self.portal())}/login">Sign in</a>' if self.portal() else ""
         return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -263,8 +264,8 @@ class Site:
 <header class="site"><div class="wrap">
 <a class="brand" href="{up}index.html" aria-label="{e(p)} home">{LOGO}<span>{e(p)}</span></a>
 <nav class="main" aria-label="Main">{links}</nav>
-<div class="hdr-actions"><a class="btn line small" href="{up}contact.html">Contact sales</a><a class="btn flare small" href="{up}trial.html">Start free trial</a></div>
-<details class="menu"><summary aria-label="Menu"><span></span><span></span><span></span></summary><nav aria-label="Main (compact)">{links}<a href="{up}contact.html">Contact sales</a><a class="btn flare" href="{up}trial.html">Start free trial</a></nav></details>
+<div class="hdr-actions">{signin}<a class="btn line small" href="{up}contact.html">Contact sales</a><a class="btn flare small" href="{up}trial.html">Start free trial</a></div>
+<details class="menu"><summary aria-label="Menu"><span></span><span></span><span></span></summary><nav aria-label="Main (compact)">{links}{signin}<a href="{up}contact.html">Contact sales</a><a class="btn flare" href="{up}trial.html">Start free trial</a></nav></details>
 </div></header>
 <main id="main">
 {body}
@@ -285,6 +286,14 @@ class Site:
 </body>
 </html>
 """
+
+    def portal(self) -> str:
+        """The customer portal's https base URL (site.json `portal_url`), or "" while there is none: then the trial page falls back to
+        asking for a licence by email."""
+        u = (self.cfg.get("portal_url") or "").rstrip("/")
+        if u and not re.match(r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$", u):
+            raise SiteError("portal_url must be an https origin such as https://portal.example.com")
+        return u
 
     # ---- pricing data -------------------------------------------------------------------------------------------------
     def offer(self) -> str:
@@ -536,15 +545,26 @@ not open yet: choose Buy and we send you an invoice and a signed licence.</p></d
     def trial(self) -> str:
         p, c, days = e(self.cfg["product"]), self.cfg, self.cfg.get("trial_days", 14)
         mail = e(c["contact_email"])
-        return self.head(f"Start your {days}-day free trial", f"Every feature of {p}, on your own infrastructure. No credit card, no sales call needed.") + f"""
-<div class="page"><div class="wrap">
-<ol class="steps">
+        if self.portal():
+            pu = e(self.portal())
+            steps = f"""<ol class="steps">
+<li><span class="sn">1</span><h3>Create your account</h3><p>Your name, work email and a password. We email you a link to activate it.</p>
+<a class="btn flare small" href="{pu}/signup">Create account</a></li>
+<li><span class="sn">2</span><h3>Download and get your licence</h3><p>Your portal has the installers and your {days}-day trial licence, signed by us
+the moment you ask for it. No credit card.</p><a class="btn line small" href="{pu}/login">Sign in to your portal</a></li>
+<li><span class="sn">3</span><h3>Load it and start a case</h3><p>An administrator loads the licence in the console. It is verified offline, so {p} never contacts us.</p></li>
+</ol>"""
+        else:
+            steps = f"""<ol class="steps">
 <li><span class="sn">1</span><h3>Install {p}</h3><p>Run it on a Linux server with Docker, or as a workstation on Windows, macOS or Linux. Your evidence stays on your machines.</p>
 <a class="btn line small" href="download.html">Installation options</a></li>
 <li><span class="sn">2</span><h3>Ask for your trial licence</h3><p>Email us your organisation name. You receive a licence signed by us, valid for {days} days, usually the same working day.</p>
 <a class="btn flare small" href="mailto:{mail}?subject={p}%20free%20trial">Request trial licence</a></li>
 <li><span class="sn">3</span><h3>Load it and start a case</h3><p>An administrator loads the licence in the console. It is verified offline, so {p} never contacts us.</p></li>
-</ol>
+</ol>"""
+        return self.head(f"Start your {days}-day free trial", f"Every feature of {p}, on your own infrastructure. No credit card, no sales call needed.") + f"""
+<div class="page"><div class="wrap">
+{steps}
 <div class="trial-incl"><div><h2>Included in the trial</h2><ul class="feat">{"".join(f"<li>{icon('check')}{e(f)}</li>" for f in PLAN_FEATURES["trial"])}</ul></div>
 <div><h2>After {days} days</h2><p>Choose a plan to keep working. If you do not, the installation becomes read-only: cases and evidence stay readable and
 exportable, and nothing is deleted.</p><div class="actions"><a class="btn line" href="pricing.html">See plans and launch prices</a></div></div></div>

@@ -50,6 +50,8 @@ Existing accounts are never disabled because of licensing.
 - The vendor **private** key never enters the repository, CI or a customer deployment. Like the release owner key, the owner creates it
   on their own machine with `scripts/license_issue.py keygen`. The tool refuses to write it inside a git working tree, encrypts it with a
   passphrase and writes it mode 0600.
+- A key whose id starts with `trial-` is **trial-only**: a licence it signs is refused unless its plan is `trial`. The customer portal
+  (docs/PORTAL.md) holds such a key to issue trial licences automatically, so a compromise of the portal cannot grant a paid plan.
 
 Limit: a customer who controls the server and modifies the Ravnir code can remove any software check. Offline licensing makes misuse
 deliberate and detectable (tampered documents fail verification, and installations are recorded in an append-only table and the audit

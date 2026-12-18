@@ -90,6 +90,7 @@ nav.main a:hover::after,nav.main a[aria-current=page]::after{transform:scaleX(1)
 .hdr-actions{display:flex;gap:.6rem}
 .hdr-actions .btn.line{color:#fff;border-color:rgba(255,255,255,.28)}
 .hdr-actions .btn.line:hover{border-color:#fff}
+.hdr-actions .signin{color:rgba(255,255,255,.82);font-weight:600;text-decoration:none;align-self:center;margin-right:.4rem}.hdr-actions .signin:hover{color:#fff}
 .menu{display:none;position:relative}
 .menu summary{list-style:none;cursor:pointer;width:2.6rem;height:2.6rem;border:1px solid rgba(255,255,255,.25);border-radius:8px;display:flex;
   flex-direction:column;justify-content:center;gap:4px;padding:0 .7rem}

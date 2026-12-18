@@ -1,0 +1,243 @@
+"""Server-rendered pages. No JavaScript, no inline styles (the CSP forbids both); every value is escaped."""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from html import escape as e
+
+LOGO = ('<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#FFB13B"/><stop offset=".5" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/></linearGradient>'
+        '</defs><path d="M2 5h7.4L18.6 27H11.2Z" fill="#fff"/><path d="M22.6 5H30l-8.2 19.6-3.7-8.8Z" fill="url(#f)"/></svg>')
+
+COUNTRIES = ["Egypt", "Saudi Arabia", "United Arab Emirates", "Qatar", "Kuwait", "Bahrain", "Oman", "Jordan", "Morocco", "Tunisia",
+             "Algeria", "Iraq", "Lebanon", "Turkey", "United States", "Canada", "United Kingdom", "Ireland", "Germany", "France",
+             "Netherlands", "Belgium", "Spain", "Italy", "Portugal", "Switzerland", "Austria", "Sweden", "Norway", "Denmark", "Finland",
+             "Poland", "Czechia", "Romania", "Greece", "India", "Pakistan", "Singapore", "Malaysia", "Indonesia", "Japan", "South Korea",
+             "Australia", "New Zealand", "Brazil", "Mexico", "Argentina", "Chile", "South Africa", "Nigeria", "Kenya", "Other"]
+
+
+def page(title: str, body: str, *, user: dict | None = None, csrf: str = "", site_url: str = "", wide: bool = False) -> str:
+    nav = ""
+    if user:
+        admin = '<a href="/admin">Admin</a>' if user["role"] == "admin" else ""
+        nav = (f'<nav class="top-nav"><a href="/portal">My portal</a>{admin}<a href="/account">Account</a>'
+               f'<form method="post" action="/logout">{csrf_field(csrf)}<button class="link" type="submit">Sign out</button></form></nav>')
+    else:
+        nav = '<nav class="top-nav"><a href="/login">Sign in</a><a class="btn small" href="/signup">Create account</a></nav>'
+    home = e(site_url) if site_url else "/"
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin"><meta name="robots" content="noindex">
+<title>{e(title)} | Ravnir</title><link rel="stylesheet" href="/static/portal.css"><link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+</head><body>
+<header class="bar"><a class="brand" href="{home}">{LOGO}<span>Ravnir</span></a>{nav}</header>
+<main class="{'wide' if wide else 'narrow'}">{body}</main>
+<footer class="foot">Ravnir customer portal. Questions: reply to any email from us.</footer>
+</body></html>"""
+
+
+def csrf_field(token: str) -> str:
+    return f'<input type="hidden" name="csrf" value="{e(token)}">' if token else ""
+
+
+def notice(text: str, kind: str = "info") -> str:
+    role = "alert" if kind == "error" else "status"
+    return f'<p class="notice {kind}" role="{role}">{e(text)}</p>'
+
+
+def field(name: str, label: str, *, type_: str = "text", value: str = "", auto: str = "", required: bool = True, hint: str = "",
+          extra: str = "") -> str:
+    req = " required" if required else ""
+    ac = f' autocomplete="{auto}"' if auto else ""
+    h = f'<small id="{name}-hint">{e(hint)}</small>' if hint else ""
+    desc = f' aria-describedby="{name}-hint"' if hint else ""
+    return (f'<label class="field" for="{name}"><span>{e(label)}</span>'
+            f'<input id="{name}" name="{name}" type="{type_}" value="{e(value)}"{ac}{req}{desc}{extra}>{h}</label>')
+
+
+def country_select(selected: str = "") -> str:
+    opts = "".join(f'<option{" selected" if c == selected else ""}>{e(c)}</option>' for c in COUNTRIES)
+    return (f'<label class="field" for="country"><span>Country</span><select id="country" name="country" required>'
+            f'<option value="">Choose…</option>{opts}</select></label>')
+
+
+def signup(form: dict, error: str = "", terms_url: str = "", privacy_url: str = "") -> str:
+    err = notice(error, "error") if error else ""
+    terms = f'<a href="{e(terms_url)}">Terms</a>' if terms_url else "Terms"
+    privacy = f'<a href="{e(privacy_url)}">Privacy notice</a>' if privacy_url else "Privacy notice"
+    return f"""<section class="split">
+<div class="pitch"><p class="kicker">14-day free trial</p><h1>Create your Ravnir account</h1>
+<p>One account gives you the installers, your trial licence and, later, your purchased licences. No credit card.</p>
+<ol class="steps"><li><b>Create your account</b><span>Work email and a password.</span></li>
+<li><b>Activate it</b><span>We email you a link. It works once and expires in 24 hours.</span></li>
+<li><b>Download and start</b><span>Install Ravnir, load your trial licence and open your first case.</span></li></ol></div>
+<form class="card" method="post" action="/signup" novalidate>{err}
+{field("name", "Full name", value=form.get("name", ""), auto="name")}
+{field("email", "Work email", type_="email", value=form.get("email", ""), auto="email")}
+{field("company", "Company or organisation", value=form.get("company", ""), auto="organization")}
+{country_select(form.get("country", ""))}
+{field("password", "Password", type_="password", auto="new-password", hint="At least 12 characters. A passphrase is easiest.")}
+{field("password2", "Repeat password", type_="password", auto="new-password")}
+<label class="check"><input type="checkbox" name="terms" value="1" required> <span>I accept the {terms} and have read the {privacy}.</span></label>
+<label class="check"><input type="checkbox" name="marketing" value="1"{" checked" if form.get("marketing") else ""}> <span>Email me product news (at most monthly). Optional.</span></label>
+<button class="btn" type="submit">Create account</button>
+<p class="alt">Already have an account? <a href="/login">Sign in</a></p></form></section>"""
+
+
+def check_email(email: str) -> str:
+    return f"""<section class="card center"><div class="big-icon" aria-hidden="true">✉</div><h1>Check your email</h1>
+<p>If <b>{e(email)}</b> can receive mail, an activation link is on its way. Open it on this device to activate your account.</p>
+<p class="muted">Nothing after a few minutes? Check spam, or <a href="/resend">send the link again</a>.</p></section>"""
+
+
+def login(error: str = "", info: str = "", email: str = "", otp: bool = False, csrf: str = "") -> str:
+    msg = (notice(error, "error") if error else "") + (notice(info, "ok") if info else "")
+    otp_field = field("otp", "Authenticator code", auto="one-time-code", extra=' inputmode="numeric" maxlength="6"',
+                      hint="Admins: the 6-digit code from your authenticator app.") if otp else ""
+    return f"""<form class="card" method="post" action="/login" novalidate>{csrf_field(csrf)}<h1>Sign in</h1>{msg}
+{field("email", "Email", type_="email", value=email, auto="email")}
+{field("password", "Password", type_="password", auto="current-password")}{otp_field}
+<button class="btn" type="submit">Sign in</button>
+<p class="alt"><a href="/forgot">Forgot your password?</a> · New here? <a href="/signup">Create an account</a></p></form>"""
+
+
+def simple_email_form(title: str, action: str, intro: str, button: str, info: str = "") -> str:
+    return f"""<form class="card" method="post" action="{action}" novalidate><h1>{e(title)}</h1><p>{e(intro)}</p>
+{notice(info, "ok") if info else ""}{field("email", "Email", type_="email", auto="email")}
+<button class="btn" type="submit">{e(button)}</button><p class="alt"><a href="/login">Back to sign in</a></p></form>"""
+
+
+def reset_form(token: str, error: str = "") -> str:
+    return f"""<form class="card" method="post" action="/reset" novalidate><h1>Choose a new password</h1>
+{notice(error, "error") if error else ""}<input type="hidden" name="token" value="{e(token)}">
+{field("password", "New password", type_="password", auto="new-password", hint="At least 12 characters.")}
+{field("password2", "Repeat password", type_="password", auto="new-password")}
+<button class="btn" type="submit">Save password</button></form>"""
+
+
+def link_invalid(what: str) -> str:
+    return f"""<section class="card center"><h1>This link does not work</h1>
+<p>The {e(what)} link is used, expired or replaced by a newer one.</p>
+<p><a class="btn" href="{'/resend' if what == 'activation' else '/forgot'}">Send a new link</a></p></section>"""
+
+
+def _date(iso: str | None) -> str:
+    return e(iso[:16].replace("T", " ") + " UTC") if iso else "—"
+
+
+def portal(user: dict, csrf: str, trials: list, downloads: Iterable[dict], files: list, now_iso: str, msg: str = "",
+           contact_url: str = "") -> str:
+    active = [t for t in trials if t["not_after"] > now_iso]
+    if files:
+        dl = "".join(f'<li><a class="dlink" href="/portal/download/{e(f["name"])}"><b>{e(f["platform"])}</b><span>{e(f["name"])}</span>'
+                     f'<code title="SHA-256">{e(f["sha256"][:16])}…</code></a></li>' for f in files)
+        dl = f'<ul class="downloads">{dl}</ul><p class="muted">Check the SHA-256 shown on each file after downloading.</p>'
+    else:
+        dl = '<p class="muted">The first public build is being prepared. We will email you when it is ready to download.</p>'
+    if active:
+        t = active[0]
+        lic = (f'<p>Your trial licence <code>{e(t["license_id"])}</code> is valid until <b>{_date(t["not_after"])}</b>.</p>'
+               f'<a class="btn" href="/portal/licence/{e(t["license_id"])}">Download licence file</a>')
+    elif trials:
+        lic = (f'<p>Your trial has ended. <a href="{e(contact_url or "/")}">Talk to us</a> about a licence; '
+               'your cases stay readable meanwhile.</p>')
+    else:
+        lic = (f'<p>One trial per account: 14 days, up to 3 examiners and 10 cases, every feature.</p>'
+               f'<form method="post" action="/portal/trial">{csrf_field(csrf)}<button class="btn" type="submit">Start my 14-day trial</button></form>')
+    return f"""{notice(msg, "ok") if msg else ""}<h1>Welcome, {e(user["name"].split()[0] if user["name"] else "")}</h1>
+<p class="lede">Three steps to your first case.</p>
+<ol class="cards">
+<li class="card"><span class="num">1</span><h2>Download Ravnir</h2>{dl}</li>
+<li class="card"><span class="num">2</span><h2>Your licence</h2>{lic}</li>
+<li class="card"><span class="num">3</span><h2>Activate in the app</h2><p>Open Ravnir, sign in as the administrator, go to
+<b>Licence</b> and load the licence file. Activation works offline: nothing is sent back to us.</p></li></ol>"""
+
+
+def account_page(user: dict, csrf: str, error: str = "", info: str = "") -> str:
+    return f"""<h1>Account</h1><div class="grid2"><section class="card"><h2>Your details</h2><dl class="dl">
+<dt>Name</dt><dd>{e(user["name"])}</dd><dt>Email</dt><dd>{e(user["email"])}</dd><dt>Company</dt><dd>{e(user["company"])}</dd>
+<dt>Country</dt><dd>{e(user["country"])}</dd><dt>Member since</dt><dd>{_date(user["created_at"])}</dd></dl></section>
+<form class="card" method="post" action="/account/password" novalidate>{csrf_field(csrf)}<h2>Change password</h2>
+{notice(error, "error") if error else ""}{notice(info, "ok") if info else ""}
+{field("current", "Current password", type_="password", auto="current-password")}
+{field("password", "New password", type_="password", auto="new-password", hint="At least 12 characters. Signs out your other sessions.")}
+{field("password2", "Repeat new password", type_="password", auto="new-password")}
+<button class="btn" type="submit">Change password</button></form></div>"""
+
+
+# ---- admin -----------------------------------------------------------------------------------------------------------------------------
+def admin_nav(active: str) -> str:
+    items = [("/admin", "Overview"), ("/admin/accounts", "Customers"), ("/admin/trials", "Trials"), ("/admin/audit", "Audit log")]
+    return '<nav class="tabs">' + "".join(f'<a href="{h}"{" aria-current=page" if h == active else ""}>{t}</a>' for h, t in items) + "</nav>"
+
+
+def admin_overview(fig: dict, recent: list) -> str:
+    tiles = [("Customer accounts", fig["accounts"]), ("Activated", fig["verified"]), ("Sign-ups, last 7 days", fig["signups_7d"]),
+             ("Trials issued", fig["trials"]), ("Trials active now", fig["trials_active"]), ("Downloads, last 7 days", fig["downloads_7d"])]
+    t = "".join(f'<div class="tile"><b>{v}</b><span>{e(k)}</span></div>' for k, v in tiles)
+    return f"""<h1>Admin</h1>{admin_nav("/admin")}<div class="tiles">{t}</div>
+<h2>Newest customers</h2>{accounts_table(recent)}"""
+
+
+def accounts_table(rows: list) -> str:
+    if not rows:
+        return '<p class="muted">No accounts yet.</p>'
+    def state(a):
+        if a["disabled_at"]:
+            return '<span class="tag bad">Disabled</span>'
+        return '<span class="tag ok">Active</span>' if a["verified_at"] else '<span class="tag warn">Not activated</span>'
+    body = "".join(f'<tr><td><a href="/admin/accounts/{e(a["id"])}">{e(a["name"])}</a><small>{e(a["email"])}</small></td>'
+                   f'<td>{e(a["company"])}</td><td>{e(a["country"])}</td><td>{state(a)}</td><td>{_date(a["created_at"])}</td>'
+                   f'<td>{_date(a["last_login_at"])}</td></tr>' for a in rows)
+    return ('<div class="table-wrap"><table><thead><tr><th>Customer</th><th>Company</th><th>Country</th><th>Status</th><th>Created</th>'
+            f'<th>Last sign-in</th></tr></thead><tbody>{body}</tbody></table></div>')
+
+
+def admin_accounts(rows: list, q: str) -> str:
+    return f"""<h1>Customers</h1>{admin_nav("/admin/accounts")}<form class="search" method="get" action="/admin/accounts">
+<input name="q" value="{e(q)}" placeholder="Search name, email or company" aria-label="Search customers"><button class="btn line" type="submit">Search</button></form>
+{accounts_table(rows)}"""
+
+
+def admin_account(a: dict, trials: list, downloads: list, audit: list, csrf: str, msg: str = "") -> str:
+    acts = []
+    if not a["verified_at"] and not a["disabled_at"]:
+        acts.append(("resend", "Resend activation email", "line"))
+    if a["role"] == "customer":
+        acts.append(("enable", "Enable account", "line") if a["disabled_at"] else ("disable", "Disable account", "danger"))
+    forms = "".join(f'<form method="post" action="/admin/accounts/{e(a["id"])}/{act}">{csrf_field(csrf)}'
+                    f'<button class="btn {cls}" type="submit">{e(label)}</button></form>' for act, label, cls in acts)
+    tr = "".join(f'<tr><td><code>{e(t["license_id"])}</code></td><td>{_date(t["issued_at"])}</td><td>{_date(t["not_after"])}</td>'
+                 f'<td>{e(t["issued_by"])}</td><td>{e(t["reason"])}</td></tr>' for t in trials) or '<tr><td colspan="5">None</td></tr>'
+    dl = "".join(f'<li>{e(d["file"])} <small>{_date(d["at"])}</small></li>' for d in downloads[:20]) or "<li>None</li>"
+    au = "".join(f'<li><small>{_date(x["at"])}</small> {e(x["action"])} <span class="muted">{e(x["detail"])}</span></li>' for x in audit[:30])
+    grant = "" if a["disabled_at"] or not a["verified_at"] else f"""<form class="inline" method="post" action="/admin/accounts/{e(a["id"])}/trial">
+{csrf_field(csrf)}<input name="reason" required maxlength="200" placeholder="Reason (recorded)" aria-label="Reason for a new trial">
+<button class="btn" type="submit">Issue a new 14-day trial</button></form>"""
+    return f"""{notice(msg, "ok") if msg else ""}<p><a href="/admin/accounts">← Customers</a></p><h1>{e(a["name"])}</h1>
+<p class="lede">{e(a["email"])} · {e(a["company"])} · {e(a["country"])}</p><div class="actions">{forms}</div>
+<div class="grid2"><section class="card"><h2>Account</h2><dl class="dl"><dt>Id</dt><dd><code>{e(a["id"])}</code></dd>
+<dt>Role</dt><dd>{e(a["role"])}</dd><dt>Created</dt><dd>{_date(a["created_at"])}</dd><dt>Activated</dt><dd>{_date(a["verified_at"])}</dd>
+<dt>Disabled</dt><dd>{_date(a["disabled_at"])}</dd><dt>Last sign-in</dt><dd>{_date(a["last_login_at"])}</dd>
+<dt>Product news</dt><dd>{"yes" if a["marketing"] else "no"}</dd></dl></section>
+<section class="card"><h2>Downloads</h2><ul class="plain">{dl}</ul></section></div>
+<section class="card"><h2>Trial licences</h2><div class="table-wrap"><table><thead><tr><th>Licence</th><th>Issued</th><th>Valid until</th>
+<th>By</th><th>Reason</th></tr></thead><tbody>{tr}</tbody></table></div>{grant}</section>
+<section class="card"><h2>History</h2><ul class="plain">{au or "<li>None</li>"}</ul></section>"""
+
+
+def admin_trials(rows: list, names: dict, now_iso: str) -> str:
+    active, ended = '<span class="tag ok">Active</span>', '<span class="tag">Ended</span>'
+    body = "".join(f'<tr><td><code>{e(t["license_id"])}</code></td><td><a href="/admin/accounts/{e(t["account_id"])}">'
+                   f'{e(names.get(t["account_id"], t["account_id"]))}</a></td><td>{_date(t["issued_at"])}</td><td>{_date(t["not_after"])}</td>'
+                   f'<td>{active if t["not_after"] > now_iso else ended}</td><td>{e(t["issued_by"])}</td></tr>' for t in rows)
+    table = (f'<div class="table-wrap"><table><thead><tr><th>Licence</th><th>Customer</th><th>Issued</th><th>Valid until</th><th>State</th>'
+             f'<th>By</th></tr></thead><tbody>{body}</tbody></table></div>') if rows else '<p class="muted">No trials yet.</p>'
+    return f'<h1>Trials</h1>{admin_nav("/admin/trials")}{table}'
+
+
+def admin_audit(rows: list) -> str:
+    body = "".join(f'<tr><td>{x["seq"]}</td><td>{_date(x["at"])}</td><td>{e(x["actor"])}</td><td>{e(x["action"])}</td>'
+                   f'<td>{e(x["target"])}</td><td>{e(x["detail"])}</td><td>{e(x["ip"])}</td></tr>' for x in rows)
+    return (f'<h1>Audit log</h1>{admin_nav("/admin/audit")}<p class="muted">Append-only: the database refuses changes and deletions.</p>'
+            f'<div class="table-wrap"><table><thead><tr><th>#</th><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th>'
+            f'<th>IP</th></tr></thead><tbody>{body}</tbody></table></div>')

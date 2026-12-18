@@ -1,0 +1,123 @@
+# Customer portal (vendor side)
+
+`services/portal/argus_portal` is the **Ravnir Portal**: the website where a customer creates an account, activates it by email,
+downloads the installers and gets a 14-day trial licence. It also has an admin dashboard for the vendor. Like billing
+(docs/BILLING.md), it runs **at the vendor**. It is never part of a customer installation, and an installed Ravnir never contacts it:
+the licence is still an offline document (docs/LICENSING.md).
+
+Stack: Python, Starlette and SQLite, reusing `argus_core` for passwords (Argon2id), authenticator codes (TOTP) and licence signing.
+There is no third-party auth or database service, so no customer data leaves the vendor's server except the emails it sends.
+
+## What a customer does
+
+1. **Create an account** at `/signup` with name, work email, company, country, a password (12+ characters) and acceptance of the terms.
+   An optional box asks for product news.
+2. **Activate it.** The portal emails a link that works once and expires in 24 hours. Opening it shows an *Activate my account* button;
+   the account is activated only when that button is pressed (a POST). Mail scanners that prefetch links cannot activate accounts.
+3. **The portal** (`/portal`) then shows three cards:
+   - the downloads from the release manifest, each with its SHA-256;
+   - *Start my 14-day trial*: one self-service trial per account, signed at once and also announced by email;
+   - how to load the licence in the console (Administration → Licence).
+4. **Account** (`/account`): change the password (this signs out every other session).
+
+Forgot password (`/forgot`): an emailed link that works once and expires in 1 hour. Using it ends every session of the account.
+
+## What the admin does
+
+`/admin`: an overview with counts and the newest customers, then pages for customers (search), trials and the audit log. On a
+customer the admin can:
+
+- **disable** the account, which also ends its sessions;
+- **enable** it again;
+- **resend** the activation email;
+- **issue another trial licence**, which needs a written reason.
+
+Every action is recorded in the audit log, with who did it and from which address. Admin accounts are made only on the server
+(`create-admin`) and sign in with a password **and** an authenticator code.
+
+## Security model
+
+| Area | Rule |
+|---|---|
+| Passwords | Argon2id, 64 MiB, t=3 (`argus_core.passwords`). Unknown emails spend the same hashing time, so timing gives nothing away. |
+| Enumeration | Sign-up, resend and forgot-password answer identically whether or not the address has an account. A sign-up with a used address sends that address an "you already have an account" email instead. |
+| Email links | Random 256-bit tokens, stored only as SHA-256. Single use, with a time limit. A new link cancels older ones. |
+| Sessions | Random tokens, stored hashed. Cookies are HttpOnly and SameSite=Lax; over HTTPS they are `Secure` with the `__Host-` prefix. Sessions last 12 h (admins 8 h) and end on sign-out, password change, password reset or disable. |
+| CSRF | Signed-in forms carry a per-session token. Sign-in and sign-up forms need a same-origin `Origin` or `Referer`; a POST with neither is refused. |
+| Rate limits | Per IP and per email, for sign-up, sign-in, resend, reset and password change. They are in memory and per process: run one worker, or put a shared limiter in front. |
+| Admin | Password plus TOTP. A code is accepted once (no replay). The TOTP secret is stored encrypted (AES-256-GCM, `ARGUS_PORTAL_MFA_KEY_FILE`). |
+| Audit | Append-only: database triggers refuse UPDATE and DELETE on the audit table. |
+| Headers | `default-src 'none'` CSP (no scripts at all), `frame-ancestors 'none'`, nosniff, `no-store`, HSTS over HTTPS. |
+| Trial key | The portal holds a **trial-only** key: its id starts with `trial-`, and the product refuses any licence signed with such a key unless its plan is `trial` (`licensing.TRIAL_KEY_PREFIX`). If the portal server is compromised, the key still cannot grant a paid plan. Paid licences stay with billing and the owner's key. |
+| Files | The database is created 0600. Secret files must be 0600 and are refused otherwise. Secrets are never read from variables or arguments, and never logged. |
+
+## Deploying
+
+The portal needs a server that keeps running, with HTTPS in front of it, for example a small VPS with Docker and Caddy or nginx, at
+an address such as `https://portal.ravnir.org`. Vercel hosts only the static website; the portal is not a Vercel function, because it
+keeps a SQLite database.
+
+1. **Trial key**, made once on the owner's machine, outside any git checkout:
+
+   ```sh
+   python3 scripts/license_issue.py keygen --key-id trial-2027 --out ~/ravnir-portal/trial.pem
+   ```
+
+   Copy `trial.pem` and a file holding its passphrase (`chmod 600`) to the server. Then add the **public key line** to
+   `packages/core/argus_core/license_keys.txt` of the release build; `python -m argus_portal trial-public-key` prints it. Until a
+   release carries that line, installed copies reject the portal's trial licences.
+2. **MFA key**: `python3 -c "import os; print(os.urandom(32).hex())" > mfa.key && chmod 600 mfa.key`.
+3. **Email**: an SMTP account at a sending provider (Resend, Postmark, Amazon SES, Mailgun and others). Put the password or API key
+   in a 0600 file. The sending domain needs SPF, DKIM and DMARC records, or the activation emails will land in spam.
+4. **Configuration**, all in the environment (full list in `config.py`):
+
+   ```sh
+   ARGUS_PORTAL_DB=/var/lib/portal/portal.db
+   ARGUS_PORTAL_BASE_URL=https://portal.ravnir.org
+   ARGUS_PORTAL_SITE_URL=https://ravnir.org
+   ARGUS_PORTAL_TRIAL_KEY_FILE=/run/secrets/trial.pem
+   ARGUS_PORTAL_TRIAL_KEY_PASSPHRASE_FILE=/run/secrets/trial.pass
+   ARGUS_PORTAL_TRIAL_KEY_ID=trial-2027
+   ARGUS_PORTAL_MFA_KEY_FILE=/run/secrets/mfa.key
+   ARGUS_PORTAL_MAIL=smtp
+   ARGUS_PORTAL_MAIL_FROM=no-reply@ravnir.org
+   ARGUS_PORTAL_SMTP_HOST=smtp.example-provider.com
+   ARGUS_PORTAL_SMTP_PORT=587
+   ARGUS_PORTAL_SMTP_USER=...
+   ARGUS_PORTAL_SMTP_PASSWORD_FILE=/run/secrets/smtp.pass
+   ARGUS_PORTAL_RELEASE_MANIFEST=/etc/ravnir/release.json      # optional, until the first public build
+   ARGUS_PORTAL_TRUSTED_PROXIES=172.18.0.1                      # the reverse proxy's address, so rate limits see real client IPs
+   ```
+
+   The portal refuses to start on plain HTTP (only `http://localhost` with `ARGUS_PORTAL_INSECURE_COOKIES=1` for development), with
+   a key id that does not start with `trial-`, with an unencrypted key, or with secret files others can read.
+5. **Run it**: `docker build -f deploy/docker/Dockerfile.portal -t ravnir-portal .` and run the image with `/var/lib/portal` on a
+   volume and the secret files mounted read-only, or `python -m argus_portal serve` with `PYTHONPATH` set to
+   `packages/core:services/portal`.
+6. **First admin**: `python -m argus_portal create-admin --email you@ravnir.org --name "Your Name"`. It asks for a password and prints
+   the authenticator secret **once**; add it to an authenticator app straight away.
+7. **Website**: set `"portal_url": "https://portal.ravnir.org"` in `site/site.json`. The free-trial page then sends visitors to the
+   portal's sign-up, and the header gets a *Sign in* link. With `portal_url` empty, the trial page asks for a licence by email.
+8. **Back up** `/var/lib/portal/portal.db` (SQLite in WAL mode; use `sqlite3 portal.db ".backup out.db"`).
+
+The release manifest is JSON: `{"files": [{"name": "ravnir-1.0-linux-x64.tar.gz", "platform": "Linux x64", "url": "https://...",
+"sha256": "..."}]}`. URLs must be https. The portal records the download and redirects to the URL; it does not serve the files.
+
+## Development
+
+```sh
+ARGUS_PORTAL_MAIL=outbox:/tmp/outbox ...   # emails are written as .eml files instead of sent
+python3 -I -m unittest discover -s tests/portal -p "test_portal.py"
+```
+
+The tests cover sign-up and activation, enumeration, CSRF and Origin checks, rate limits, the trial licence and its key, password reset,
+downloads, the admin's second factor and code replay, admin actions and their audit, the append-only audit log, and configuration
+refusals. The flows were also run in a browser against a real server (customer: sign-up → email link → activate → trial → licence
+download; admin: password + code → dashboard → disable/enable → trials → audit).
+
+## Not done yet
+
+- No billing link: a customer who pays still gets the paid licence from billing (docs/BILLING.md), not in the portal.
+- No self-service account deletion: the admin disables accounts, and deletion requests go through support (privacy notice).
+- Rate limits are per process.
+- Email templates are English only.

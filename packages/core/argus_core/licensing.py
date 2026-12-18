@@ -57,6 +57,8 @@ STATES = ("active", "expired", "clock_rollback", "unlicensed", "invalid", "devel
 WRITABLE_STATES = ("active", "development")
 
 _KEY_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+# Keys whose id starts with this may only sign plan "trial" (docs/PORTAL.md): the portal holds such a key, never the paid-plan key.
+TRIAL_KEY_PREFIX = "trial-"
 _LIC_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 MAX_DOC = 64 * 1024
 
@@ -168,6 +170,9 @@ def verify(document: Any, keys: Mapping[str, Any]) -> License:
     plan = payload["plan"]
     if plan not in PLANS:
         raise ValidationError(f"unknown plan {plan!r}")
+    if kid.startswith(TRIAL_KEY_PREFIX) and plan != "trial":
+        # A trial-only key (held by the online portal to issue trials automatically) can never grant a paid plan.
+        raise ValidationError("this key may only sign trial licences")
     if payload["deployment"] not in DEPLOYMENTS:
         raise ValidationError("unknown deployment type")
     if not isinstance(payload["license_id"], str) or not _LIC_ID.match(payload["license_id"]):

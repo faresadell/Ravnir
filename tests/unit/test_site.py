@@ -149,6 +149,21 @@ class Site(unittest.TestCase):
             with self.assertRaises(B.SiteError, msg=str(bad)):
                 B.Site(cfg(**bad), [], []).prices()
 
+    def test_trial_page_uses_the_customer_portal_when_configured(self):
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
+            t = Path(d, "trial.html").read_text()
+            self.assertIn("mailto:", t)                     # no portal yet: ask for a licence by email
+            self.assertNotIn("/signup", t)
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(portal_url="https://portal.example.com/"), [], B.parse_ledger(LEDGER)).build(Path(d))
+            t = Path(d, "trial.html").read_text()
+            self.assertIn('href="https://portal.example.com/signup"', t)
+            self.assertIn('href="https://portal.example.com/login">Sign in', Path(d, "index.html").read_text())
+        for bad in ("http://portal.example.com", "https://portal.example.com/x?y", "javascript:alert(1)"):
+            with self.assertRaises(B.SiteError, msg=bad):
+                B.Site(cfg(portal_url=bad), [], []).portal()
+
     def test_home_intro_only_on_the_home_page_and_skippable(self):
         with tempfile.TemporaryDirectory() as d:
             B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
