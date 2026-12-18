@@ -64,6 +64,25 @@ class EmailAndNetworkLogs(_td.Documents):
         self.assertIn("probed 25 ports on 10.0.0.5", f["netlog_port_scan"]["title"])
         self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("net.")])  # local time without a zone: nothing is placed
 
+    def test_ids_fast_alerts(self):
+        def a(i, sid, msg, src, dst, pri):
+            return f"03/01/2024-10:{i:02d}:00.000001 [**] [{sid}] {msg} [**] [Classification: Misc] [Priority: {pri}] {{TCP}} {src} -> {dst}"
+        rows = [a(0, "1:2024897:3", "ET EXPLOIT Possible Log4j RCE", "203.0.113.9:51234", "10.0.0.5:8080", 1),
+                a(1, "1:2024897:3", "ET EXPLOIT Possible Log4j RCE", "203.0.113.9:51235", "10.0.0.5:8080", 1),
+                a(2, "1:2027000:2", "ET MALWARE Cobalt Strike Beacon", "10.0.0.5:50000", "198.51.100.7:443", 1),
+                a(3, "1:2010935:3", "ET POLICY Suspicious inbound to MSSQL", "203.0.113.20:40000", "10.0.0.5:1433", 2),
+                a(4, "1:2100498:7", "GPL ATTACK_RESPONSE id check returned root", "10.0.0.9:80", "203.0.113.1:5000", 3)]
+        ts, rep = self._go(("\n".join(rows) + "\n").encode())
+        self.assertEqual(ts["e0.netlog"]["state"], "completed")
+        f = [x for x in rep["findings"] if x["rule"]]
+        self.assertEqual(sorted((x["rule"], x["severity"]) for x in f),
+                         [("netlog_ids_alert", "high"), ("netlog_ids_alert", "high"), ("netlog_ids_alert", "low"), ("netlog_ids_alert", "medium"),
+                          ("netlog_ids_multi_signature_host", "high")])
+        log4j = next(x for x in f if x["rule"] == "netlog_ids_alert" and "Log4j" in x["title"])
+        self.assertEqual(log4j["basis"][0]["locator"], "lines 1, 2")
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in f))
+        self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("net.")])
+
     def test_proxy_beacon_fortigate_and_timeline(self):
         ts, rep = self._go(F.squid_beacon(), F.fortigate_vpn())
         self.assertEqual(rules(rep), ["netlog_beaconing", "netlog_large_outbound", "netlog_proxy_ip_host", "netlog_vpn_brute_force"])

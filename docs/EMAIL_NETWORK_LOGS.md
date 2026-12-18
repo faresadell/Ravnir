@@ -67,6 +67,7 @@ no Received header. The source used is recorded on the event. A date with `-0000
 | FortiGate | firewall, proxy, vpn | `date= time= devname=/devid=/logid= type=`: `traffic`, `utm`+`webfilter`, `event`+`vpn` | zone only when the log has `tz=` |
 | OpenVPN server log | vpn | `TIME IP:port message` with OpenVPN messages; authentication succeeded/failed, PAM plugin results | no zone |
 | Windows Defender Firewall (pfirewall.log) | firewall | `#Software: Microsoft Windows Firewall` and a `#Fields:` header; DROP = deny, ALLOW/OPEN/OPEN-INBOUND = allow; CLOSE and INFO-EVENTS-LOST recognised and ignored; path RECEIVE/SEND = in/out | local (`#Time Format: Local`): no zone |
+| Snort / Suricata fast alert log (`alert_fast.txt`, `fast.log`) | ids | `TIME [**] [gid:sid:rev] message [**] [Classification: ...] [Priority: n] {PROTO} src -> dst`; IPv6 addresses with a `:port` suffix are split; times `MM/DD/YYYY-` (Suricata), `YY/MM/DD-` (Snort `-y`) or `MM/DD-` without a year (Snort default, kept as text only) | sensor clock, no zone |
 
 Recognition uses the content only. The classifier returns evidence type `network_log` with a signature naming the dominant layout, for
 example `netlog_cisco_asa`. The investigation family is `network_log`. A file may mix layouts: each line is recognised on its own.
@@ -98,6 +99,8 @@ as an absolute time.
 | `netlog_large_outbound` | ≥ 100 MiB sent from one internal address to one external destination (sources that record bytes sent) | medium |
 | `netlog_beaconing` | ≥ 6 allowed connections or proxy requests at regular intervals (coefficient of variation ≤ 0.10) | medium |
 | `netlog_dns_tunnel_pattern` | ≥ 10 distinct long subdomains of one parent, or a label ≥ 50 / name ≥ 100 characters | medium |
+| `netlog_ids_alert` | one finding per IDS signature (up to 50, highest priority and most alerts first) with its flows and classification; the IDS's own decision is reported, not re-evaluated | high (priority 1), medium (2), low |
+| `netlog_ids_multi_signature_host` | one internal address as source or destination of ≥ 3 distinct priority 1-2 signatures | high |
 | `netlog_dns_nxdomain_burst` | ≥ 50 NXDOMAIN answers for one client over ≥ 30 names | medium |
 | `netlog_proxy_ip_host` | a web request that names an external IP address and was not denied | low |
 

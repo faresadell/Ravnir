@@ -27,9 +27,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 MAX_LINES = 1_000_000
-SOURCES = ("zeek_dns", "zeek_http", "zeek_conn", "bind_query", "squid", "netfilter", "cisco_asa", "fortigate", "openvpn", "windows_firewall")
+SOURCES = ("zeek_dns", "zeek_http", "zeek_conn", "bind_query", "squid", "netfilter", "cisco_asa", "fortigate", "openvpn", "windows_firewall", "ids_fast")
 CATEGORY = {"zeek_dns": "dns", "bind_query": "dns", "zeek_http": "proxy", "squid": "proxy", "zeek_conn": "firewall", "netfilter": "firewall",
-            "cisco_asa": "firewall", "fortigate": "firewall", "openvpn": "vpn", "windows_firewall": "firewall"}
+            "cisco_asa": "firewall", "fortigate": "firewall", "openvpn": "vpn", "windows_firewall": "firewall", "ids_fast": "ids"}
 _MON = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
 
 # ---- time ---------------------------------------------------------------------------------------------------------------------------------
@@ -330,7 +330,55 @@ def _wfw_header(lines: list) -> bool:
         any(ln.startswith("#Fields:") and "src-ip" in ln and "dst-ip" in ln and "action" in ln for ln in lines[:10])
 
 
+# ---- Snort / Suricata fast alert log ---------------------------------------------------------------------------------------------------------
+_IDS = re.compile(r"^(?P<ts>\d{2}/\d{2}(?:/\d{2}|/\d{4})?-\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)\s{1,4}\[\*\*\]\s{1,4}\[(?P<sid>\d{1,10}:\d{1,10}:\d{1,10})\]\s{1,4}"
+                  r"(?P<msg>[^\n]{1,512}?)\s{1,4}\[\*\*\](?:\s{1,4}\[Classification:\s{0,4}(?P<cls>[^\]\n]{0,256})\])?(?:\s{1,4}\[Priority:\s{0,4}(?P<pri>\d{1,3})\])?"
+                  r"\s{1,4}\{(?P<proto>[^}\n]{1,32})\}\s{1,4}(?P<src>[0-9A-Fa-f.:]{2,64})\s{1,4}->\s{1,4}(?P<dst>[0-9A-Fa-f.:]{2,64})\s*$")
+
+
+def _ids_addr(a: str) -> tuple:
+    """'1.2.3.4:80' / '1.2.3.4' / IPv6 with an optional ':port' appended (Snort prints full eight-group IPv6 addresses)."""
+    if a.count(":") == 1:
+        ip, port = a.split(":")
+        return _ip(ip), _int(port)
+    if a.count(":") == 0:
+        return _ip(a), None
+    try:
+        return str(ipaddress.ip_address(a)), None
+    except ValueError:
+        ip, _, port = a.rpartition(":")
+        try:
+            return str(ipaddress.ip_address(ip)), _int(port)
+        except ValueError:
+            return "", None
+
+
+def _ids_time(ts: str) -> dict:
+    d, t = ts.split("-", 1)
+    p = d.split("/")
+    h, mi, rest = t.split(":")
+    sec, _, frac = rest.partition(".")
+    frac = ("." + frac) if frac else ""
+    if len(p) == 3 and len(p[2]) == 4:                          # MM/DD/YYYY (Suricata)
+        return _naive(p[2], p[0], p[1], h, mi, sec, frac)
+    if len(p) == 3:                                              # YY/MM/DD (Snort -y)
+        return _naive(2000 + int(p[0]), p[1], p[2], h, mi, sec, frac)
+    return _none()                                               # MM/DD without a year (Snort default): kept as text only
+
+
+def _ids(m, line: int) -> dict:
+    src, sport = _ids_addr(m.group("src"))
+    dst, dport = _ids_addr(m.group("dst"))
+    pri = _int(m.group("pri"))
+    msg = m.group("msg").strip().strip('"')[:400]
+    return _ev("ids_fast", line, _ids_time(m.group("ts")), src_ip=src, src_port=sport, dst_ip=dst, dst_port=dport, proto=m.group("proto").strip().lower()[:16],
+               action="alert", detail=msg, signature_id=m.group("sid"), signature=msg, classification=(m.group("cls") or "").strip()[:200],
+               priority=pri, time_text=m.group("ts"))
+
+
 def _line_kind(s: str) -> Optional[str]:
+    if _IDS.match(s):
+        return "ids_fast"
     if _SQUID.match(s):
         return "squid"
     tm, rest = lead_time(s)
@@ -438,7 +486,10 @@ def parse(data: bytes) -> dict:
                 e = _zeek(_zeek_path(rec), rec, n)
         else:
             m = _SQUID.match(ln)
-            if m:
+            i = _IDS.match(ln) if not m else None
+            if i:
+                recognised, e = True, _ids(i, n)
+            elif m:
                 recognised, e = True, _squid(m, n)
             else:
                 tm, rest = lead_time(ln)

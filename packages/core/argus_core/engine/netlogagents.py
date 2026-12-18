@@ -31,6 +31,9 @@ SCAN_HOSTS = 20            # distinct destination hosts on one port from one sou
 NXDOMAIN_COUNT = 50        # NXDOMAIN answers for one client ...
 NXDOMAIN_NAMES = 30        # ... over at least this many distinct names
 LARGE_OUT_BYTES = 100 * 1024 * 1024
+IDS_MAX_SIGNATURES = 50   # one finding per signature, highest priority first
+IDS_MULTI_SIGS = 3        # distinct priority 1-2 signatures involving one internal address
+IDS_SEV = {1: "high", 2: "medium"}
 ADMIN_PORTS = {22: "SSH", 23: "Telnet", 445: "SMB", 3389: "RDP", 5900: "VNC", 5985: "WinRM", 5986: "WinRM", 1433: "MSSQL", 3306: "MySQL", 5432: "PostgreSQL"}
 
 
@@ -107,6 +110,7 @@ class NetworkLogAgent(Agent):
         self._firewall(r, es)
         self._dns(r, [e for e in es if e["category"] == "dns"])
         self._proxy(r, [e for e in es if e["category"] == "proxy"])
+        self._ids(r, [e for e in es if e["category"] == "ids"])
         self._timeline(r, es)
         if log["unrecognised_lines"]:
             r.warnings.append(f"{log['unrecognised_lines']} line(s) matched no supported layout and were not interpreted")
@@ -273,6 +277,46 @@ class NetworkLogAgent(Agent):
                              "channels use them. Some appliances and APIs are addressed this way legitimately. Addresses: " + ", ".join(hosts[:10]),
                       data={"rule": "netlog_proxy_ip_host", "ips": hosts[:25], "clients": sorted({e["src_ip"] for e in raw if e["src_ip"]})[:25],
                             "urls": sorted({e["url"] for e in raw if e["url"]})[:20], "lines": _lines(raw), **_span(raw)})
+
+    def _ids(self, r: Result, al: list) -> None:
+        if not al:
+            return
+        by_sig: dict = {}
+        for e in al:
+            by_sig.setdefault(e["signature_id"], []).append(e)
+        order = sorted(by_sig.items(), key=lambda kv: (min((x.get("priority") or 9) for x in kv[1]), -len(kv[1]), kv[0]))
+        for sid, lst in order[:IDS_MAX_SIGNATURES]:
+            pri = min((x.get("priority") or 9) for x in lst)
+            pairs: dict = {}
+            for x in lst:
+                k = f"{x['src_ip'] or '?'}{':' + str(x['src_port']) if x['src_port'] else ''} -> {x['dst_ip'] or '?'}{':' + str(x['dst_port']) if x['dst_port'] else ''}"
+                pairs[k] = pairs.get(k, 0) + 1
+            cls = sorted({x["classification"] for x in lst if x["classification"]})
+            times = [x["time"] or x.get("time_text") for x in lst]
+            r.finding(f"IDS alert '{lst[0]['signature'][:150]}' ({sid}): {len(lst)} time(s)" + (f", priority {pri}" if pri < 9 else ""),
+                      basis=self._at(lst), severity=IDS_SEV.get(pri, "low"), confidence=0.55,
+                      detail=f"Classification: {', '.join(cls) or 'none given'}. Flows: " + "; ".join(f"{k} ({n})" for k, n in sorted(pairs.items(), key=lambda kv: -kv[1])[:8])
+                             + f". First {times[0] or '?'}, last {times[-1] or '?'} (sensor clock as written). An IDS signature match is a lead: "
+                               "signatures fire on benign traffic too, and the alert does not show whether an attack succeeded.",
+                      data={"rule": "netlog_ids_alert", "signature_id": sid, "signature": lst[0]["signature"], "priority": pri if pri < 9 else None,
+                            "classifications": cls, "count": len(lst), "flows": dict(sorted(pairs.items(), key=lambda kv: -kv[1])[:25]), "lines": _lines(lst)})
+        if len(order) > IDS_MAX_SIGNATURES:
+            r.warnings.append(f"{len(order)} distinct IDS signatures; the {IDS_MAX_SIGNATURES} with the highest priority and most alerts are reported")
+        hosts: dict = {}
+        for e in al:
+            if (e.get("priority") or 9) <= 2:
+                for ip in (e["src_ip"], e["dst_ip"]):
+                    if ip and not NL.is_public(ip):
+                        hosts.setdefault(ip, {}).setdefault(e["signature_id"], []).append(e)
+        for ip, sigs in sorted(hosts.items()):
+            if len(sigs) >= IDS_MULTI_SIGS:
+                lst = [x for v in sigs.values() for x in v]
+                r.finding(f"Internal address {ip} is involved in {len(sigs)} different high-priority IDS signatures", basis=self._at(lst), severity="high",
+                          confidence=0.6,
+                          detail="Several distinct priority 1-2 signatures (as source or destination) around one internal host is a stronger lead than any "
+                                 "single alert: look at the host itself. Signatures: " + "; ".join(sorted({x['signature'][:80] for x in lst})[:8]),
+                          data={"rule": "netlog_ids_multi_signature_host", "ip": ip, "signatures": sorted(sigs)[:25], "threshold": IDS_MULTI_SIGS,
+                                "lines": _lines(lst)})
 
     def _timeline(self, r: Result, es: list) -> None:
         n = 0

@@ -66,6 +66,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_setupapi.py"
           python3 -I -m unittest discover -s tests/unit -p "test_usbdevices.py"
           python3 -I -m unittest discover -s tests/unit -p "test_winfirewall.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_idsfast.py"
           python3 -I -m unittest discover -s tests/unit -p "test_avlogs.py"
           python3 -I -m unittest discover -s tests/unit -p "test_pca.py"
           python3 -I -m unittest discover -s tests/unit -p "test_pstranscript.py"
@@ -274,6 +275,13 @@ jobs:
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/pstx/$f" "https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/$f"
           done
           ARGUS_PSTRANSCRIPT_SAMPLES="$RUNNER_TEMP/pstx" python3 -I -m unittest discover -s tests/unit -p "test_pstranscript.py" -v
+      - name: Real Snort and Suricata fast alert logs (plaso test data, Apache-2.0; checked against pinned sha256s and plaso's own parser-test values, never committed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ids"
+          for f in snort3_alert_fast.log suricata_alert_fast.log; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/ids/$f" "https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/$f"
+          done
+          ARGUS_IDS_SAMPLES="$RUNNER_TEMP/ids" python3 -I -m unittest discover -s tests/unit -p "test_idsfast.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM
