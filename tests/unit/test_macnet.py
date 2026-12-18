@@ -113,6 +113,17 @@ class Firewall(unittest.TestCase):
         self.assertEqual(a["unmatched_lines"], 50)
 
 
+class LongValues(unittest.TestCase):
+    def test_long_names_give_a_valid_result(self):
+        _a, r = run(fw("08:00:00", "/" + "a" * 200 + "/bin/" + "python3" + ": Allow TCP LISTEN  (in:0 out:1)") + fw("08:00:01", "x" * 255 + ": Allow TCP LISTEN  (in:0 out:1)"), "fw")
+        validate_result(r, allowed_evidence=frozenset({"ev"}))
+        self.assertEqual(findings(r), [("macfw_interpreter_listening", "medium")])
+        long_ssid = WIFI.replace("CafeFree", "C" * 64)
+        _a, r = run(long_ssid, "wifi")
+        self.assertTrue(all(len(i.title) <= 300 for i in r.items))
+        validate_result(r, allowed_evidence=frozenset({"ev"}))
+
+
 SHAS = {"wifi.log": "846f1657369d52ce385206ebcf6009be7c81a54d9b04d240bf2dfb0de72055c6",
         "wifi_turned_over.log": "117d15daf69ef2d3c68a5ed3a8fd80add71a405b419c016ead4b89b62a523f87",
         "appfirewall.log": "74dd5a6ffefc70dc7ba3d97832476473a6346a2c3a6713ecbaee0f340b6c2890"}

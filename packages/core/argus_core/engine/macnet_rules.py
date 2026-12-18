@@ -8,6 +8,7 @@ from .parsers.netlogs import is_public
 from .results import EvidenceRef
 
 MAX_FINDINGS = 50
+MAX_TITLE = 300
 STEALTH_MIN = 20            # stealth-mode drops from one source before it reads as a probe
 STEALTH_PORTS_MIN = 10      # ... or this many distinct destination ports
 # Applications whose name says they are a shell, an interpreter or a network relay: macOS asks the firewall about the process that opens the socket, so one
@@ -16,6 +17,11 @@ _SHELLISH = re.compile(r"^(?:.*/)?(?:bash|sh|zsh|dash|ksh|tcsh|csh|fish|python[\
                        r"telnetd?|tclsh|lua[\d.]*|pwsh|java)$", re.I)
 _WEAK = re.compile(r"^(?:None|Open|WEP\b.*)$", re.I)
 
+
+
+def _t(s: str) -> str:
+    """Item titles are capped by the result validator; long evidence values (command lines, names) are cut, never allowed to fail the task."""
+    return s if len(s) <= MAX_TITLE else s[:MAX_TITLE - 1] + "\u2026"
 
 def _wifi_digest(k: dict) -> dict:
     by_ssid: dict = {}
@@ -80,17 +86,17 @@ def run_macnet(r, a: dict, ev: str, sha: str) -> None:
     d = a["digest"]
     span = f" from {d['first']} to {d['last']} (host local time, no year or zone)" if d["first"] else ""
     if a["format"] == "wifi":
-        r.observation(f"macOS Wi-Fi log: {a['entries_total']} entr(y/ies){span}; {len(d['associated'])} network(s) the Mac reported being associated with, "
-                      f"{len(d['networks'])} network description(s), {d['startups']} Wi-Fi start-up(s)", basis=whole,
+        r.observation(_t(f"macOS Wi-Fi log: {a['entries_total']} entr(y/ies){span}; {len(d['associated'])} network(s) the Mac reported being associated with, "
+                      f"{len(d['networks'])} network description(s), {d['startups']} Wi-Fi start-up(s)"), basis=whole,
                       data={"artifact": "macos_wifi_log", "by_process": d["by_process"], "startups": d["startups"]})
         for s in d["associated"][:50]:
-            r.observation(f"Wi-Fi association with '{s['ssid']}' ({s['count']} entr(y/ies), {s['first']} to {s['last']})", basis=at(s["first_line"]),
+            r.observation(_t(f"Wi-Fi association with '{s['ssid']}' ({s['count']} entr(y/ies), {s['first']} to {s['last']})"), basis=at(s["first_line"]),
                           data={"artifact": "macos_wifi_association", "ssid": s["ssid"], "count": s["count"], "first": s["first"], "last": s["last"]})
         for n in d["networks"][:50]:
-            r.observation(f"Wi-Fi network described: '{n['ssid']}' bssid {n['bssid'] or 'not recorded'}, security {n['security'] or 'not recorded'}",
+            r.observation(_t(f"Wi-Fi network described: '{n['ssid']}' bssid {n['bssid'] or 'not recorded'}, security {n['security'] or 'not recorded'}"),
                           basis=at(n["first_line"]), data={"artifact": "macos_wifi_network", "ssid": n["ssid"], "bssid": n["bssid"], "security": n["security"]})
         for s in d["weak_joins"]:
-            r.finding(f"The Mac was associated with Wi-Fi network '{s['ssid']}', which the log describes with weak or no security ({', '.join(s['security'])})",
+            r.finding(_t(f"The Mac was associated with Wi-Fi network '{s['ssid']}', which the log describes with weak or no security ({', '.join(s['security'])})"),
                       basis=at(s["first_line"]), severity="low", confidence=0.6,
                       detail="Traffic on an open or WEP network can be read or redirected by anyone nearby (evil-twin and captive-portal attacks); association "
                              "is a fact recorded by airportd, the security level comes from the network description the same log records.",
@@ -98,17 +104,17 @@ def run_macnet(r, a: dict, ev: str, sha: str) -> None:
         r.warnings.append("macOS Wi-Fi log times are host local time with no year or zone: nothing is placed on the UTC timeline. Only the association "
                           "and network-description messages are interpreted; their wording changes between macOS releases.")
     else:
-        r.observation(f"macOS application firewall log: {a['entries_total']} entr(y/ies){span}; {len(d['apps'])} application(s) with firewall decisions, "
-                      f"{d['stealth_total']} stealth-mode drop(s) from {d['stealth_sources']} source(s), {d['deny_total']} deny entr(y/ies)", basis=whole,
+        r.observation(_t(f"macOS application firewall log: {a['entries_total']} entr(y/ies){span}; {len(d['apps'])} application(s) with firewall decisions, "
+                      f"{d['stealth_total']} stealth-mode drop(s) from {d['stealth_sources']} source(s), {d['deny_total']} deny entr(y/ies)"), basis=whole,
                       data={"artifact": "macos_appfirewall_log", "apps": [{k: v for k, v in x.items()} for x in d["apps"][:30]]})
         for x in d["shellish"]:
-            r.finding(f"The macOS application firewall let '{x['app']}' accept network connections ({x['proto']} {x['op']}) at {x['time_local']}",
+            r.finding(_t(f"The macOS application firewall let '{x['app']}' accept network connections ({x['proto']} {x['op']}) at {x['time_local']}"),
                       basis=at(x["line"]), severity="medium", confidence=0.5,
                       detail="The firewall names the process that opens the socket. A shell, script interpreter or relay tool listening or accepting inbound "
                              "connections is how a bind shell or an ad-hoc tunnel appears; developers' local servers (python, node) look the same.",
                       data={"rule": "macfw_interpreter_listening", "app": x["app"], "op": x["op"], "time_local": x["time_local"]})
         for p in d["probes"]:
-            r.finding(f"{p['count']} stealth-mode drop(s) from {p['src']} against {p['ports']} distinct port(s), {p['first']} to {p['last']}",
+            r.finding(_t(f"{p['count']} stealth-mode drop(s) from {p['src']} against {p['ports']} distinct port(s), {p['first']} to {p['last']}"),
                       basis=at(p["first_line"]), severity="medium" if p["ports"] >= STEALTH_PORTS_MIN else "low", confidence=0.6,
                       detail="Stealth mode silently drops unsolicited probes; many drops from one address, or drops across many ports, read as a port scan "
                              f"or a connection attempt the firewall refused ({'external' if p['public'] else 'internal'} address).",

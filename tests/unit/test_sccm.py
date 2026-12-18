@@ -97,6 +97,15 @@ class Adversarial(unittest.TestCase):
         self.assertNotIn("Hunter2Secret", repr(a["digest"]))
 
 
+class LongValues(unittest.TestCase):
+    def test_long_command_line_gives_a_valid_result(self):
+        cmd = "powershell.exe -nop -w hidden -enc " + "QQBBAEEA" * 200
+        _a, r = run(rec("    Prepared command line: " + cmd) + rec('    Executing Command line: "\\\\fs\\share\\' + "d" * 500 + '.exe"', comp="x" * 120))
+        self.assertTrue(all(len(i.title) <= 300 for i in r.items))
+        self.assertEqual(sorted(i.data["rule"] for i in r.items if i.kind == "finding"), ["sccm_command_from_share", "sccm_suspicious_command"])
+        validate_result(r, allowed_evidence=frozenset({"ev"}))
+
+
 class Reference(unittest.TestCase):
     def test_plaso_sample(self):
         p = os.environ.get("ARGUS_SCCM_SAMPLE")

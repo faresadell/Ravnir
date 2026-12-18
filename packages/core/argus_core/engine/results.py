@@ -52,6 +52,15 @@ class EvidenceRef:
         return d
 
 
+TITLE_MAX = 300
+
+
+def _cap_title(title):
+    """Titles built through the Result methods quote evidence values (command lines, names, paths) that can be arbitrarily long: cut them to the limit
+    validate_result enforces instead of failing the whole task. Items built any other way are still checked, and a non-string is left for the check."""
+    return title[:TITLE_MAX - 1] + "\u2026" if isinstance(title, str) and len(title) > TITLE_MAX else title
+
+
 @dataclass(frozen=True)
 class ResultRef:
     """Explicit pointer to another task's result (how later agents consume earlier ones)."""
@@ -126,7 +135,7 @@ class Result:
     # -- helpers agents use to build results ---------------------------------------------------------------------
     def finding(self, title: str, *, basis: Iterable[EvidenceRef], detail: str = "", severity: Optional[str] = None,
                 confidence: Optional[float] = None, data: Optional[dict] = None, supported_by: Iterable[str] = ()) -> "Result":
-        self.items.append(Item("finding", title, detail, severity, confidence, list(basis), [], data or {}, list(supported_by)))
+        self.items.append(Item("finding", _cap_title(title), detail, severity, confidence, list(basis), [], data or {}, list(supported_by)))
         return self
 
     def timeline_event(self, kind: str, description: str, raw: Any, *, ts_kind: str, basis: Iterable[EvidenceRef], source_field: str = "",
@@ -139,11 +148,11 @@ class Result:
 
     def hypothesis(self, title: str, *, confidence: float, derived_from: Iterable[ResultRef] = (), detail: str = "",
                    severity: Optional[str] = None, basis: Iterable[EvidenceRef] = (), data: Optional[dict] = None) -> "Result":
-        self.items.append(Item("hypothesis", title, detail, severity, confidence, list(basis), list(derived_from), data or {}))
+        self.items.append(Item("hypothesis", _cap_title(title), detail, severity, confidence, list(basis), list(derived_from), data or {}))
         return self
 
     def observation(self, title: str, *, detail: str = "", basis: Iterable[EvidenceRef] = (), data: Optional[dict] = None) -> "Result":
-        self.items.append(Item("observation", title, detail, None, None, list(basis), [], data or {}))
+        self.items.append(Item("observation", _cap_title(title), detail, None, None, list(basis), [], data or {}))
         return self
 
     def as_dict(self) -> dict:
@@ -176,7 +185,7 @@ def validate_result(res: Result, *, allowed_evidence: Optional[frozenset], ai_as
     for it in res.items:
         if it.kind not in KINDS:
             raise ValidationError(f"unknown item kind {it.kind!r}")
-        _text(it.title, "item title", 300)
+        _text(it.title, "item title", TITLE_MAX)
         if it.severity is not None and it.severity not in SEVERITIES:
             raise ValidationError(f"unknown severity {it.severity!r}")
         if it.confidence is not None:

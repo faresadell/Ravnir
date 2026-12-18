@@ -12,6 +12,7 @@ from .parsers import sccm as SC
 from .results import EvidenceRef, Result
 
 MAX_FINDINGS = 50
+MAX_TITLE = 300
 _CMD = (
     re.compile(r"(?:Prepared|Executing) [Cc]ommand line:\s*(.{1,4096}?)(?:\s+with (?:user|system) context)?\s*$", re.M),
     re.compile(r'CommandLine = "((?:[^"\\]|\\.){1,4096})";'),
@@ -23,6 +24,11 @@ _UNC_EXE = re.compile(r"^[\"']?\\\\[^\\\s\"']{1,255}\\[^\"'\n]{1,1024}?\.(?:exe|
 _APP = re.compile(r'Starting (Install|Uninstall) enforcement for App DT "([^"]{1,256})"')
 _SEV_ORDER = {"high": 3, "medium": 2, "low": 1}
 
+
+
+def _t(s: str) -> str:
+    """Item titles are capped by the result validator; long evidence values (command lines, names) are cut, never allowed to fail the task."""
+    return s if len(s) <= MAX_TITLE else s[:MAX_TITLE - 1] + "\u2026"
 
 def commands(msg: str) -> list:
     out = []
@@ -78,24 +84,24 @@ def run_sccm(r, a: dict, ev: str, sha: str) -> None:
     at = lambda line: [EvidenceRef(ev, sha, f"line {line}")]                 # noqa: E731
     d = a["digest"]
     span = f" between {d['first']} and {d['last']} (client local time, bias {d['biases']} as written)" if d["first"] else ""
-    r.observation(f"Configuration Manager log: {a['entries_total']} record(s) by type {d['by_type']}{span}; components {list(d['by_component'])[:8]}; "
-                  f"{len(d['commands'])} distinct command line(s), {len(d['apps'])} application enforcement(s)",
+    r.observation(_t(f"Configuration Manager log: {a['entries_total']} record(s) by type {d['by_type']}{span}; components {list(d['by_component'])[:8]}; "
+                  f"{len(d['commands'])} distinct command line(s), {len(d['apps'])} application enforcement(s)"),
                   basis=[EvidenceRef(ev, sha)], data={"artifact": "sccm_log", "by_type": d["by_type"], "by_component": d["by_component"], "biases": d["biases"]})
     for x in d["suspicious"]:
-        r.finding(f"Configuration Manager ran a suspicious command line ({', '.join(x['classes'])}) via {x['component'] or 'an unnamed component'} at "
-                  f"{x['time_local'] or 'an unrecorded time'}: {x['command']}", basis=at(x["line"]), severity=x["severity"], confidence=0.6,
+        r.finding(_t(f"Configuration Manager ran a suspicious command line ({', '.join(x['classes'])}) via {x['component'] or 'an unnamed component'} at "
+                  f"{x['time_local'] or 'an unrecorded time'}: {x['command']}"), basis=at(x["line"]), severity=x["severity"], confidence=0.6,
                   detail="Configuration Manager runs deployment commands as SYSTEM on every targeted client, which makes it a lateral-movement channel "
                          "(SharpSCCM-style application or script deployments). The log records the command the client was told to run, not its result; "
                          "administrators' scripts can match the same patterns.",
                   data={"rule": "sccm_suspicious_command", "classes": x["classes"], "component": x["component"], "time_local": x["time_local"]})
     for x in d["unc_commands"]:
-        r.finding(f"Configuration Manager ran a program straight from a network share at {x['time_local'] or 'an unrecorded time'}: {x['command']}",
+        r.finding(_t(f"Configuration Manager ran a program straight from a network share at {x['time_local'] or 'an unrecorded time'}: {x['command']}"),
                   basis=at(x["line"]), severity="medium", confidence=0.5,
                   detail="Normal deployments run content from the client cache (ccmcache); a command line that points at a UNC path is how tools that abuse "
                          "Configuration Manager push a payload from an attacker-controlled share. Some legitimate packages run from a share.",
                   data={"rule": "sccm_command_from_share", "component": x["component"], "time_local": x["time_local"]})
     for x in d["apps"][:30]:
-        r.observation(f"Application {x['action']} enforcement for '{x['app']}' at {x['time_local'] or 'an unrecorded time'}", basis=at(x["line"]),
+        r.observation(_t(f"Application {x['action']} enforcement for '{x['app']}' at {x['time_local'] or 'an unrecorded time'}"), basis=at(x["line"]),
                       data={"artifact": "sccm_app_enforcement", "app": x["app"], "action": x["action"], "time_local": x["time_local"]})
     if a.get("truncated"):
         r.warnings.append("the log has more records than the parser reads: later records were not analysed")

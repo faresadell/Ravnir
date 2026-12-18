@@ -99,6 +99,20 @@ class ResultTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             rs.validate_result(rs.Result("error"), allowed_evidence=None)
 
+    def test_long_titles_are_cut_by_the_builders_and_still_checked_otherwise(self):
+        r = rs.Result("ok")
+        r.finding("cmd: " + "a" * 1000, basis=[rs.EvidenceRef("ev1")])
+        r.observation("o" * 301)
+        r.hypothesis("h" * 500, confidence=0.2)
+        d = rs.validate_result(r, allowed_evidence=frozenset({"ev1"}))
+        self.assertEqual([len(i["title"]) for i in d["items"]], [300, 300, 300])
+        self.assertTrue(d["items"][0]["title"].startswith("cmd: a") and d["items"][0]["title"].endswith("\u2026"))
+        r.finding("x" * 300, basis=[rs.EvidenceRef("ev1")])                           # exactly at the limit: unchanged
+        self.assertEqual(r.items[-1].title, "x" * 300)
+        r.items.append(rs.Item("finding", "y" * 301, "", None, None, [rs.EvidenceRef("ev1")], [], {}))   # built directly: the check still applies
+        with self.assertRaisesRegex(ValidationError, "item title exceeds 300"):
+            rs.validate_result(r, allowed_evidence=frozenset({"ev1"}))
+
     def test_resolve_ref_fails_closed(self):
         res = {"a": {"items": [{"title": "t"}]}}
         self.assertEqual(rs.resolve_ref(res, "a", "/items/0/title"), "t")

@@ -86,6 +86,16 @@ class Parse(unittest.TestCase):
         self.assertLessEqual(len(k["messages"][0]["message"]), P.MAX_MSG)
 
 
+class LongValues(unittest.TestCase):
+    def test_long_messages_give_a_valid_result(self):
+        text = (rec("10:00:00", '1.2.3.4 - - [x] "GET /' + "a" * 3000 + "/../../etc/passwd HTTP/1.1\" curl")
+                + rec("10:00:01", "stratum+tcp://pool.example.net:3333 " + "y" * 5000) + rec("10:00:02", "uid=0(root) gid=0(root) " + "z" * 5000))
+        _k, _a, r = run(text)
+        self.assertTrue(all(len(i.title) <= 300 for i in r.items))
+        self.assertEqual(len([i for i in r.items if i.kind == "finding"]), 3)
+        validate_result(r, allowed_evidence=frozenset({"ev"}))
+
+
 class Reference(unittest.TestCase):
     def test_plaso_sample(self):
         p = os.environ.get("ARGUS_CRI_SAMPLE")
