@@ -11,9 +11,9 @@ import { isAdmin, isExaminer, useMe } from "@/lib/session";
 
 export function Logo() {
   return (
-    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M5.5 29 6.6 20.5 7.6 13.4 10.6 8.4 15 6.2 19.2 7 21.4 8.9 30.5 13.2 29.8 14.6 21.4 14.6 19.6 16.3 20.8 18.7 18.6 19.3 19.6 21.8 17.3 22.3 18 25.2 15.8 25.8 16.4 29Z" fill="currentColor" />
-      <circle cx="15.4" cy="10.9" r="1.6" fill="#e3141b" />
+    <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M2 5h7.4L18.6 27H11.2Z" fill="currentColor" />
+      <path d="M22.6 5H30l-8.2 19.6-3.7-8.8Z" fill="#e3141b" />
     </svg>
   );
 }

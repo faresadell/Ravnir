@@ -43,7 +43,7 @@ header.site{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);ba
   -webkit-backdrop-filter:saturate(160%) blur(12px);border-bottom:1px solid var(--line)}
 header.site .wrap{display:flex;align-items:center;gap:2.4rem;height:4.25rem}
 .brand{display:flex;align-items:center;gap:.55rem;color:var(--text);text-decoration:none;font-weight:800;letter-spacing:-.01em;font-size:1.35rem}
-.brand svg{width:2.1rem;height:2.1rem}
+.brand svg{width:1.9rem;height:1.9rem}
 nav.main{display:flex;gap:1.7rem;margin-right:auto}
 nav.main a{color:var(--text);text-decoration:none;font-size:.95rem;font-weight:500;padding:.4rem 0;position:relative}
 nav.main a::after{content:"";position:absolute;left:0;right:0;bottom:-.2rem;height:2px;background:var(--brand);transform:scaleX(0);transform-origin:left;

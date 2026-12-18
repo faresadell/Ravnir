@@ -32,9 +32,8 @@ PLACEHOLDER = re.compile(r"\[[^\]]+\]")
 TOKEN = re.compile(r"\{\{(\w+)\}\}")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 MAX_GROUPS = 8                                  # style.css has tab selectors for eight capability groups
-LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5.5 29 6.6 20.5 7.6 13.4 10.6 8.4 15 6.2 19.2 7 21.4 8.9 30.5 13.2 29.8 14.6 '
-        '21.4 14.6 19.6 16.3 20.8 18.7 18.6 19.3 19.6 21.8 17.3 22.3 18 25.2 15.8 25.8 16.4 29Z" fill="currentColor"/>'
-        '<circle cx="15.4" cy="10.9" r="1.6" fill="#e3141b"/></svg>')   # the Ravnir raven: black (or white on dark) with a red eye
+LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5h7.4L18.6 27H11.2Z" fill="currentColor"/>'
+        '<path d="M22.6 5H30l-8.2 19.6-3.7-8.8Z" fill="#e3141b"/></svg>')   # the Ravnir mark: a split V, black (white on dark) and red
 PLATFORMS = [("Windows", ("windows", "win")), ("macOS", ("macos", "mac", "darwin")), ("Linux", ("linux",))]
 
 # Line icons (24x24, stroke = currentColor), drawn for this site
