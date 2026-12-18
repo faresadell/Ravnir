@@ -330,7 +330,7 @@ limited data, or not built at all. They are listed with what is missing, and non
 </div></section>
 
 <section class="cta"><div class="wrap"><div class="cta-block"><div><h2>Evaluate {p} on your own evidence</h2>
-<p>Evaluation licences last up to 7 days and run entirely on your infrastructure.</p></div>
+<p>Evaluation licences last up to 14 days and run entirely on your infrastructure.</p></div>
 <div class="actions flush"><a class="btn primary" href="contact.html">Request an evaluation {icon("arrow", "arr")}</a></div></div></div></section>"""
 
     def head(self, title: str, lede: str = "") -> str:
@@ -382,7 +382,7 @@ from examiners, and response tasks need approval and verification by a second pe
 <div class="page"><div class="wrap">
 <div class="plans">{plans}</div>
 <div class="prose"><p>Each customer runs its own installation. Service accounts used by the analysis runner take no seat.</p>
-<p>Evaluation licences last up to 7 days. When a licence expires, the installation becomes read-only: your cases and evidence remain
+<p>Evaluation licences last up to 14 days. When a licence expires, the installation becomes read-only: your cases and evidence remain
 available to read and export.</p>
 <div class="actions"><a class="btn primary" href="contact.html">Request a quote {icon("arrow", "arr")}</a></div></div></div></div>"""
 
