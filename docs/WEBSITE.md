@@ -28,8 +28,10 @@ Motion stops under `prefers-reduced-motion`: no intro, no autoplay (the film sho
 ## Demo film
 
 1. `E2E_SCRIPT=$PWD/apps/web/e2e/demo.record.mjs E2E_SHOTS=out bash scripts/e2e_web.sh` starts a real stack (API, engine runner,
-   console) and drives a full case on synthetic evidence. It writes the screen recording, ten tour screenshots and `marks.json`
-   (when each step starts).
+   console) and drives a full case on synthetic evidence. It writes the screen recording, the tour screenshots (without the
+   recording pointer) and `marks.json` (when each step starts). After the film's last chapter it opens the dashboard again, now
+   computed from the case it just worked; that frame is tour step 1 (`tour/01-dashboard.jpg`), so the tour does not open on an
+   empty dashboard.
 2. `python3 scripts/demo_film.py out master.mp4` cuts the recording into chapters, speeds long waits up (at most 4x), places the
    screen in a 3D camera move, and adds a caption per chapter, the title card and the end card. It adds nothing to the product
    frames.
@@ -50,8 +52,11 @@ is true:
 - the key matches more than one row;
 - the row's status is not **V** (implemented and verified by tests that ran).
 
-The **Current limits** page is generated from every row that is not V, with the gap text from the ledger. When a capability is
-downgraded in the ledger, the next build either refuses or moves it to the limits page. Copy outside `claims.json` (hero, security,
+The **Current limits** page is generated from every row that is not V. When a capability is downgraded in the ledger, the next
+build either refuses or moves it to the limits page. The ledger is an internal document, so `site/limits_public.json` gives rows
+customer wording (no phase numbers, owner tasks, repository paths or commit ids) and hides the rows about our own business (the
+website and the customer portal), never a product capability. Each key must match exactly one row that is not V, and the build
+refuses to publish a row that still contains an internal marker. Copy outside `claims.json` (hero, security,
 pricing) is kept to statements that are also V in the ledger, and it is reviewed with the same rule.
 
 ## Release gate
@@ -67,6 +72,9 @@ Legal pages (`site/legal/privacy.html`, `terms.html`, `eula.html`) are drafts wr
 docs/LEGAL_REVIEW.md. Each page shows a visible "Draft, requires legal review" notice until `legal_reviewed` is true. `{{token}}`
 values in them come from `site/site.json`. The release gate refuses a token that site.json does not define, and any value that is
 still a `[placeholder]`.
+
+A preview build never publishes a `[placeholder]` either: the footer shows the product name, and where an address is still a
+placeholder the page says it is published with the first release instead of showing a broken `mailto:` link.
 
 The download page shows files only from a release manifest. Without one, it says there is no public release. It never shows a
 placeholder link.

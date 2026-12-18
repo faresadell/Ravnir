@@ -16,7 +16,7 @@ LEDGER = """## 1. Things
 |---|---|---|---|
 | Alpha works | V | a.py | — |
 | Beta half | P | b.py | needs `more` |
-| Gamma | M | — | **B** owner |
+| Gamma | M | — | needs special hardware |
 """
 
 
@@ -149,11 +149,51 @@ class Site(unittest.TestCase):
             with self.assertRaises(B.SiteError, msg=str(bad)):
                 B.Site(cfg(**bad), [], []).prices()
 
+    def test_limits_page_uses_customer_wording_and_refuses_internal_notes(self):
+        rows = [{"section": "s", "capability": "Alpha works", "status": "V", "gap": ""},
+                {"section": "s", "capability": "Beta half", "status": "P", "gap": "L7f: needs the **B** owner key"},
+                {"section": "s", "capability": "Our website", "status": "P", "gap": "L7: marketing"},
+                {"section": "s", "capability": "Gamma", "status": "M", "gap": "not built"}]
+        with self.assertRaisesRegex(B.SiteError, "internal note"):
+            B.Site(cfg(), [], rows).public_rows()
+        pub = {"hide": {"Our website": "not the product"}, "rows": {"Beta half": {"gap": "Needs a signing key."}}}
+        out = B.Site(cfg(), [], rows, public=pub).public_rows()
+        self.assertEqual(out, [("P", "Beta half", "Needs a signing key."), ("M", "Gamma", "not built")])
+        for bad in ({"rows": {"Alpha": {"gap": "x"}}}, {"hide": {"Nothing": ""}}, {"rows": {"Beta half": {"gap": "see docs/X.md"}},
+                                                                                  "hide": {"Our website": ""}}):
+            with self.assertRaises(B.SiteError, msg=str(bad)):
+                B.Site(cfg(), [], rows, public=bad).public_rows()
+        # The real ledger with the real wording file publishes no internal note.
+        real = B.parse_ledger(B.LEDGER.read_text(encoding="utf-8"))
+        public = json.loads((B.SITE / "limits_public.json").read_text(encoding="utf-8"))
+        shown = B.Site(cfg(), [], real, public=public).public_rows()
+        self.assertTrue(shown)
+        self.assertFalse(any(cap.startswith(("Website (", "Customer portal (")) for _, cap, _ in shown))
+
+    def test_placeholders_are_never_published_outside_the_legal_drafts(self):
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
+            for f in Path(d).rglob("*.html"):
+                if "legal" in f.parts and f.name != "licenses.html":
+                    continue                                       # drafts, marked as such until reviewed
+                t = f.read_text()
+                self.assertNotIn("mailto:[", t, f.name)
+                self.assertNotRegex(re.sub(r"<[^>]+>", " ", t), r"\[[A-Z][^\]]*\]", f.name)
+            self.assertIn("published with the first release", Path(d, "contact.html").read_text())
+            self.assertIn('href="contact.html">Request trial licence', Path(d, "trial.html").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(company="Example Ltd", contact_email="sales@example.com", support_email="help@example.com"), [],
+                   B.parse_ledger(LEDGER)).build(Path(d))
+            self.assertIn('href="mailto:sales@example.com"', Path(d, "contact.html").read_text())
+            self.assertIn("data-plan", Path(d, "contact.html").read_text())
+            self.assertIn('href="mailto:help@example.com"', Path(d, "security.html").read_text())
+            self.assertIn("&copy; Example Ltd.", Path(d, "index.html").read_text())
+
     def test_trial_page_uses_the_customer_portal_when_configured(self):
         with tempfile.TemporaryDirectory() as d:
             B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
             t = Path(d, "trial.html").read_text()
-            self.assertIn("mailto:", t)                     # no portal yet: ask for a licence by email
+            self.assertIn("Request trial licence", t)       # no portal yet: ask us for a licence
             self.assertNotIn("/signup", t)
         with tempfile.TemporaryDirectory() as d:
             B.Site(cfg(portal_url="https://portal.example.com/"), [], B.parse_ledger(LEDGER)).build(Path(d))

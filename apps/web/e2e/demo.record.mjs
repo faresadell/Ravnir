@@ -1,5 +1,5 @@
 // Records the product walkthrough used on the website: a REAL session in the Ravnir console against a REAL stack started by
-// scripts/e2e_web.sh (E2E_SCRIPT=apps/web/e2e/demo.record.mjs scripts/record_demo.sh). Nothing is mocked or staged: the case is
+// scripts/e2e_web.sh (E2E_SCRIPT=$PWD/apps/web/e2e/demo.record.mjs E2E_SHOTS=out bash scripts/e2e_web.sh). Nothing is mocked or staged: the case is
 // created, SYNTHETIC evidence (scripts/synthetic_evidence.py) is ingested and hashed, and the investigation runs on the engine runner.
 // Output (E2E_SHOTS): demo.webm (raw screen recording) and tour-*.png (viewport screenshots for the interactive tour).
 import { createRequire } from "node:module";
@@ -31,6 +31,7 @@ await ctx.addInitScript((u) => { try { localStorage.setItem(`ravnir.guide.v1.${u
 await ctx.addInitScript(() => {
   addEventListener("DOMContentLoaded", () => {
     const c = document.createElement("div");
+    c.id = "rec-pointer";
     Object.assign(c.style, { position: "fixed", left: "0", top: "0", width: "22px", height: "22px", marginLeft: "-11px", marginTop: "-11px",
       borderRadius: "50%", background: "rgba(255,107,53,.35)", border: "2px solid #ff6b35", zIndex: "2147483647", pointerEvents: "none",
       transition: "transform .12s ease", transform: `translate(${window.__cx || 720}px, ${window.__cy || 450}px)` });
@@ -73,7 +74,10 @@ async function scrollBy(dy, steps = 30) {
 let n = 0;
 async function tour(name) {
   await pause(400);
+  // The still frames leave out the recording pointer; the film keeps it.
+  await page.evaluate(() => { const c = document.getElementById("rec-pointer"); if (c) c.style.visibility = "hidden"; });
   await page.screenshot({ path: path.join(OUT, `tour-${String(++n).padStart(2, "0")}-${name}.png`) });
+  await page.evaluate(() => { const c = document.getElementById("rec-pointer"); if (c) c.style.visibility = ""; });
 }
 
 // 1. Sign in
@@ -227,6 +231,11 @@ await scrollBy(500, 40);
 await pause(1500);
 
 mark("end");
+// After the film: the dashboard again, now computed from the case just worked (tour still "Sign in").
+await page.goto(`${BASE}/`);
+await page.getByRole("heading", { level: 1 }).waitFor();
+await pause(1500);
+await tour("dashboard-with-case");
 const video = page.video();
 await ctx.close();
 await browser.close();

@@ -158,6 +158,11 @@ def platform_svg() -> str:
     return "".join(out)
 
 
+# Internal ledger notes that must never reach the public limits page.
+INTERNAL = re.compile(r"\bL\d+[a-z]?\b|\*\*[A-Z]{1,2}\*\*|\b(?:LR|SV)\b|\(decision\)|\bowner\b|\bthis (?:container|host)\b|"
+                      r"\bsection \d+\b|\bCI\b|(?:docs|scripts|\.github)/|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
+
+
 class SiteError(Exception):
     pass
 
@@ -222,8 +227,23 @@ def check_release(cfg: dict, manifest) -> None:
 
 
 class Site:
-    def __init__(self, cfg: dict, claims: list, rows: list, manifest=None, draft=True) -> None:
+    def __init__(self, cfg: dict, claims: list, rows: list, manifest=None, draft=True, public=None) -> None:
         self.cfg, self.claims, self.rows, self.manifest, self.draft = cfg, claims, rows, manifest, draft
+        self.public = public or {}
+
+    def known(self, key: str) -> str:
+        """A site.json value the owner has filled in, or "" while it is still a [placeholder]. Placeholders are never published as
+        text or links: a preview build says the detail is published at launch instead (the release build refuses placeholders)."""
+        v = self.cfg.get(key) or ""
+        return "" if not isinstance(v, str) or PLACEHOLDER.search(v) else v
+
+    def mail_link(self, key: str, subject: str = "") -> str:
+        """A mailto link for a filled-in address; otherwise a link to the contact page, which explains."""
+        v = self.known(key)
+        if not v:
+            return ""
+        q = f"?subject={subject}" if subject else ""
+        return f'<a href="mailto:{e(v)}{q}">{e(v)}</a>'
 
     def not_verified(self) -> list[dict]:
         return [r for r in self.rows if not r["status"].startswith("V")]
@@ -277,10 +297,10 @@ class Site:
 <div><h2>Product</h2><ul><li><a href="{up}index.html#platform">Platform</a></li><li><a href="{up}index.html#demo">Live demo</a></li>
 <li><a href="{up}index.html#capabilities">Capabilities</a></li><li><a href="{up}security.html">Security</a></li><li><a href="{up}limits.html">Current limits</a></li></ul></div>
 <div><h2>Get started</h2><ul><li><a href="{up}trial.html">Free trial</a></li><li><a href="{up}pricing.html">Pricing</a></li>
-<li><a href="{up}download.html">Download</a></li><li><a href="{up}contact.html">Contact sales</a></li><li><a href="mailto:{e(c['support_email'])}">Support</a></li></ul></div>
+<li><a href="{up}download.html">Download</a></li><li><a href="{up}contact.html">Contact sales</a></li><li><a href="{f"mailto:{e(self.known('support_email'))}" if self.known('support_email') else f"{up}contact.html"}">Support</a></li></ul></div>
 <div><h2>Legal</h2><ul>{legal}<li><a href="{up}legal/licenses.html">Third-party licences</a></li></ul></div>
 </div>
-<div class="fine"><p>&copy; {e(c['company'])}. This site describes only capabilities verified by tests that ran. Everything else is on the
+<div class="fine"><p>&copy; {e(self.known('company') or c['product'])}. This site describes only capabilities verified by tests that ran. Everything else is on the
 <a href="{up}limits.html">current limits</a> page.</p><p>No cookies, no tracking and no third-party requests. One small script of our own runs the demo and the price switch.</p></div>
 </div></footer>
 </body>
@@ -344,7 +364,7 @@ class Site:
                          f'<span class="st"><b>{e(title)}</b><span>{e(text)}</span></span><i class="bar" aria-hidden="true"></i></button></li>')
             frames.append(f'<img src="assets/media/tour/{img}" alt="{e(title)}: {e(text)}" width="1440" height="900"'
                           f'{" loading=lazy" if i else ""} data-frame="{i}"{"" if i == 0 else " hidden"}>')
-        n_limits = len(self.not_verified())
+        n_limits = len(self.public_rows())
         tools = ["The Sleuth Kit", "Sigma", "YARA", "capa", "FLOSS", "ExifTool", "qpdf", "MITRE ATT&amp;CK", "Argon2id", "Ed25519"]
         marquee = "".join(f"<li>{t}</li>" for t in tools)
         plans = self.prices()
@@ -480,16 +500,44 @@ missing, and none of them is advertised anywhere else on this site.</p>
     def head(self, title: str, lede: str = "") -> str:
         return f'<section class="pagehead"><div class="wrap"><h1>{e(title)}</h1>{f"<p class=lede>{lede}</p>" if lede else ""}</div></section>'
 
-    def limits(self) -> str:
-        names = {"I": "Limited verification", "P": "Partial", "M": "Not built yet", "B": "Blocked", "D": "Deferred"}
-        out = []
+    def public_rows(self) -> list[tuple]:
+        """(code, capability, gap) for the limits page: every row that is not V, in customer wording.
+
+        site/limits_public.json may rewrite a row's text and may hide rows about our own business (website, portal), never a product
+        capability. Every key must match exactly one row that is not V, so a stale entry fails the build; and what is published may
+        not contain internal ledger markers (phase numbers, owner tasks, repository paths, commit ids)."""
+        names = {"I", "P", "M", "B", "D"}
+        hide, rewrite = self.public.get("hide", {}), self.public.get("rows", {})
+        nv = []
         for r in self.rows:
             code = r["status"].split()[0].rstrip(",") if r["status"] else ""
             if code not in names and code != "V":
                 raise SiteError(f"ledger row {r['capability'][:60]!r} has an unknown status {r['status']!r}")
             if code in names:
-                out.append(f'<tr><td>{_md_inline(r["capability"])}</td><td><span class="tag {code}">{e(names[code])}</span></td>'
-                           f'<td>{_md_inline(r["gap"])}</td></tr>')
+                nv.append((code, r))
+        used = {}
+        for key in list(hide) + list(rewrite):
+            hits = [r for _, r in nv if r["capability"].startswith(key)]
+            if len(hits) != 1:
+                raise SiteError(f"limits_public.json key {key!r} matches {len(hits)} rows that are not V (need exactly 1)")
+            used[key] = hits[0]["capability"]
+        out = []
+        for code, r in nv:
+            if any(used[k] == r["capability"] for k in hide):
+                continue
+            o = next((rewrite[k] for k in rewrite if used[k] == r["capability"]), {})
+            cap, gap = o.get("capability", r["capability"]), o.get("gap", r["gap"])
+            leak = INTERNAL.search(cap + " " + gap)
+            if leak:
+                raise SiteError(f"limits row {r['capability'][:60]!r} would publish an internal note ({leak.group(0)!r}); "
+                                "give it customer wording in site/limits_public.json")
+            out.append((code, cap, gap))
+        return out
+
+    def limits(self) -> str:
+        names = {"I": "Limited verification", "P": "Partial", "M": "Not built yet", "B": "Blocked", "D": "Deferred"}
+        out = [f'<tr><td>{_md_inline(cap)}</td><td><span class="tag {code}">{e(names[code])}</span></td><td>{_md_inline(gap)}</td></tr>'
+               for code, cap, gap in self.public_rows()]
         return self.head("Current limits", "Generated from our launch ledger when this site was built. Every capability below is not built, "
                          "only partly built, or not yet verified to the standard we require before we advertise it.") + f"""
 <div class="page"><div class="wrap">
@@ -498,7 +546,7 @@ missing, and none of them is advertised anywhere else on this site.</p>
 <tbody>{''.join(out)}</tbody></table></div></div>"""
 
     def security(self) -> str:
-        p, mail = e(self.cfg["product"]), e(self.cfg["support_email"])
+        p = e(self.cfg["product"])
         return self.head("Security", f"How {p} keeps evidence intact and keeps analysis tools contained.") + f"""
 <div class="page"><div class="wrap prose">
 <h2>Your evidence stays with you</h2>
@@ -515,7 +563,7 @@ signed, and a standalone verifier checks every file against the signed manifest.
 <p>Passwords are hashed with Argon2id, authenticator codes are supported, and roles deny by default. Administrators are kept apart
 from examiners, and response tasks need approval and verification by a second person.</p>
 <h2>Reporting a vulnerability</h2>
-<p>Write to <a href="mailto:{mail}">{mail}</a>. Please do not include real case evidence in reports.</p></div></div>"""
+<p>{f"Write to {self.mail_link('support_email')}." if self.known('support_email') else "The address for security reports is published with the first release."} Please do not include real case evidence in reports.</p></div></div>"""
 
     def pricing(self) -> str:
         if self.cfg.get("pricing_mode") not in ("public", "contact"):
@@ -544,7 +592,7 @@ not open yet: choose Buy and we send you an invoice and a signed licence.</p></d
 
     def trial(self) -> str:
         p, c, days = e(self.cfg["product"]), self.cfg, self.cfg.get("trial_days", 14)
-        mail = e(c["contact_email"])
+        mail = e(self.known("contact_email"))
         if self.portal():
             pu = e(self.portal())
             steps = f"""<ol class="steps">
@@ -559,7 +607,7 @@ the moment you ask for it. No credit card.</p><a class="btn line small" href="{p
 <li><span class="sn">1</span><h3>Install {p}</h3><p>Run it on a Linux server with Docker, or as a workstation on Windows, macOS or Linux. Your evidence stays on your machines.</p>
 <a class="btn line small" href="download.html">Installation options</a></li>
 <li><span class="sn">2</span><h3>Ask for your trial licence</h3><p>Email us your organisation name. You receive a licence signed by us, valid for {days} days, usually the same working day.</p>
-<a class="btn flare small" href="mailto:{mail}?subject={p}%20free%20trial">Request trial licence</a></li>
+{f'<a class="btn flare small" href="mailto:{mail}?subject={p}%20free%20trial">Request trial licence</a>' if mail else '<a class="btn flare small" href="contact.html">Request trial licence</a>'}</li>
 <li><span class="sn">3</span><h3>Load it and start a case</h3><p>An administrator loads the licence in the console. It is verified offline, so {p} never contacts us.</p></li>
 </ol>"""
         return self.head(f"Start your {days}-day free trial", f"Every feature of {p}, on your own infrastructure. No credit card, no sales call needed.") + f"""
@@ -590,10 +638,14 @@ before it has passed our release gate.</p><div class="actions"><a class="btn pri
 
     def contact(self) -> str:
         c = self.cfg
+        sales, support = self.mail_link("contact_email"), self.mail_link("support_email")
+        later = "<p>Our sales and support addresses are published with the first release.</p>"
+        portal = (f'<p class="muted">You can already <a href="{e(self.portal())}/signup">create an account</a> and start a free trial '
+                  "without writing to us.</p>") if self.portal() else ""
         return self.head("Contact", "Purchases, free trials, quotes and support.") + f"""
 <div class="page"><div class="wrap"><div class="contact">
-<div><h2>Sales, purchases and trials</h2><p class="plan-note" data-plan-note hidden></p><p><a data-plan href="mailto:{e(c['contact_email'])}">{e(c['contact_email'])}</a></p><p class="muted">Tell us the plan, the number of examiners and the kinds of evidence you handle. We reply with an invoice or a trial licence.</p></div>
-<div><h2>Support for customers</h2><p><a href="mailto:{e(c['support_email'])}">{e(c['support_email'])}</a></p><p class="muted">Attach a diagnostic bundle if you have one. Never send case evidence by email.</p></div>
+<div><h2>Sales, purchases and trials</h2><p class="plan-note" data-plan-note hidden></p>{f"<p>{sales.replace('<a ', '<a data-plan ', 1)}</p>" if sales else later}<p class="muted">Tell us the plan, the number of examiners and the kinds of evidence you handle. We reply with an invoice or a trial licence.</p>{portal}</div>
+<div><h2>Support for customers</h2>{f"<p>{support}</p>" if support else later}<p class="muted">Attach a diagnostic bundle if you have one. Never send case evidence by email.</p></div>
 </div></div></div>"""
 
     def legal(self, kind: str) -> str:
@@ -651,7 +703,8 @@ def main(argv=None) -> int:
         check_claims(claims, rows)
         if a.release:
             check_release(cfg, manifest)
-        pages = Site(cfg, claims, rows, manifest, draft=not a.release).build(Path(a.out))
+        public = json.loads((SITE / "limits_public.json").read_text(encoding="utf-8"))
+        pages = Site(cfg, claims, rows, manifest, draft=not a.release, public=public).build(Path(a.out))
     except SiteError as ex:
         print(f"site build refused: {ex}", file=sys.stderr)
         return 1

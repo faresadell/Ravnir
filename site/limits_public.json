@@ -1,0 +1,53 @@
+{
+  "_about": "Customer-facing wording for rows of docs/LAUNCH_PROGRAM.md on the public limits page. The ledger stays the source of the status; this file only rewrites internal notes (phase numbers, owner tasks, file paths) into plain language. Every key must match exactly one row that is not V, and the build refuses internal markers in what it publishes.",
+  "hide": {
+    "Website (": "About our own website, not the product.",
+    "Customer portal (": "About our own customer portal, not the product."
+  },
+  "rows": {
+    "Worker sandbox (": {
+      "gap": "Rootless container sandboxing depends on support from the host operating system, so it is not verified on every host."
+    },
+    "Disposable VM for": {
+      "gap": "Not built. It needs a hypervisor, an isolation design that has been verified, and a legal review. Ravnir never executes evidence."
+    },
+    "Memory (Volatility 3": {
+      "gap": "Volatility is installed by the operator and never bundled, pending a review of its licence."
+    },
+    "PCAP (native": {
+      "gap": "Native reading is built in. tshark is not bundled, pending a review of its licence."
+    },
+    "Specialist agents:": {
+      "gap": "A cloud log agent is included. Agents for threat intelligence, incident response, hunting and endpoints are not built yet."
+    },
+    "AI interpretation clearly separated": {
+      "capability": "AI interpretation kept separate (AI-assisted steps may only propose hypotheses)",
+      "gap": "No language-model provider is integrated, and AI assistance is off by default."
+    },
+    "Detection validation": {
+      "gap": "There is no labelled data set yet to measure hunt false positives and false negatives."
+    },
+    "Signed agent packages": {
+      "gap": "Agent packages and updates are not signed yet. Signing comes with the release signing keys."
+    },
+    "SSO (OIDC": {
+      "gap": "Tested against a test identity provider only, not yet against a production one. No SAML, no SCIM."
+    },
+    "Organizations / multi-tenancy": {
+      "gap": "Each customer gets their own installation, which is the isolation boundary. Several organisations inside one installation are not supported."
+    },
+    "Desktop apps (": {
+      "gap": "Self-contained workstation bundles for Windows x64, macOS (Apple silicon) and Linux x86-64 are built and smoke-tested on each system. They run in the browser: no native window, automatic update or system service. Third-party tools are confined on Linux, never started on Windows and off by default on macOS. macOS Intel is not built. The bundles are not code-signed yet, so they are not offered for download."
+    },
+    "False-positive / false-negative": {
+      "gap": "Measured for Sigma rules (no false positives or negatives on the reviewed set) and for capa on benign files. A malware data set is still needed."
+    },
+    "Vulnerability gate on the SBOM": {
+      "capability": "Vulnerability gate on the software bill of materials (offline matching, recorded waivers)",
+      "gap": "Verified on a development host; every release also runs it on the product image."
+    },
+    "Signed container images": {
+      "gap": "Container images are not signed yet. Signing comes with the release signing keys."
+    }
+  }
+}
