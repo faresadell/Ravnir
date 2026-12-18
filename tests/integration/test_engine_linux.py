@@ -316,6 +316,19 @@ class Linux(_td.Documents):
         self.assertTrue(any(t["kind"] == "web.atlassian_exploit" and t["when_utc"].startswith("2026-03-03T09:00:00") for t in rep["timeline"]))
         self.assertNotIn("SeCrEtAtl", repr(rep))
 
+    def test_httperr_log(self):
+        head = ("#Software: Microsoft HTTP API 2.0\n#Version: 1.0\n#Date: 2026-03-03 10:00:00\n"
+                "#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri sc-status s-siteid s-reason s-queuename\n")
+        log = (head + "2026-03-03 10:00:01 203.0.113.9 50000 10.0.0.1 443 HTTP/1.1 GET /a.aspx?id=1'+AND+1=1--&k=SeCrEtHs 400 1 BadRequest -\n"
+               + "".join("2026-03-03 10:00:02 198.51.100.20 50001 10.0.0.1 443 - - - - - Timer_HeaderWait -\n" for _ in range(100))).encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "web_access_log")
+        rules = sorted(f["rule"] for f in rep["findings"] if f["rule"])
+        self.assertEqual(rules, ["httperr_client_rejections", "httperr_slow_request_flood", "web_attack_pattern"])
+        self.assertTrue(all(f["explanation"]["catalogued"] for f in rep["findings"] if f["rule"]))
+        self.assertTrue(any(t["kind"] == "web.attack_request" and t["when_utc"].startswith("2026-03-03T10:00:01") for t in rep["timeline"]))
+        self.assertNotIn("SeCrEtHs", repr(rep))
+
     def test_network_connections_snapshot(self):
         import json
 

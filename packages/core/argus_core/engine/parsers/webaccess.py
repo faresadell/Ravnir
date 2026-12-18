@@ -9,6 +9,9 @@ Recognised per line from the documented layouts (never from a file name):
             Classic Load Balancer (the same without the type), and Network Load Balancer TLS lines ('tls 2.0 time elb listener client:port ...').
             Times are UTC ('Z'). The request target is an absolute URL; its scheme and host are dropped like a query string. TCP entries ('- - -')
             and NLB TLS lines carry no HTTP request: they are counted as connections, not requests.
+  httperr   Windows HTTP.sys error log (httperr*.log: '#Software: Microsoft HTTP API 2.0' and a '#Fields:' header with s-reason). Times are UTC by format.
+            Rows with a URI are requests HTTP.sys rejected (its own status and reason); rows without one (idle timeouts, connection drops, bad verbs)
+            are counted per reason and client as rejected connections, not requests. A '%zone' on an IPv6 address is kept as written.
   atlassian_access  Confluence and Jira access logs ('[dd/Mon/yyyy:HH:MM:SS +zzzz] [forwarded-for] user thread client METHOD target PROTO status Nms bytes
             referer user-agent'); the bracketed time carries its UTC offset. With a forwarded-for address it is used as the client, like an X-Forwarded-For list.
   bitbucket_access  Bitbucket access logs ('client | protocol | request id | user | yyyy-mm-dd HH:MM:SS,mmm | "action" | "referer" "agent" | status | read |
@@ -39,7 +42,8 @@ SCRIPT = re.compile(r"\.(php\d?|phtml|phar|jsp|jspx|asp|aspx|ashx|asmx|cfm|cgi|p
 # Attack-pattern classes, matched on the lower-cased, twice-URL-decoded target (and on user agent / referer where noted). Bounded, no nested quantifiers.
 PATTERNS = {
     "sql_injection": re.compile(r"union[\s/*+]{1,20}(?:all[\s/*+]{1,20})?select\b|information_schema|\bsleep\(\s{0,5}\d|benchmark\(|waitfor\s{1,5}delay|"
-                                r"'\s{0,5}(?:or|and)\s{1,5}[\w@']{1,20}\s{0,5}(?:=|like\b)|\bor\s{1,5}1\s{0,3}=\s{0,3}1\b|extractvalue\(|updatexml\(|@@version|xp_cmdshell"),
+                                r"'\s{0,5}(?:x?or|and)\s{1,5}[\w@'*()+-]{1,20}\s{0,5}(?:=|!=|like\b)|'\s{0,3}xor\s{0,3}\(|\(\s{0,3}select\s{1,5}[\w*@]|\bor\s{1,5}1\s{0,3}=\s{0,3}1\b"
+                                r"|extractvalue\(|updatexml\(|@@version|xp_cmdshell"),
     "path_traversal": re.compile(r"\.\./|\.\.\\|/etc/passwd|/etc/shadow|win\.ini|boot\.ini|/proc/self/environ"),
     "command_injection": re.compile(r"[;|`]\s{0,5}(?:(?:id|whoami|uname|bash)\b|cat\s|wget\s|curl\s|nc\s|sh\s)|\$\((?:id|whoami|uname|curl|wget)|cmd\.exe|/bin/(?:ba)?sh\b|powershell(?:\.exe\b|\s{1,5}-[a-z])"
                                     r"|[?&](?:cmd|exec|command|execute)=(?:id|whoami|uname|ls|dir|cat|ipconfig|ifconfig|net\s|wget|curl)\b"),
@@ -218,7 +222,8 @@ def detect(head: bytes) -> bool:
     except UnicodeDecodeError:
         txt = head.decode("latin-1")
     lines = [ln for ln in txt.splitlines()[:20] if ln.strip()]
-    if any(ln.startswith("#Fields:") and "cs-uri-stem" in ln and ("c-ip" in ln or "cs-method" in ln) for ln in lines[:8]):
+    if any(ln.startswith("#Fields:") and ("cs-uri-stem" in ln or ("s-reason" in ln and "cs-uri" in ln.split())) and ("c-ip" in ln or "cs-method" in ln)
+           for ln in lines[:8]):
         return True
     if not txt.endswith("\n"):
         lines = lines[:-1]                                        # the last line of the head may be cut
@@ -238,6 +243,8 @@ def parse(text: str) -> dict:
     truncated = False
     conns = 0
     inbound = 0
+    rejected: dict = {}
+    rejected_first: dict = {}
     for i, ln in enumerate(text.splitlines(), 1):
         if i > MAX_LINES:
             truncated = True
@@ -248,7 +255,7 @@ def parse(text: str) -> dict:
         if s.startswith("#"):
             if s.startswith("#Fields:"):
                 fields = s[8:].split()
-                fmt = fmt or "iis_w3c"
+                fmt = fmt or ("httperr" if "s-reason" in fields else "iis_w3c")
             elif s.startswith("#Date:"):
                 m = re.match(r"#Date:\s*(\d{4}-\d{2}-\d{2})\s", s + " ")
                 header_date = m.group(1) if m else None
@@ -266,6 +273,20 @@ def parse(text: str) -> dict:
             day = row.get("date") or ("date" not in fields and header_date) or ""   # no date column: the '#Date:' directive's day (plaso does the same)
             if day and row.get("time") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and re.fullmatch(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?", row["time"]):
                 time = f"{day}T{row['time'][:8]}Z"
+            if "s-reason" in fields:                              # HTTP.sys error log
+                reason = (row.get("s-reason") or "")[:64] or None
+                method = row.get("cs-method") or None
+                if not row.get("cs-uri") or (method and not re.fullmatch(r"[A-Z][A-Z_-]{1,30}", method)):
+                    rk = (reason or "-", row.get("c-ip") or "")
+                    rejected[rk] = rejected.get(rk, 0) + 1
+                    rejected_first.setdefault(rk, i)
+                    continue
+                ev = _ev("httperr", i, row.get("c-ip") or "", "", time, method, row["cs-uri"], row.get("cs-version") or None, _int(row.get("sc-status", "")),
+                         None, "", "")
+                ev |= {"reason": reason, "server": row.get("s-ip") or None, "server_port": _int(row.get("s-port", "")), "app_pool": row.get("s-queuename") or None,
+                       "transport": row.get("transport") or None}
+                out.append(ev)
+                continue
             target = row.get("cs-uri-stem", "") + (("?" + row["cs-uri-query"]) if row.get("cs-uri-query") else "")
             method = row.get("cs-method") or None
             if not target or (method and not re.fullmatch(r"[A-Z][A-Z_-]{1,30}", method)):
@@ -326,6 +347,8 @@ def parse(text: str) -> dict:
         out.append(_ev("clf", i, g[0], g[2], _clf_time(*g[3:12]), method, target, proto, _int(g[13]), _int(g[14]),
                        _unescape(g[15]), _unescape(g[16])))
     if fmt is None and not out:
-        raise ValueError("no web server access-log lines (Common/Combined Log Format, IIS W3C, AWS ELB, Confluence/Jira or Bitbucket) found")
+        raise ValueError("no web server access-log lines (Common/Combined Log Format, IIS W3C, HTTP.sys error log, AWS ELB, Confluence/Jira or Bitbucket) found")
     return {"format": "web_access", "log_format": fmt, "requests": out, "unmatched_lines": unmatched, "truncated": truncated, "connections": conns,
-            "inbound_records": inbound}
+            "inbound_records": inbound, "rejected_connections": [{"reason": k[0], "client": k[1], "count": n, "first": rejected_first[k]}
+                                                                 for k, n in sorted(rejected.items(), key=lambda kv: -kv[1])[:200]],
+            "rejected_total": sum(rejected.values())}

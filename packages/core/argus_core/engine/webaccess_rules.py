@@ -1,4 +1,4 @@
-"""Web server access-log rules (Apache/Nginx CLF, IIS W3C, AWS ELB, Confluence/Jira, Bitbucket). `digest` runs in the tool over every parsed request and keeps a bounded summary;
+"""Web server access-log rules (Apache/Nginx CLF, IIS W3C, HTTP.sys error log, AWS ELB, Confluence/Jira, Bitbucket). `digest` runs in the tool over every parsed request and keeps a bounded summary;
 `run_web` turns it into findings and timeline events. Deterministic and hedged: an access log records requests and the server's status code,
 not what the application did with them; a 200 to an attack string does not show the attack worked."""
 from __future__ import annotations
@@ -23,6 +23,9 @@ ATL_WHAT = {"ognl_injection": "an OGNL expression in the request (Confluence CVE
             "bitbucket_archive_injection": "a Bitbucket archive request carrying git arguments or a NUL byte (CVE-2022-36804 style)",
             "plugin_upload": "a plugin uploaded through the Universal Plugin Manager",
             "user_created": "a user account created through the REST API or admin pages"}
+HTTPERR_CLIENT = 50                                 # one client rejected by HTTP.sys at least this many times
+SLOW_MIN = 100                                      # one client: slow-request timeouts (header, body, minimum rate)
+SLOW_REASONS = ("Timer_HeaderWait", "Timer_EntityBody", "Timer_MinBytesPerSecond")
 BULK_REPOS = 20                                     # one user cloning at least this many distinct repositories
 
 
@@ -104,7 +107,37 @@ def digest(p: dict) -> dict:
             "classes": [{**x, "clients": top(x["clients"]), "client_count": len(x["clients"])} for x in cls.values()],
             "scanners": [{**t, "clients": top(t["clients"]), "client_count": len(t["clients"])} for t in tools.values()],
             "error_bursts": bursts[:20], "rare_script_posts": rare[:20], "timeline": [t for t in tl + atl_tl if t["time"]][:MAX_TL], "elb": _elb(p),
-            "atlassian": atl, "bulk_clones": _bulk_clones(rs)}
+            "atlassian": atl, "bulk_clones": _bulk_clones(rs), "httperr": _httperr(p)}
+
+
+def _httperr(p: dict) -> Optional[dict]:
+    """HTTP.sys rejections: reasons over requests and connection-level rows, per-client totals, slow-request timeouts per client."""
+    if p.get("log_format") != "httperr":
+        return None
+    reasons: dict = {}
+    per: dict = {}
+    for r in p["requests"]:
+        if r.get("format") != "httperr":
+            continue
+        k = r.get("reason") or "-"
+        reasons[k] = reasons.get(k, 0) + 1
+        c = per.setdefault(r["client"], {"client": r["client"], "count": 0, "slow": 0, "first": r["line"], "reasons": {}})
+        c["count"] += 1
+        c["reasons"][k] = c["reasons"].get(k, 0) + 1
+    for x in p.get("rejected_connections") or ():
+        reasons[x["reason"]] = reasons.get(x["reason"], 0) + x["count"]
+        if x["reason"] == "Timer_ConnectionIdle":                      # idle keep-alive connections closing: normal, not counted per client
+            continue
+        c = per.setdefault(x["client"], {"client": x["client"], "count": 0, "slow": 0, "first": x["first"], "reasons": {}})
+        c["count"] += x["count"]
+        c["first"] = min(c["first"], x["first"])
+        c["reasons"][x["reason"]] = c["reasons"].get(x["reason"], 0) + x["count"]
+        if x["reason"] in SLOW_REASONS:
+            c["slow"] += x["count"]
+    top = lambda d: dict(sorted(d.items(), key=lambda kv: -kv[1])[:10])  # noqa: E731
+    return {"reasons": top(reasons), "rejected_connections": p.get("rejected_total", 0),
+            "client_bursts": [c | {"reasons": top(c["reasons"])} for c in sorted(per.values(), key=lambda c: -c["count"]) if c["count"] >= HTTPERR_CLIENT][:20],
+            "slow_floods": [c | {"reasons": top(c["reasons"])} for c in sorted(per.values(), key=lambda c: -c["slow"]) if c["slow"] >= SLOW_MIN][:20]}
 
 
 def _atlassian(rs: list) -> tuple:
@@ -206,7 +239,7 @@ def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
     for x in d["timeline"]:
         try:
             r.timeline_event(x["kind"], x["description"][:400], x["time"], ts_kind="iso", basis=at(x["line"]),
-                             source_field="access-log request time (CLF and Confluence/Jira: written with its UTC offset; IIS W3C and AWS ELB: UTC by format)", data={"line": x["line"]})
+                             source_field="access-log request time (CLF and Confluence/Jira: written with its UTC offset; IIS W3C, HTTP.sys and AWS ELB: UTC by format)", data={"line": x["line"]})
         except (ValidationError, TimestampError):
             pass
     if not d["baseline"]:
@@ -233,6 +266,20 @@ def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
                   detail=f"At least {BULK_REPOS} repositories fetched by one user from one address is the shape of source-code theft; CI systems and mirrors "
                          f"look the same. {u['tokens']} request(s) used an access token. Examples: {', '.join(u['repos'][:10])}",
                   data={"rule": "bitbucket_bulk_clone", "user": u["user"], "client": u["client"], "repo_count": u["repo_count"], "repos": u["repos"]})
+    h = d.get("httperr")
+    if h:
+        r.observation(f"HTTP.sys error log: {d['requests']} rejected request(s) and {h['rejected_connections']} connection-level rejection(s); reasons: {h['reasons']}",
+                      basis=[whole], data={"artifact": "httperr", **{k: h[k] for k in ("reasons", "rejected_connections")}})
+        for c in h["client_bursts"]:
+            r.finding(f"HTTP.sys rejected {c['count']} request(s) or connection(s) from {c['client']}", basis=at(c["first"]), severity="low", confidence=0.5,
+                      detail=f"Reasons: {c['reasons']}. Many malformed or refused requests from one address is the shape of scanning or fuzzing; a broken "
+                             "client or a proxy in front of many users looks the same.",
+                      data={"rule": "httperr_client_rejections", "client": c["client"], "count": c["count"], "reasons": c["reasons"]})
+        for c in h["slow_floods"]:
+            r.finding(f"{c['slow']} slow-request timeouts from {c['client']} in the HTTP.sys error log", basis=at(c["first"]), severity="medium", confidence=0.5,
+                      detail=f"Header, body or minimum-rate timeouts ({', '.join(SLOW_REASONS)}) in bulk from one address are how slow denial-of-service tools "
+                             "(Slowloris style) show up; very slow or mobile clients behind one address can look the same.",
+                      data={"rule": "httperr_slow_request_flood", "client": c["client"], "count": c["slow"], "reasons": c["reasons"]})
     e = d.get("elb")
     if e:
         r.observation(f"AWS load balancer access log ({', '.join(e['load_balancers']) or 'unnamed'}): {e['waf_evaluated']} request(s) evaluated by AWS WAF, "
