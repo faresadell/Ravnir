@@ -75,12 +75,23 @@ Motion stops under `prefers-reduced-motion`: the intro is a still card, no autop
 
 ## Promotional film and stills
 
-`python3 scripts/promo_ad.py` (Pillow, NumPy, fontTools and ffmpeg; about two minutes) renders a 29-second 1280x720 film
-(`site/assets/media/ad.mp4` and `ad.webm`), its poster (`ad-poster.jpg`) and one 960x540 still per scene (`ad-evidence.jpg`,
-`ad-detections.jpg`, `ad-findings.jpg`, `ad-incidents.jpg`, `ad-report.jpg`). Every scene is a real tour screenshot of the console on
-synthetic evidence; only titles, motion and the end card are added, and every title restates a verified claim. The home page shows
-the film as a card with a play button next to the "Introducing Ask Ravnir" card, with a strip of scene stills; each opens the film in
-a `<dialog>` lightbox at that scene. The pricing page shows the film card too. The lightbox is only emitted on pages that link to it.
+`python3 scripts/promo_ad.py [name ...]` (Pillow, NumPy, fontTools and ffmpeg; about a minute per film) renders the short films
+listed in `ADS`, 1280x720, as `site/assets/media/<name>.mp4`, `<name>.webm` and `<name>-poster.jpg`:
+
+| Film | Length | Scenes |
+|---|---|---|
+| `ad` ("Ravnir in 30 seconds") | 29 s | evidence intake, detections, findings, two-person response, signed report; also writes the `ad-*.jpg` scene stills |
+| `ad-security` ("Your evidence stays yours") | 25 s | integrity re-check, confined tools, audit log, signed bundle |
+| `ad-response` ("When an incident hits") | 25 s | threat hunting, timeline, detections, two-person response |
+
+Every scene is a real tour screenshot of the console on synthetic evidence; only titles, motion and the end card are added, and every
+title restates a verified claim. To change a film, edit its entry in `ADS` (intro lines, scenes, poster scene) and run the script with
+its name. The site lists the films in `FILMS` in `scripts/build_site.py`.
+
+On the site the films are their own section on the home page (`#films`, "Videos" in the footer): three cards with a play button, and
+a strip of scene stills from the first film. Each opens one `<dialog>` lightbox that loads that film (WebM where supported, else MP4)
+and starts at the scene picked. Ask Ravnir has its own announcement band below. The pricing page shows two of the films. The live demo
+has its own page, `demo.html` ("Live demo" in the menu): the full demo recording and every tour step with its screenshot.
 
 Icons on the cards and the capabilities list are illustrative 64x64 SVGs (`ART` in `scripts/build_site.py`): a white line drawing
 over one shape filled with the flare gradient (`#rv-fill`). They are decorative (`aria-hidden`).

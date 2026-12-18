@@ -764,3 +764,59 @@ html.has-intro body{overflow:hidden}
 .lb-x{top:.8rem;right:.8rem;z-index:2;background:rgba(5,8,22,.7);border:1px solid rgba(255,255,255,.18)}
 .lb-note{max-width:none}
 @media (max-width:760px){.annc{padding:1.5rem 1.3rem}.annc-art svg{width:9rem}.annc h3{font-size:1.4rem}}
+
+/* ---- Films: the first one large, the others beside it ---- */
+.filmgrid{display:grid;grid-template-columns:1.7fr 1fr;grid-template-rows:1fr 1fr;gap:1.2rem}
+.filmgrid .adcard:first-child{grid-row:span 2;aspect-ratio:auto;min-height:100%}
+.filmgrid .adcard:not(:first-child) .ad-t{font-size:1.15rem}
+.filmgrid .adcard:not(:first-child) .ad-s{font-size:.85rem}
+.filmgrid .adcard:not(:first-child) .ad-play{width:3.2rem;height:3.2rem}
+.filmgrid .adcard:not(:first-child) .ad-play svg{width:1.3rem;height:1.3rem}
+.filmgrid .adcard:not(:first-child) .ad-copy{right:5rem;left:1.2rem;bottom:1.1rem}
+.filmgrid.two{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+.filmgrid.two .adcard:first-child{grid-row:auto;aspect-ratio:16/9}
+.filmgrid.two .adcard .ad-t{font-size:1.3rem}
+/* Ask Ravnir announcement: wide on large screens */
+@media (min-width:900px){.annc{flex-direction:row;align-items:center;gap:2.4rem;padding:2.4rem 3rem}.annc-art{flex:0 0 15rem}
+  .annc-art svg{width:100%}.annc-copy{max-width:40rem}}
+/* Live demo page: the session one screen at a time */
+.tour-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem 1.6rem}
+.tour-steps figure{margin:0 0 1rem;border-radius:14px;overflow:hidden;border:1px solid var(--night-line);box-shadow:0 30px 60px -40px rgba(255,107,53,.5)}
+.tour-steps img{display:block;width:100%;height:auto}
+.tour-steps>li>div{display:grid;grid-template-columns:auto 1fr;column-gap:.9rem;align-items:baseline}
+.tour-steps .sn{grid-row:span 2;width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;background:var(--flare);color:#1a0b05;font-weight:800;font-size:.9rem}
+.tour-steps h3{margin:0 0 .3rem;font-size:1.15rem}
+.tour-steps p{margin:0;color:var(--on-night-2)}
+@media (max-width:1100px){.filmgrid{grid-template-columns:1fr 1fr;grid-template-rows:auto}.filmgrid .adcard:first-child{grid-column:1/-1;grid-row:auto;aspect-ratio:16/9}
+  .filmgrid .adcard{aspect-ratio:16/9}}
+@media (max-width:760px){.filmgrid,.filmgrid.two{grid-template-columns:1fr}.tour-steps{grid-template-columns:1fr}
+  .filmgrid .adcard:not(:first-child) .ad-s{display:none}}
+
+/* ---- Phones: tighter rhythm, nothing clipped ---- */
+@media (max-width:760px){
+  .band{padding:3.4rem 0}
+  .center-head{margin-bottom:2rem}
+  .center-head h2,.sec-head h2{font-size:clamp(1.7rem,7.4vw,2.2rem)}
+  .lede{font-size:1rem}
+  .billing button{max-width:100%}
+  .billing button span{padding:.6rem .4rem;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+  .billing em{margin:.15rem 0 0;font-size:.66rem}
+  .plan{padding:1.5rem 1.3rem}
+  .price b{font-size:2.5rem}
+  .plans:not(.compact) .pfor{min-height:0}
+  .price{min-height:0}
+  .adstrip{gap:.7rem}
+  .story-copy h2{font-size:1.7rem}
+  .cta h2{font-size:1.8rem}
+  .tour-steps{gap:1.6rem}
+}
+@media (max-width:380px){.billing button span{font-size:.82rem}.ad-t{font-size:1.05rem}}
+.billing button i{height:auto}
+.cmp-hint{display:none;font-size:.85rem;color:var(--on-night-3);margin:0 0 .7rem}
+@media (max-width:760px){
+  .cmp-hint{display:block}
+  .cmp{min-width:36rem;font-size:.86rem}
+  .cmp th,.cmp td{padding:.7rem .6rem}
+  .cmp tbody th,.cmp thead th:first-child{position:sticky;left:0;z-index:1;background:#0b1236;width:11rem;min-width:11rem;box-shadow:1px 0 0 var(--night-line)}
+  .page>.band:first-child{padding-top:2rem}
+}

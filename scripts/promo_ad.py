@@ -1,10 +1,11 @@
-"""Render the Ravnir promo ad (about 30 s, 1280x720, 30 fps) and the still ad images used on the website.
+"""Render the Ravnir promotional films (1280x720, 30 fps) and the still ad images used on the website.
 
 Every product picture is a real console screenshot (site/assets/media/tour/, recorded by apps/web/e2e/demo.record.mjs on synthetic
 evidence); this script only adds the background, the 3D panel moves, the headlines and the title and end cards. Every headline repeats
 a claim that is verified in docs/LAUNCH_PROGRAM.md (the same text the site uses). Needs numpy, Pillow, fontTools[woff] and ffmpeg.
 
-usage: python3 scripts/promo_ad.py           # writes site/assets/media/ad.mp4, ad.webm, ad-poster.jpg and ad-*.jpg stills
+usage: python3 scripts/promo_ad.py [name ...]   # default: every film in ADS. Writes site/assets/media/<name>.mp4, <name>.webm,
+                                               # <name>-poster.jpg, and for "ad" also the ad-*.jpg scene stills
 """
 from __future__ import annotations
 
@@ -31,6 +32,22 @@ SCENES = [  # (screenshot, headline, line under it, still file name or "")
     ("10-incidents.jpg", "Two people approve\nevery response", "Playbooks where one responder requests and another verifies.", "ad-incidents.jpg"),
     ("08-report.jpg", "Reports that prove\ntheir own integrity", "Signed exports a standalone verifier checks without trusting us.", "ad-report.jpg"),
 ]
+# Each film: two intro lines (the second in the flare), its scenes, and the poster scene. Headlines repeat verified claims only.
+ADS = {
+    "ad": (("Evidence speaks.", "Ravnir makes it provable."), SCENES, 2),
+    "ad-security": (("Your evidence.", "Your servers. Your proof."), [
+        ("03-integrity.jpg", "Re-hash it\nany time", "Compare any item with the hashes taken when it arrived.", ""),
+        ("04-investigation.jpg", "Tools that\ncannot reach out", "Analysis runs without network access, on copies it cannot write back to.", ""),
+        ("01-dashboard.jpg", "Every action\non the record", "A hash-chained audit log and deny-by-default roles.", ""),
+        ("08-report.jpg", "Proof that leaves\nwith the case", "A signed bundle a standalone verifier checks without trusting us.", ""),
+    ], 1),
+    "ad-response": (("When an incident hits,", "every step stays provable."), [
+        ("09-hunting.jpg", "Hunt across\nevery case", "Keep the queries and the results with the case.", ""),
+        ("07-timeline.jpg", "One timeline for\nall the evidence", "Deterministic, with undated items kept apart.", ""),
+        ("05-detections.jpg", "Detections\nmapped to ATT&CK", "Sigma matches with their techniques. Tools that did not run are named.", ""),
+        ("10-incidents.jpg", "Two-person\nresponse", "One responder requests, another approves and verifies.", ""),
+    ], 3),
+}
 INTRO, SCENE, OUTRO, FADE = 3.0, 4.4, 4.2, 0.35
 
 
@@ -185,7 +202,8 @@ def centred(canvas: Image.Image, text: str, y: int, f: ImageFont.FreeTypeFont, a
     canvas.alpha_composite(layer)
 
 
-def main() -> int:
+def render(name: str) -> dict:
+    (line1, line2), SCENES, poster = ADS[name]
     bgs = [background(i) for i in range(len(SCENES) + 2)]
     panels = [panel(Image.open(TOUR / s[0]).convert("RGB")) for s in SCENES]
     total = INTRO + SCENE * len(SCENES) + OUTRO
@@ -205,8 +223,8 @@ def main() -> int:
         c = bg.crop((ox, oy, ox + W, oy + H)).convert("RGBA")
         if t < INTRO:
             logo(c, W / 2, 250, 120, ease(t / .8))
-            centred(c, "Evidence speaks.", 350, font(64, 800, 110), ease((t - .5) / .8))
-            centred(c, "Ravnir makes it provable.", 432, font(64, 800, 110), ease((t - 1.1) / .8), grad=True)
+            centred(c, line1, 350, font(64, 800, 110), ease((t - .5) / .8))
+            centred(c, line2, 432, font(64, 800, 110), ease((t - 1.1) / .8), grad=True)
             local = t
             end = INTRO
         elif t < INTRO + SCENE * len(SCENES):
@@ -246,19 +264,30 @@ def main() -> int:
         img = frame(t)
         img.save(tmp / f"f{f:05d}.png", compress_level=1)
     for i, (_, _, _, still) in enumerate(SCENES):
-        stills[still] = frame(INTRO + SCENE * i + 2.6)
+        if still:
+            stills[still] = frame(INTRO + SCENE * i + 2.6)
     for name, img in stills.items():
         img.resize((960, 540), Image.LANCZOS).save(MEDIA / name, quality=84, optimize=True, progressive=True)
-    frame(INTRO + SCENE * 2 + 2.6).save(MEDIA / "ad-poster.jpg", quality=84, optimize=True, progressive=True)
+    frame(INTRO + SCENE * poster + 2.6).save(MEDIA / f"{name}-poster.jpg", quality=84, optimize=True, progressive=True)
     pat = str(tmp / "f%05d.png")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", pat, "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                    "-crf", "27", "-preset", "slow", "-movflags", "+faststart", str(MEDIA / "ad.mp4")], check=True)
+                    "-crf", "27", "-preset", "slow", "-movflags", "+faststart", str(MEDIA / f"{name}.mp4")], check=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", pat, "-c:v", "libvpx-vp9", "-crf", "44", "-b:v", "0",
-                    "-row-mt", "1", "-pix_fmt", "yuv420p", str(MEDIA / "ad.webm")], check=True)
+                    "-row-mt", "1", "-pix_fmt", "yuv420p", str(MEDIA / f"{name}.webm")], check=True)
     for p in tmp.iterdir():
         p.unlink()
     tmp.rmdir()
-    print({"frames": n, "seconds": total})
+    return {"film": name, "frames": n, "seconds": round(total, 1)}
+
+
+def main(argv=None) -> int:
+    names = (argv if argv is not None else sys.argv[1:]) or list(ADS)
+    for n in names:
+        if n not in ADS:
+            print(f"unknown film {n!r}; choose from {', '.join(ADS)}", file=sys.stderr)
+            return 2
+    for n in names:
+        print(render(n), flush=True)
     return 0
 
 

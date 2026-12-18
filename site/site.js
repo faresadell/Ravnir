@@ -179,19 +179,28 @@
     btn.addEventListener("click", () => apply(btn.getAttribute("aria-checked") !== "true"));
   });
 
-  // The film opens in a lightbox; a scene thumbnail starts the film at that scene
+  // Films open in one lightbox; a scene thumbnail starts its film at that scene
   const lb = $("#ad-box");
   if (lb && typeof lb.showModal === "function") {
     const v = $("video", lb);
+    const ext = v.canPlayType("video/webm") ? ".webm" : ".mp4";
     const shut = () => lb.close();
-    $$("[data-ad]").forEach((b) => b.addEventListener("click", () => {
+    $$("[data-film]").forEach((b) => b.addEventListener("click", () => {
+      const name = b.dataset.film, t = parseFloat(b.dataset.t) || 0;
+      const src = lb.dataset.base + name + ext;
       lb.showModal();
-      const t = parseFloat(b.dataset.ad) || 0;
       const go = () => {
         try { v.currentTime = t; } catch (err) { void err; }
         v.play().catch(() => {});
       };
-      if (v.readyState >= 1) go(); else { v.addEventListener("loadedmetadata", go, { once: true }); v.load(); }
+      if (v.dataset.film !== name) {
+        v.dataset.film = name;
+        v.poster = lb.dataset.base + name + "-poster.jpg";
+        v.src = src;
+        v.addEventListener("loadedmetadata", go, { once: true });
+        v.load();
+      } else if (v.readyState >= 1) go();
+      else v.addEventListener("loadedmetadata", go, { once: true });
     }));
     $(".lb-x", lb).addEventListener("click", shut);
     lb.addEventListener("click", (ev) => ev.target === lb && shut());

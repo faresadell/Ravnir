@@ -169,11 +169,19 @@ class Site(unittest.TestCase):
             # the film: our own media, played in a lightbox only where a page offers it
             for page in (index, pricing):
                 self.assertEqual(page.count('id="ad-box"'), 1)
-                self.assertIn('src="assets/media/ad.mp4"', page)
+                self.assertIn('data-base="assets/media/"', page)
+            for name, _, _ in B.FILMS:                                     # each film is its own card, with its own files
+                self.assertIn(f'data-film="{name}" data-t="0"', index)
+                for f in (f"{name}.mp4", f"{name}.webm", f"{name}-poster.jpg"):
+                    self.assertTrue((ROOT / "site" / "assets" / "media" / f).is_file(), f)
             self.assertNotIn('id="ad-box"', trial)
-            for f in ("ad.mp4", "ad.webm", "ad-poster.jpg", "ad-evidence.jpg", "ad-detections.jpg", "ad-findings.jpg",
-                      "ad-incidents.jpg", "ad-report.jpg"):
+            for f in ("ad-evidence.jpg", "ad-detections.jpg", "ad-findings.jpg", "ad-incidents.jpg", "ad-report.jpg"):
                 self.assertTrue((ROOT / "site" / "assets" / "media" / f).is_file(), f)
+            # the live demo has its own page: the film and every tour step, linked from the main menu
+            demo = Path(d, "demo.html").read_text()
+            self.assertIn('href="demo.html"', index)
+            self.assertIn('class="player reel"', demo)
+            self.assertEqual(demo.count('<li><figure><img src="assets/media/tour/'), len(B.TOUR))
             self.assertIn("data-ask-open hidden", index)                    # shown only when the assistant script is running
             # illustrative icons: decorative, and every name used exists
             self.assertNotIn('class="ico"><svg viewBox="0 0 24 24"', index + pricing)

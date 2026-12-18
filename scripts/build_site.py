@@ -26,7 +26,7 @@ SITE = ROOT / "site"
 LEDGER = ROOT / "docs" / "LAUNCH_PROGRAM.md"
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'")  # frame-ancestors only works as an HTTP header (vercel.json, docs/WEBSITE.md)
-NAV = [("index.html", "Platform"), ("index.html#demo", "Live demo"), ("pricing.html", "Pricing"), ("security.html", "Security"),
+NAV = [("index.html", "Platform"), ("demo.html", "Live demo"), ("pricing.html", "Pricing"), ("security.html", "Security"),
        ("limits.html", "Current limits"), ("download.html", "Download")]
 LEGAL = {"privacy": "Privacy notice", "terms": "Terms", "eula": "End-User Licence Agreement"}
 PLACEHOLDER = re.compile(r"\[[^\]]+\]")
@@ -117,6 +117,9 @@ STORIES = [("02-evidence.jpg", "Evidence that stays untouched",
            ("08-report.jpg", "Reports that prove their own integrity",
             "Each report carries its own SHA-256 and lists how every result in it was produced. The case leaves as a signed bundle that a "
             "standalone verifier checks without trusting the software.", "Start your free trial", "trial.html")]
+FILMS = [("ad", "{p} in 30 seconds", "From intake to a signed report."),
+         ("ad-security", "Your evidence stays yours", "Integrity, confinement and a record of every action."),
+         ("ad-response", "When an incident hits", "Hunting, timeline, detections and two-person response.")]
 HERO_CARDS = [("Live demo", "See a real investigation, start to finish", "#demo"),
               ("Free trial", "Every feature free for 14 days", "trial.html"),
               ("Launch pricing", "Introductory prices for early customers", "pricing.html")]
@@ -377,23 +380,30 @@ class Site:
 <main id="main">
 {body.replace("__UP__", up)}
 </main>
-{self.lightbox().replace("__UP__", up) if 'data-ad="' in body else ""}{self.ask_markup()}
+{self.lightbox().replace("__UP__", up) if 'data-film="' in body else ""}{self.ask_markup()}
 <footer><div class="wrap">
 <div class="fgrid">
 <div class="fbrand"><a class="brand" href="{up}index.html">{LOGO}<span>{e(p)}</span></a><p>{e(c['tagline'])}</p>
 <a class="btn flare small" href="{up}trial.html">Start your 14-day free trial</a></div>
-<div><h2>Product</h2><ul><li><a href="{up}index.html#platform">Platform</a></li><li><a href="{up}index.html#demo">Live demo</a></li>
+<div><h2>Product</h2><ul><li><a href="{up}index.html#platform">Platform</a></li><li><a href="{up}demo.html">Live demo</a></li><li><a href="{up}index.html#films">Videos</a></li>
 <li><a href="{up}index.html#capabilities">Capabilities</a></li><li><a href="{up}security.html">Security</a></li><li><a href="{up}limits.html">Current limits</a></li></ul></div>
 <div><h2>Get started</h2><ul><li><a href="{up}trial.html">Free trial</a></li><li><a href="{up}pricing.html">Pricing</a></li>
 <li><a href="{up}download.html">Download</a></li><li><a href="{up}contact.html">Contact sales</a></li><li><a href="{f"mailto:{e(self.known('support_email'))}" if self.known('support_email') else f"{up}contact.html"}">Support</a></li></ul></div>
 <div><h2>Legal</h2><ul>{legal}<li><a href="{up}legal/licenses.html">Third-party licences</a></li></ul></div>
 </div>
 <div class="fine"><p>&copy; {e(self.known('company') or c['product'])}. This site describes only capabilities verified by tests that ran. Everything else is on the
-<a href="{up}limits.html">current limits</a> page.</p><p>No cookies, no tracking and no third-party requests. Our own small scripts run the demo, the price switch and the site assistant, which answers from this site without sending your questions anywhere.</p></div>
+<a href="{up}limits.html">current limits</a> page.</p><p>{self.privacy_line()}</p></div>
 </div></footer>
 </body>
 </html>
 """
+
+    def privacy_line(self) -> str:
+        if self.cfg.get("ask_remote"):
+            return ("No cookies and no tracking. Our own small scripts run the films, the price switch and the site assistant. A question you type "
+                    "into the assistant goes to our assistant service, which answers with xAI Grok from this site's facts; nothing else is sent.")
+        return ("No cookies, no tracking and no third-party requests. Our own small scripts run the films, the price switch and the site assistant, "
+                "which answers from this site without sending your questions anywhere.")
 
     def ask_markup(self) -> str:
         """The floating 'Ask Ravnir' button and its chat panel. site.js runs it; without JavaScript the button stays hidden."""
@@ -593,7 +603,8 @@ class Site:
         marquee = "".join(f"<li>{t}</li>" for t in tools)
         plans = self.prices()
         teaser = "".join(self.plan_card(x, compact=True) for x in plans)
-        ad_card, ad_strip = self.ad_card(strip=True)
+        films = "".join(self.ad_card(f[0]) for f in FILMS)
+        ad_strip = self.ad_strip()
         news = "".join(f'<a class="news" href="{href}"><span class="ni"><img src="assets/media/{img}" alt="" loading="lazy" width="720" height="450"></span>'
                        f'<span class="nk">{e(kind)}</span><h3>{e(t)}</h3><p>{e(d)}</p><span class="more">Learn more {icon("arrow", "arr")}</span></a>'
                        for kind, t, d, img, href in NEWS)
@@ -607,7 +618,7 @@ class Site:
 <p class="lede">{p} is the self-hosted DFIR platform that hashes evidence as it arrives, runs analysis tools in confinement, and shows
 the evidence, tool and run behind every result.</p>
 <div class="actions"><a class="btn flare" href="trial.html">Start 14-day free trial {icon("arrow", "arr")}</a>
-<a class="btn glass" href="#demo">{icon("play", "pl")}Watch the live demo</a></div>
+<a class="btn glass" href="demo.html">{icon("play", "pl")}Watch the live demo</a></div>
 <ul class="assure"><li>{icon("check")}No credit card</li><li>{icon("check")}Runs on your own servers</li><li>{icon("check")}Your evidence stays with you</li></ul>
 </div>
 </section>
@@ -621,12 +632,14 @@ the evidence, tool and run behind every result.</p>
 <div class="actions"><a class="btn pill" href="#demo">See it work {icon("arrow", "arr")}</a></div>
 </div></section>
 
-<section class="band ads" aria-labelledby="ad-h"><div class="wrap">
-<div class="center-head"><p class="kicker">Watch and ask</p><h2 id="ad-h">See {p} in 30 seconds</h2>
-<p class="lede">A short film made from real console screens, and an assistant that answers your questions about {p}.</p></div>
-<div class="adgrid">{ad_card}{self.ask_card()}</div>
+<section class="band ads" id="films" aria-labelledby="ad-h"><div class="wrap">
+<div class="center-head"><p class="kicker">Videos</p><h2 id="ad-h">See {p} in action</h2>
+<p class="lede">Short films made from real {p} screens on synthetic evidence. Pick one to play it.</p></div>
+<div class="filmgrid">{films}</div>
 {ad_strip}
 </div></section>
+
+<section class="band" aria-label="Introducing Ask {p}"><div class="wrap">{self.ask_card()}</div></section>
 
 <section class="band stories" aria-label="What {p} does for an investigation"><div class="wrap">{stories}</div></section>
 
@@ -636,6 +649,7 @@ the evidence, tool and run behind every result.</p>
 that show their basis.</p></div>
 {self.reel()}
 <p class="note">Every product frame is a real screen recording on synthetic evidence generated by our test suite; only the titles were added.</p>
+<div class="actions center"><a class="btn line-d" href="demo.html">Step through the demo {icon("arrow", "arr")}</a></div>
 </div></div></section>
 
 <section class="band" id="platform" aria-labelledby="flow-h"><div class="wrap">
@@ -737,35 +751,56 @@ missing, and none of them is advertised anywhere else on this site.</p>
                 + "<tr><th scope=\"row\">Cases</th>" + "<td>Unlimited</td>" * len(ids) + "</tr>"
                 + "".join(f'<tr><th scope="row">{e(f)}</th>' + "".join(f"<td>{yes if j >= i else no}</td>" for j in range(len(ids))) + "</tr>"
                           for f, i in rows))
-        return (f'<div class="cmp-wrap" tabindex="0" role="region" aria-labelledby="cmp-h"><table class="cmp"><thead><tr><th scope="col">'
+        return ('<p class="cmp-hint">Swipe the table sideways to see every plan.</p>' + f'<div class="cmp-wrap" tabindex="0" role="region" aria-labelledby="cmp-h"><table class="cmp"><thead><tr><th scope="col">'
                 f'<span class="sr">Feature</span></th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
 
     AD_SCENES = [("ad-evidence.jpg", "Hashed the moment it arrives", 3.0), ("ad-detections.jpg", "Detections with the proof attached", 7.4),
                  ("ad-findings.jpg", "Every finding shows its basis", 11.8), ("ad-incidents.jpg", "Two people approve every response", 16.2),
                  ("ad-report.jpg", "Reports that prove their own integrity", 20.6)]
 
-    def ad_card(self, strip: bool = False) -> str:
-        """The 30-second film (scripts/promo_ad.py: real console screens on synthetic evidence), opened in a lightbox."""
-        p = e(self.cfg["product"])
-        card = (f'<button type="button" class="adcard" data-ad="0" aria-haspopup="dialog"><img src="__UP__assets/media/ad-poster.jpg" '
-                f'alt="" width="1280" height="720" loading="lazy"><span class="ad-shade" aria-hidden="true"></span>'
-                f'<span class="ad-copy"><span class="ad-k">Film, 30 seconds</span><span class="ad-t">{p} in 30 seconds</span>'
-                f'<span class="ad-s">From intake to a signed report, on real screens.</span></span>'
-                f'<span class="ad-play" aria-hidden="true">{icon("play")}</span><span class="sr">Play the film</span></button>')
-        if not strip:
-            return card
-        thumbs = "".join(f'<li><button type="button" class="adthumb" data-ad="{t}" aria-haspopup="dialog"><img src="__UP__assets/media/{img}" alt="" '
-                         f'width="960" height="540" loading="lazy"><span>{e(h)}</span><span class="sr">: play from this scene</span></button></li>'
+    def ad_card(self, name: str) -> str:
+        """One film (scripts/promo_ad.py: real console screens on synthetic evidence), opened in the lightbox."""
+        _, title, line = next(f for f in FILMS if f[0] == name)
+        title = title.replace("{p}", self.cfg["product"])
+        return (f'<button type="button" class="adcard" data-film="{name}" data-t="0" aria-haspopup="dialog">'
+                f'<img src="__UP__assets/media/{name}-poster.jpg" alt="" width="1280" height="720" loading="lazy">'
+                f'<span class="ad-shade" aria-hidden="true"></span><span class="ad-copy"><span class="ad-t">{e(title)}</span>'
+                f'<span class="ad-s">{e(line)}</span></span><span class="ad-play" aria-hidden="true">{icon("play")}</span>'
+                f'<span class="sr">Play the film</span></button>')
+
+    def ad_strip(self) -> str:
+        thumbs = "".join(f'<li><button type="button" class="adthumb" data-film="ad" data-t="{t}" aria-haspopup="dialog"><img src="__UP__assets/media/{img}" '
+                         f'alt="" width="960" height="540" loading="lazy"><span>{e(h)}</span><span class="sr">: play from this scene</span></button></li>'
                          for img, h, t in self.AD_SCENES)
-        return card, f'<ul class="adstrip" aria-label="Scenes from the film">{thumbs}</ul>'
+        return f'<ul class="adstrip" aria-label="Scenes from the first film">{thumbs}</ul>'
 
     def lightbox(self) -> str:
         p = e(self.cfg["product"])
-        return (f'<dialog class="lightbox" id="ad-box" aria-label="{p} in 30 seconds"><div class="lb-in">'
+        return (f'<dialog class="lightbox" id="ad-box" aria-label="{p} film" data-base="__UP__assets/media/"><div class="lb-in">'
                 f'<button class="lb-x" type="button" aria-label="Close the film">{icon("close")}</button>'
-                '<video controls playsinline preload="none" poster="__UP__assets/media/ad-poster.jpg">'
-                '<source src="__UP__assets/media/ad.webm" type="video/webm"><source src="__UP__assets/media/ad.mp4" type="video/mp4"></video>'
+                '<video controls playsinline preload="none"></video>'
                 f'<p class="lb-note">Real {p} screens on synthetic evidence generated by our test suite. Titles were added.</p></div></dialog>')
+
+    def demo(self) -> str:
+        p = e(self.cfg["product"])
+        steps = "".join(f'<li><figure><img src="assets/media/tour/{img}" alt="{e(t)}: real screen from {p}, synthetic evidence" loading="lazy" '
+                        f'width="1440" height="900"></figure><div><span class="sn">{i}</span><h3>{e(t)}</h3><p>{e(d)}</p></div></li>'
+                        for i, (img, t, d) in enumerate(TOUR, 1))
+        return self.head("Live demo", f"Watch {p} work a real case on synthetic evidence, from sign-in to a signed report.",
+                         f'<a class="btn flare" href="trial.html">Start 14-day free trial {icon("arrow", "arr")}</a>') + f"""
+<div class="page">
+<section class="band" aria-labelledby="film-h"><div class="wrap">
+<div class="sec-head"><h2 id="film-h" class="flare-text">The whole case, start to finish</h2><p>A real session in the {p} console. Only the
+titles were added.</p></div>
+{self.reel()}
+</div></section>
+<section class="band" aria-labelledby="steps-h"><div class="wrap">
+<div class="sec-head"><h2 id="steps-h">Step through it</h2><p>The same session, one screen at a time.</p></div>
+<ol class="tour-steps">{steps}</ol>
+</div></section>
+<section class="cta"><div class="wrap"><h2>Try it on your own evidence</h2><p>Every feature free for 14 days, on your own infrastructure. No credit card.</p>
+<div class="actions center"><a class="btn white" href="trial.html">Start free trial {icon("arrow", "arr")}</a><a class="btn glass" href="index.html#films">Watch the short films</a></div></div></section>
+</div>"""
 
     def ask_card(self) -> str:
         p = e(self.cfg["product"])
@@ -934,7 +969,7 @@ collection, integrations and teamwork. The free trial includes all of it.</p></d
 </div></section>
 <section class="band" aria-labelledby="pd-h"><div class="wrap">
 <div class="sec-head"><h2 id="pd-h">See what every plan includes</h2><p>A real case worked in the {p} console, from intake to a signed report.</p></div>
-<div class="adsolo">{self.ad_card()}</div>
+<div class="filmgrid two">{self.ad_card("ad")}{self.ad_card("ad-response")}</div>
 </div></section>
 </div>"""
 
@@ -1051,6 +1086,7 @@ FLOSS, ExifTool, qpdf, Volatility 3 and tshark. Sigma rules from the SigmaHQ pro
         pages = {"index.html": ("Digital forensics and incident response", self.index()), "limits.html": ("Current limits", self.limits()),
                  "security.html": ("Security", self.security()), "pricing.html": ("Pricing", self.pricing()),
                  "download.html": ("Download", self.download()), "contact.html": ("Contact", self.contact()), "trial.html": ("Free trial", self.trial()),
+                 "demo.html": ("Live demo", self.demo()),
                  "legal/licenses.html": ("Third-party licences", self.licenses())}
         pages.update({f"legal/{k}.html": (v, self.legal(k)) for k, v in LEGAL.items()})
         if out.exists():
