@@ -29,7 +29,19 @@ The home page, in order:
 5. Platform rings, figures, capabilities (one row per group that opens with a chevron), security, pricing teaser, what's new,
    honest limits, call to action. Every section uses the same night navy; there are no light sections.
 
-There are no customer reviews or testimonials on the site: none will be published until real customers give them.
+Customer reviews come from `site/reviews.json`. A review is published only when `approved` is true and `text` holds the reviewer's own
+words, which they have confirmed; `draft` is a suggestion for the reviewer to edit or replace and is never published, and stars appear only
+if the reviewer gave them. Until one review is approved the home page has no reviews section (tested).
+
+Motion: every section rises into view as it is scrolled to (cards one after another, screens and cards tilting in from 3D), numbers count
+up when they come into view, and every inner page has the moving hero background under its title and, on pricing, trial and security,
+the demo film. With reduced motion turned on, content still fades in, numbers still count and the tool names still scroll slowly; only
+3D tilts, slides and the background zoom are dropped.
+
+Ask Ravnir, the floating assistant on every page, answers in English or Arabic, typed or spoken, from `ask-kb.js`, which the build
+generates from the same verified text as the pages (prices and trial length come from site.json). It is not a language model and sends
+nothing to us: speech uses the browser's own recognition and synthesis (the browser vendor may process the audio, which the panel says).
+A multilingual assistant backed by a model needs a provider decision and a network endpoint, which the site's CSP does not allow today.
 
 Motion stops under `prefers-reduced-motion`: the intro is a still card, no autoplay (the film shows its controls), no tilt.
 
@@ -125,6 +137,6 @@ details, reviewed legal texts and a release manifest. The domain comes later; th
 - pages make no remote references, and the only scripts are `site.js` and `intro.js` loaded from files (no inline code);
 - the release gate;
 - launch prices are computed from the list price, and invalid prices or discounts are refused;
-- the intro is only on the home page, honours reduced motion and uses no storage, cookies or network.
+- the intro uses no storage, cookies or network.
 
 The pages were also loaded in Chromium: no non-local requests, no console errors; the intro played on a direct visit and not after\ninternal navigation, and the demo film was playing once on screen.

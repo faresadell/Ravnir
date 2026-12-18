@@ -61,7 +61,7 @@ class Site(unittest.TestCase):
                 self.assertIn("Content-Security-Policy", t)
                 # Only the site's own scripts, loaded from files: no inline code, nothing remote.
                 for tag in re.findall(r"<script[^>]*>.*?</script>", t, re.S):
-                    self.assertRegex(tag, r'^<script src="(\.\./)*(site|intro)\.js"( defer)?></script>$', p.name)
+                    self.assertRegex(tag, r'^<script src="(\.\./)*(site|intro|ask-kb)\.js"( defer)?></script>$', p.name)
                 self.assertIn("script-src 'self'", t)
                 self.assertIn("media-src 'self'", t)
                 self.assertFalse(re.search(r'(src|href)="(https?:)?//', t), f"{p.name} references a remote resource")
@@ -217,6 +217,33 @@ class Site(unittest.TestCase):
             js = Path(d, "intro.js").read_text()
             self.assertIn("document.referrer", js)                        # moving between our own pages skips it
             self.assertNotRegex(js, r"localStorage|sessionStorage|document\.cookie|fetch\(")
+    def test_reviews_are_published_only_when_the_reviewer_approved_their_own_words(self):
+        reviews = [{"name": "Ana Example", "approved": True, "text": "Said by Ana.", "stars": 5, "role": "Examiner"},
+                   {"name": "Bo Draft", "approved": False, "text": "", "draft": "Suggested wording for Bo."},
+                   {"name": "Cy Unsigned", "approved": False, "text": "Not confirmed yet."}]
+        index = B.Site(cfg(), [], [], reviews=reviews).index()
+        self.assertIn("Said by Ana.", index)
+        self.assertIn('aria-label="5 out of 5"', index)
+        for hidden in ("Bo Draft", "Suggested wording", "Cy Unsigned", "Not confirmed yet."):
+            self.assertNotIn(hidden, index)
+        self.assertNotIn('id="rev-h"', B.Site(cfg(), [], [], reviews=reviews[1:]).index())   # no approved review, no section
+        shipped = json.loads((ROOT / "site" / "reviews.json").read_text())["reviews"]
+        self.assertTrue(all(isinstance(r.get("approved"), bool) for r in shipped))
+
+    def test_site_assistant_answers_from_the_site_and_sends_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
+            kb = Path(d, "ask-kb.js").read_text()
+            data = json.loads(kb[kb.index("=") + 1:].strip().rstrip(";"))
+            self.assertTrue(all(x["en"] and x["ar"] and x["k"] for x in data["entries"]))
+            self.assertTrue(any("$" in x["en"] and "14" in x["en"] for x in data["entries"]))   # prices and trial come from site.json
+            for page in ("index.html", "legal/terms.html"):
+                t = Path(d, page).read_text()
+                self.assertIn('class="ask-btn"', t)
+                self.assertIn("ask-kb.js", t)
+            js = Path(d, "site.js").read_text()
+            self.assertNotRegex(js, r"fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|document\.cookie|innerHTML")
+
 
 if __name__ == "__main__":
     unittest.main()

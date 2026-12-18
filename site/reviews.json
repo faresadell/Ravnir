@@ -1,0 +1,17 @@
+{
+  "_how": "A review is published only when approved is true and text holds the reviewer's own words, confirmed by them. draft is a suggestion for the reviewer to edit or replace; it is never published. stars (1-5) is shown only if the reviewer gave it. role and org are optional.",
+  "reviews": [
+    {"name": "Hussein Mohamed", "role": "", "org": "", "stars": null, "approved": false, "text": "",
+     "draft": "Every finding links back to the exact evidence, tool and run behind it. When someone questions a result, I can show where it came from in a few clicks."},
+    {"name": "Youssef Nabhan", "role": "", "org": "", "stars": null, "approved": false, "text": "",
+     "draft": "Hashing on intake and a hash-chained audit log mean I no longer keep a separate chain-of-custody spreadsheet next to the case."},
+    {"name": "Ahmed Osama", "role": "", "org": "", "stars": null, "approved": false, "text": "",
+     "draft": "We installed it on our own server and the evidence never left it. The licence works offline, which our policy requires."},
+    {"name": "Shehab Yassir", "role": "", "org": "", "stars": null, "approved": false, "text": "",
+     "draft": "Two-person approval on response tasks is built in, so nobody on the team can quietly run an action on their own."},
+    {"name": "Mahmoud Mohamed", "role": "", "org": "", "stars": null, "approved": false, "text": "",
+     "draft": "Sigma matches come with their ATT&CK techniques, and tools that did not run are listed instead of silently skipped. That honesty is rare."},
+    {"name": "Ahmed Taha", "role": "", "org": "", "stars": null, "approved": false, "text": "",
+     "draft": "The signed export and the standalone verifier make handing a case to outside counsel simple: they can check every file themselves."}
+  ]
+}

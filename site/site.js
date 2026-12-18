@@ -7,17 +7,51 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.documentElement.classList.add("js");
 
+  const IO = "IntersectionObserver" in window;
+  const once = (els, fn, opts) => {
+    if (!els.length) return;
+    if (!IO) { els.forEach(fn); return; }
+    const io = new IntersectionObserver((es) => es.forEach((en) => {
+      if (en.isIntersecting) { fn(en.target); io.unobserve(en.target); }
+    }), opts || { threshold: 0.15 });
+    els.forEach((el) => io.observe(el));
+  };
+
   // Story screens tilt in from 3D as they reach the viewport (once each).
-  const tilts = document.querySelectorAll(".tilt");
-  if (tilts.length) {
-    if (reduce || !("IntersectionObserver" in window)) tilts.forEach((t) => t.classList.add("in"));
-    else {
-      const io = new IntersectionObserver((es) => es.forEach((en) => {
-        if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
-      }), { threshold: 0.2 });
-      tilts.forEach((t) => io.observe(t));
-    }
+  once($$(".tilt"), (t) => t.classList.add("in"), { threshold: 0.2 });
+
+  // Every section rises into view as you scroll: cards in a grid one after another, screens and cards with a 3D tilt.
+  if (IO) {
+    const groups = ".points>div, .plans>.plan, .newsgrid>*, .reviews>*, .caps-list>details, .steps>li, .dl>div, .stats .wrap>div, footer .fgrid>div";
+    const grids = ".points, .plans, .newsgrid, .reviews, .caps-list, .steps, .dl, .stage, .rings-wrap";
+    const items = $$(groups);
+    items.forEach((el) => {
+      el.classList.add("rv");
+      if (el.matches(".plans>.plan, .newsgrid>*, .reviews>*")) el.classList.add("rv-3d");
+      const i = Array.prototype.indexOf.call(el.parentElement.children, el);
+      el.style.transitionDelay = Math.min(i, 5) * 0.09 + "s";
+    });
+    const blocks = $$(".band .wrap>*, .band.stories .story, .pagehead .wrap>*, .cta .wrap>*, .tools, .trial-incl>div, .sec-head")
+      .filter((el) => !el.matches(grids) && !el.closest(".rv") && !el.querySelector(".rv") && !el.matches(".stories>.wrap"));
+    blocks.forEach((el) => {
+      el.classList.add("rv");
+      if (el.matches(".story:nth-child(odd)")) el.classList.add("rv-l");
+      else if (el.matches(".story")) el.classList.add("rv-r");
+      const prev = el.previousElementSibling;
+      if (prev && prev.classList.contains("rv")) el.style.transitionDelay = ".12s";
+    });
+    once(items.concat(blocks), (el) => el.classList.add("in"), { threshold: 0, rootMargin: "0px 0px -8% 0px" });
   }
+
+  // Numbers count up when they come into view (every page)
+  const fmt = new Intl.NumberFormat("en-US");
+  const counters = $$("[data-count]");
+  counters.forEach((el) => { if (IO) el.textContent = "0"; });
+  once(counters, (el) => {
+    const end = Number(el.dataset.count), t0 = performance.now(), dur = end > 100 ? 1800 : 900;
+    const step = (t) => { const p = Math.min(1, (t - t0) / dur), v = Math.round(end * (1 - Math.pow(1 - p, 3))); el.textContent = fmt.format(v); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }, { threshold: 0.6 });
 
   // Entry intro (whenever the site is opened from outside; intro.js sets the class). Skippable; ends by itself.
   const intro = $("div.intro");
@@ -145,19 +179,124 @@
     btn.addEventListener("click", () => apply(btn.getAttribute("aria-checked") !== "true"));
   });
 
-  // Reveal: the platform rings draw once when they come into view; the stats count up once
-  if (!reduce && "IntersectionObserver" in window) {
-    const io = new IntersectionObserver((es) => es.forEach((en) => {
-      if (!en.isIntersecting) return;
-      en.target.classList.add("in");
-      io.unobserve(en.target);
-      $$("[data-count]", en.target).forEach((el) => {
-        const end = Number(el.dataset.count), t0 = performance.now(), fmt = new Intl.NumberFormat("en-US");
-        const step = (t) => { const p = Math.min(1, (t - t0) / 1400), v = Math.round(end * (1 - Math.pow(1 - p, 3))); el.textContent = fmt.format(v); if (p < 1) requestAnimationFrame(step); };
-        requestAnimationFrame(step);
+  // The platform rings draw once when they come into view
+  $$(".rings-wrap").forEach((el) => IO && el.classList.add("pre"));
+  once($$(".rings-wrap"), (el) => el.classList.add("in"), { threshold: 0.3 });
+
+  // Ask Ravnir: answers from this site's verified text (ask-kb.js, generated at build time). Nothing is sent anywhere by this script.
+  const K = window.RAVNIR_ASK, askBtn = $(".ask-btn"), box = $("#ask");
+  if (K && askBtn && box) {
+    askBtn.hidden = false;
+    const log = $(".ask-log", box), form = $(".ask-in", box), inp = $("input", form), mic = $(".mic", box), spk = $(".spk", box),
+      lng = $(".lng", box), sugg = $(".ask-sugg", box);
+    const css = $('link[rel="stylesheet"]'), up = css ? css.getAttribute("href").replace(/style\.css$/, "") : "";
+    const AR = /[\u0600-\u06FF]/, OTHER = /[\u0400-\u04FF\u0590-\u05FF\u0900-\u0DFF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+    const norm = (t) => t.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[\u0625\u0623\u0622]/g, "\u0627").replace(/\u0649/g, "\u064A").replace(/\u0629/g, "\u0647");
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let lang = /^ar/i.test(navigator.language || "") ? "ar" : "en", speak = false, opened = false;
+    const talk = (text, l) => {
+      if (!("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = l === "ar" ? "ar-EG" : "en-US";
+      speechSynthesis.speak(u);
+    };
+    const say = (text, who, link, l, voice) => {
+      const p = document.createElement("p");
+      p.className = who;
+      if (l === "ar" || AR.test(text)) { p.dir = "rtl"; p.lang = "ar"; }
+      p.textContent = text;
+      if (link) {
+        p.append(document.createElement("br"));
+        const a = document.createElement("a");
+        a.href = link.charAt(0) === "#" ? link : up + link;
+        a.textContent = l === "ar" ? "اعرف أكثر" : "Learn more";
+        p.append(a);
+      }
+      log.append(p);
+      log.scrollTop = log.scrollHeight;
+      if (who === "bot" && (speak || voice)) talk(text, l);
+    };
+    const answer = (q) => {
+      const isAr = AR.test(q);
+      if (!isAr && OTHER.test(q)) return [K.other, "", "en"];
+      const l = isAr ? "ar" : "en", t = " " + norm(q) + " ";
+      let best = null, score = 0;
+      K.entries.forEach((en) => {
+        let sc = 0;
+        en.k.forEach((k) => {
+          const kk = norm(k);
+          const hit = AR.test(kk) ? t.includes(kk) : new RegExp("(^|[^a-z0-9])" + esc(kk) + "([^a-z0-9]|$)").test(t);
+          if (hit) sc += kk.split(" ").length * 2 + kk.length / 10;
+        });
+        if (sc > score) { score = sc; best = en; }
       });
-    }), { threshold: 0.3 });
-    $$(".rings-wrap, .stats").forEach((el) => { el.classList.add("pre"); io.observe(el); });
+      return best ? [best[l], best.link, l] : [K.fallback[l], K.fallback.link, l];
+    };
+    const chips = () => {
+      sugg.textContent = "";
+      K.suggest[lang].forEach((q) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = q;
+        if (lang === "ar") b.dir = "rtl";
+        b.addEventListener("click", () => ask(q));
+        sugg.append(b);
+      });
+      lng.textContent = lang === "ar" ? "EN" : "ع";
+      lng.setAttribute("aria-label", lang === "ar" ? "English" : "العربية");
+      inp.placeholder = lang === "ar" ? "اكتب سؤالك بالعربي أو بالإنجليزي" : "Ask in English or Arabic";
+      inp.dir = lang === "ar" ? "rtl" : "ltr";
+    };
+    const greet = () => {
+      const h = K.entries.find((x) => x.k.indexOf("hello") >= 0);
+      if (h) say(h[lang], "bot", "", lang);
+    };
+    const ask = (q, voice) => {
+      q = (q || "").trim().slice(0, 300);
+      if (!q) return;
+      say(q, "me", "", AR.test(q) ? "ar" : "en");
+      const [text, link, l] = answer(q);
+      if (l !== lang) { lang = l; chips(); }
+      setTimeout(() => say(text, "bot", link, l, voice), 280);
+    };
+    const open = () => {
+      box.hidden = false; askBtn.setAttribute("aria-expanded", "true");
+      if (!opened) { opened = true; chips(); greet(); }
+      inp.focus();
+    };
+    const close = () => {
+      box.hidden = true; askBtn.setAttribute("aria-expanded", "false");
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      askBtn.focus();
+    };
+    askBtn.addEventListener("click", open);
+    $(".x", box).addEventListener("click", close);
+    box.addEventListener("keydown", (ev) => ev.key === "Escape" && close());
+    form.addEventListener("submit", (ev) => { ev.preventDefault(); ask(inp.value); inp.value = ""; });
+    lng.addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; chips(); greet(); });
+    spk.addEventListener("click", () => {
+      speak = !speak; spk.setAttribute("aria-pressed", String(speak));
+      if (!speak && "speechSynthesis" in window) speechSynthesis.cancel();
+    });
+    if (!("speechSynthesis" in window)) spk.hidden = true;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      mic.hidden = false;
+      let rec = null;
+      const done = () => { rec = null; mic.setAttribute("aria-pressed", "false"); };
+      mic.addEventListener("click", () => {
+        if (rec) { rec.stop(); return; }
+        rec = new SR();
+        rec.lang = lang === "ar" ? "ar-EG" : "en-US";
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        rec.onresult = (ev) => ask(ev.results[0][0].transcript, true);
+        rec.onend = done;
+        rec.onerror = done;
+        mic.setAttribute("aria-pressed", "true");
+        try { rec.start(); } catch (_) { done(); }
+      });
+    }
   }
 
   // Contact page: carry the chosen plan into the email subject

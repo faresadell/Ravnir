@@ -37,7 +37,9 @@ LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5h7.4L18.6 27H1
         '<path d="M22.6 5H30l-8.2 19.6-3.7-8.8Z" fill="url(#rv-flare)"/></svg>')   # the Ravnir mark: a split V, white (ink on light) and the flare
 FLARE_DEFS = ('<svg width="0" height="0" class="defs" aria-hidden="true"><defs><linearGradient id="rv-flare" x1="0" y1="0" x2="0" y2="1">'
               '<stop offset="0" stop-color="#FFB13B"/><stop offset=".5" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/>'
-              '</linearGradient></defs></svg>')
+              '</linearGradient><linearGradient id="rv-ico" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21">'
+              '<stop offset="0" stop-color="#FFC15A"/><stop offset=".55" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/>'
+              '</linearGradient></defs></svg>')   # rv-ico: in user space, so straight horizontal strokes keep their colour
 
 # The entry intro, on every page: shown whenever someone opens the site from outside it (intro.js decides, before first paint).
 INTRO_JS = '<script src="{up}intro.js"></script>\n'
@@ -71,6 +73,19 @@ ICON = {
     "search": '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
     "target": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     "laptop": '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+    "star": '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor" stroke="none"/>',
+    "mic": '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    "speaker": '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+    "send": '<path d="M4 12 20 4l-6 16-2.5-6.5z"/><path d="m11.5 13.5 3-3"/>',
+    "close": '<path d="M6 6l12 12M18 6 6 18"/>',
+    "download": '<path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/>',
+    "mail": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    "key": '<circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2"/>',
+    "doc": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    "lock": '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    "eye": '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    "card": '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
     "building": '<path d="M4 20V5.5L12 3v17M12 8h8v12M7.5 8h1M7.5 12h1M7.5 16h1M15.5 12h1M15.5 16h1M2 20h20"/>',
 }
 
@@ -239,9 +254,10 @@ def check_release(cfg: dict, manifest) -> None:
 
 
 class Site:
-    def __init__(self, cfg: dict, claims: list, rows: list, manifest=None, draft=True, public=None) -> None:
+    def __init__(self, cfg: dict, claims: list, rows: list, manifest=None, draft=True, public=None, reviews=None) -> None:
         self.cfg, self.claims, self.rows, self.manifest, self.draft = cfg, claims, rows, manifest, draft
         self.public = public or {}
+        self.review_data = reviews or []
 
     def known(self, key: str) -> str:
         """A site.json value the owner has filled in, or "" while it is still a [placeholder]. Placeholders are never published as
@@ -287,7 +303,8 @@ class Site:
 <link rel="preload" href="{up}assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{up}style.css">
 <link rel="icon" href="{up}assets/mark.svg" type="image/svg+xml">
-{INTRO_JS.format(up=up) if intro else ""}<script src="{up}site.js" defer></script>
+{INTRO_JS.format(up=up) if intro else ""}<script src="{up}ask-kb.js" defer></script>
+<script src="{up}site.js" defer></script>
 </head>
 <body>
 {FLARE_DEFS}
@@ -300,8 +317,9 @@ class Site:
 <details class="menu"><summary aria-label="Menu"><span></span><span></span><span></span></summary><nav aria-label="Main (compact)">{links}{signin}<a href="{up}contact.html">Contact sales</a><a class="btn flare" href="{up}trial.html">Start free trial</a></nav></details>
 </div></header>
 <main id="main">
-{body}
+{body.replace("__UP__", up)}
 </main>
+{self.ask_markup()}
 <footer><div class="wrap">
 <div class="fgrid">
 <div class="fbrand"><a class="brand" href="{up}index.html">{LOGO}<span>{e(p)}</span></a><p>{e(c['tagline'])}</p>
@@ -313,11 +331,28 @@ class Site:
 <div><h2>Legal</h2><ul>{legal}<li><a href="{up}legal/licenses.html">Third-party licences</a></li></ul></div>
 </div>
 <div class="fine"><p>&copy; {e(self.known('company') or c['product'])}. This site describes only capabilities verified by tests that ran. Everything else is on the
-<a href="{up}limits.html">current limits</a> page.</p><p>No cookies, no tracking and no third-party requests. One small script of our own runs the demo and the price switch.</p></div>
+<a href="{up}limits.html">current limits</a> page.</p><p>No cookies, no tracking and no third-party requests. Our own small scripts run the demo, the price switch and the site assistant, which answers from this site without sending your questions anywhere.</p></div>
 </div></footer>
 </body>
 </html>
 """
+
+    def ask_markup(self) -> str:
+        """The floating 'Ask Ravnir' button and its chat panel. site.js runs it; without JavaScript the button stays hidden."""
+        p = e(self.cfg["product"])
+        mark = LOGO
+        return (f'<button class="ask-btn" type="button" aria-expanded="false" aria-controls="ask" hidden><span class="mk">{mark}</span>'
+                f'<span class="t">Ask {p}</span></button>\n'
+                f'<section class="ask" id="ask" role="dialog" aria-label="Ask {p}" hidden><div class="ask-top">{mark}<span><b>Ask {p}</b>'
+                f'<small>Answers from this site, in English or Arabic</small></span>'
+                f'<button class="lng" type="button" aria-label="العربية">ع</button>'
+                f'<button class="spk" type="button" aria-pressed="false" aria-label="Read answers aloud">{icon("speaker")}</button>'
+                f'<button class="x" type="button" aria-label="Close">{icon("close")}</button></div>'
+                f'<div class="ask-log" aria-live="polite"></div><div class="ask-sugg"></div>'
+                f'<form class="ask-in"><input type="text" name="q" autocomplete="off" maxlength="300" aria-label="Your question" placeholder="Ask in English or Arabic">'
+                f'<button class="mic" type="button" aria-pressed="false" aria-label="Ask by voice" hidden>{icon("mic")}</button>'
+                f'<button class="send" type="submit" aria-label="Send">{icon("send")}</button></form>'
+                f'<p class="ask-note">Answers come only from this website. Your questions are not sent to us. Voice input uses your browser\'s speech service.</p></section>\n')
 
     def portal(self) -> str:
         """The customer portal's https base URL (site.json `portal_url`), or "" while there is none: then the trial page falls back to
@@ -352,6 +387,118 @@ class Site:
                 raise SiteError(f"plan {x['id']}: the annual price per month must not exceed the monthly price")
             out.append({**x, "custom": False, "list": pr, "now": {k: round(v * (100 - d) / 100) for k, v in pr.items()}})
         return out
+
+    # ---- Ask Ravnir: the site assistant's answers ------------------------------------------------------------------------
+    def ask_kb(self) -> dict:
+        """Answers for the on-site assistant, built from the same verified text as the pages (no network, no model). Each entry has
+        keywords in English and Arabic, an answer in both languages and a link to the page that says more."""
+        p, days = self.cfg["product"], self.cfg.get("trial_days", 14)
+        d = self.cfg.get("launch_discount_percent") or 0
+        plans_en, plans_ar = [], []
+        for x in self.prices():
+            if x["custom"]:
+                plans_en.append(f"{x['name']}: custom, seats and terms as licensed")
+                plans_ar.append(f"{x['name']}: سعر حسب الاتفاق، والمقاعد والشروط حسب الترخيص")
+            else:
+                u_en = x.get("unit", "per month")
+                u_ar = "لكل فاحص شهريًا" if "examiner" in u_en else "شهريًا"
+                plans_en.append(f"{x['name']}: ${x['now']['annual']} {u_en} billed annually (${x['now']['monthly']} billed monthly)")
+                plans_ar.append(f"{x['name']}: {x['now']['annual']}$ {u_ar} بالدفع السنوي ({x['now']['monthly']}$ بالدفع الشهري)")
+        off_en = f" Launch prices are {d}% off the list price for your first year." if d else ""
+        off_ar = f" أسعار الإطلاق أقل من السعر الأساسي بنسبة {d}% في السنة الأولى." if d else ""
+        dl_en = (f"Version {self.manifest['version']} is on the download page, with the SHA-256 of every file." if self.manifest
+                 else "There is no public release yet. Evaluation builds are provided on request.")
+        dl_ar = (f"الإصدار {self.manifest['version']} موجود في صفحة التحميل مع بصمة SHA-256 لكل ملف." if self.manifest
+                 else "لا يوجد إصدار عام حتى الآن. نوفر نسخ تقييم عند الطلب.")
+        mail = self.known("contact_email")
+        ct_en = f"Write to {mail}." if mail else "Our sales and support addresses are published with the first release; the contact page explains how to reach us."
+        ct_ar = f"راسلنا على {mail}." if mail else "عناوين المبيعات والدعم تُنشر مع أول إصدار، وصفحة التواصل توضح طريقة الوصول إلينا."
+        n = len(self.public_rows())
+        E = [
+            (["what is", "ravnir", "product", "platform", "dfir", "ايه هو", "ما هو", "رافنير", "البرنامج", "المنتج", "بيعمل", "يعمل", "منصة"],
+             f"{p} is a self-hosted digital forensics and incident response platform. It hashes evidence as it arrives, runs analysis tools in confinement, and shows the evidence, tool and run behind every result.",
+             f"{p} منصة للتحقيق الجنائي الرقمي والاستجابة للحوادث تعمل على أجهزتك أنت. تحسب بصمة الأدلة لحظة وصولها، وتشغّل أدوات التحليل داخل عزل، وتعرض الدليل والأداة والتشغيل وراء كل نتيجة.",
+             "index.html#platform"),
+            (["price", "pricing", "cost", "plan", "plans", "how much", "pay", "سعر", "اسعار", "أسعار", "بكام", "كام", "تكلفة", "خطة", "خطط", "باقة", "باقات", "اشتراك"],
+             "Plans, per examiner:\n" + "\n".join(plans_en) + "." + off_en + f" Every plan starts with a {days}-day free trial.",
+             "الخطط لكل فاحص:\n" + "\n".join(plans_ar) + "." + off_ar + f" كل خطة تبدأ بتجربة مجانية لمدة {days} يومًا.",
+             "pricing.html"),
+            (["trial", "free", "try", "test", "demo licence", "تجربة", "مجاني", "مجانا", "مجانًا", "جرب", "اجرب", "تجريبي"],
+             f"The free trial lasts {days} days, includes every feature, allows up to 3 examiners and 10 cases, and needs no credit card. When it ends the installation becomes read-only: your cases stay readable and exportable and nothing is deleted.",
+             f"التجربة المجانية مدتها {days} يومًا، وفيها كل المزايا، وحتى 3 فاحصين و10 قضايا، ولا تحتاج بطاقة ائتمان. بعد انتهائها يصبح التثبيت للقراءة فقط: قضاياك تظل قابلة للقراءة والتصدير ولا يُحذف شيء.",
+             "trial.html"),
+            (["buy", "purchase", "invoice", "checkout", "licence", "license", "اشتري", "شراء", "فاتورة", "ادفع", "دفع", "رخصة", "ترخيص"],
+             "Prices are in US dollars per examiner, excluding tax. Online checkout is not open yet: choose Buy on the pricing page and we send you an invoice and a signed licence. Licences are verified offline.",
+             "الأسعار بالدولار الأمريكي لكل فاحص ولا تشمل الضرائب. الدفع الإلكتروني غير متاح بعد: اختر شراء من صفحة الأسعار ونرسل لك فاتورة وترخيصًا موقّعًا. يتم التحقق من الترخيص بدون إنترنت.",
+             "pricing.html"),
+            (["install", "download", "windows", "mac", "macos", "linux", "docker", "server", "workstation", "setup", "تثبيت", "تنزيل", "تحميل", "ويندوز", "ماك", "لينكس", "سيرفر", "خادم", "دوكر"],
+             f"{p} runs on a Linux server with Docker, or as a workstation on Windows, macOS or Linux. Tool confinement needs a Linux host. {dl_en}",
+             f"{p} يعمل على خادم لينكس باستخدام Docker، أو كمحطة عمل على ويندوز أو ماك أو لينكس. عزل الأدوات يحتاج جهاز لينكس. {dl_ar}",
+             "download.html"),
+            (["privacy", "private", "cloud", "data", "leave", "send", "sent", "sent to", "evidence sent", "leaves", "offline", "بتتبعت", "تتبعت", "يتبعت", "بتطلع", "تخرج", "خصوصية", "بيانات", "سحابة", "كلاود", "بيتبعت", "ترسل", "اوفلاين", "بدون انترنت", "فين"],
+             f"Your evidence stays with you. {p} runs on infrastructure you control, evidence is never sent to us, licences are checked offline, and support bundles contain no evidence.",
+             f"أدلتك تبقى عندك. {p} يعمل على أجهزة تتحكم فيها أنت، ولا تُرسل الأدلة إلينا أبدًا، والترخيص يُتحقق منه بدون إنترنت، وحزم الدعم لا تحتوي على أي دليل.",
+             "security.html"),
+            (["hash", "hashes", "integrity", "sha", "md5", "chain of custody", "custody", "court", "evidence", "بصمة", "هاش", "سلامة", "سلسلة الحيازة", "محكمة", "دليل", "ادلة", "أدلة"],
+             "Every item is hashed with SHA-256, SHA-1 and MD5 while it streams in, checked against the hash declared at collection and stored read-only. You can re-hash it at any time, every action goes to a hash-chained audit log, and the case leaves as a signed bundle that a standalone verifier checks.",
+             "كل دليل تُحسب له بصمات SHA-256 وSHA-1 وMD5 أثناء رفعه، ويُقارن بالبصمة المعلنة عند الجمع، ويُخزن للقراءة فقط. تقدر تعيد حساب البصمة في أي وقت، وكل إجراء يُسجل في سجل تدقيق متسلسل، والقضية تُصدَّر كحزمة موقّعة يتحقق منها برنامج تحقق مستقل.",
+             "security.html"),
+            (["tools", "analysis", "sleuth", "tsk", "yara", "capa", "floss", "exiftool", "qpdf", "disk", "image", "executable", "malware", "document", "ادوات", "أدوات", "تحليل", "صورة قرص", "ديسك", "ملفات تنفيذية", "مالوير", "برمجيات خبيثة", "مستندات"],
+             "Analysis covers Windows event logs with Sigma, disk images with The Sleuth Kit, executables with YARA, capa and FLOSS (analysed statically, never executed) and documents with ExifTool and qpdf. Tools run without network access, on copies they cannot write back to.",
+             "التحليل يشمل سجلات أحداث ويندوز مع Sigma، وصور الأقراص مع The Sleuth Kit، والملفات التنفيذية مع YARA وcapa وFLOSS (تحليل ثابت بدون تشغيلها أبدًا)، والمستندات مع ExifTool وqpdf. الأدوات تعمل بدون إنترنت وعلى نسخ لا تستطيع الكتابة عليها.",
+             "index.html#capabilities"),
+            (["sigma", "event log", "evtx", "att&ck", "attack", "mitre", "detection", "detections", "سيجما", "سجلات", "اكتشاف", "كشف", "ميتر"],
+             "Sigma evaluation was validated on 37,364 real Windows event records. Matches arrive with their ATT&CK techniques, every finding names the evidence, record, tool and run that produced it, and tools that did not run are named, never hidden.",
+             "تقييم قواعد Sigma تم التحقق منه على 37,364 سجل أحداث ويندوز حقيقي. كل تطابق يظهر مع تقنيات ATT&CK، وكل نتيجة تذكر الدليل والسجل والأداة والتشغيل الذي أنتجها، والأدوات التي لم تعمل تُذكر ولا تُخفى.",
+             "index.html#capabilities"),
+            (["report", "reports", "export", "signed", "تقرير", "تقارير", "تصدير", "موقع", "موقّع"],
+             "Each report carries its own SHA-256 and lists how every result in it was produced. The case leaves as a signed bundle that a standalone verifier checks without trusting the software.",
+             "كل تقرير يحمل بصمة SHA-256 الخاصة به ويوضح كيف نتجت كل نتيجة فيه. والقضية تُصدَّر كحزمة موقّعة يتحقق منها برنامج تحقق مستقل دون الحاجة للثقة في البرنامج نفسه.",
+             "index.html#capabilities"),
+            (["incident", "response", "playbook", "hunt", "hunting", "approval", "legal hold", "حادث", "حوادث", "استجابة", "صيد", "تهديدات", "موافقة", "تجميد"],
+             "Incident response uses playbooks whose tasks one responder requests and a second person approves and verifies. Threat hunts run across cases and keep their queries and results with the case. Legal hold and disposal are built in.",
+             "الاستجابة للحوادث تعتمد على خطط عمل، كل مهمة فيها يطلبها مستجيب ويوافق عليها ويتحقق منها شخص ثانٍ. وصيد التهديدات يعمل عبر القضايا ويحفظ الاستعلامات والنتائج مع القضية. والتجميد القانوني والإتلاف الآمن مدمجان.",
+             "index.html#capabilities"),
+            (["security", "secure", "password", "2fa", "two-factor", "mfa", "roles", "argon", "sso", "audit", "امان", "أمان", "حماية", "باسورد", "كلمة المرور", "صلاحيات", "تحقق بخطوتين"],
+             "Passwords are hashed with Argon2id, authenticator codes are supported, roles deny by default and administrators are kept apart from examiners. Actions are written to a hash-chained audit log. Single sign-on with OpenID Connect is in preview on Enterprise.",
+             "كلمات المرور تُحفظ بـ Argon2id، ورموز تطبيقات التحقق مدعومة، والصلاحيات ممنوعة افتراضيًا، والمسؤولون منفصلون عن الفاحصين. وكل إجراء يُسجل في سجل تدقيق متسلسل. والدخول الموحد عبر OpenID Connect متاح كنسخة تجريبية في خطة Enterprise.",
+             "security.html"),
+            (["endpoint", "endpoints", "collection", "cloud logs", "saas", "identity", "api", "اجهزة", "أجهزة طرفية", "جمع", "سجلات السحابة", "واجهة برمجية"],
+             "The Professional plan adds governed endpoint collection (enrolled endpoints, reviewed and signed collection jobs), cloud, SaaS and identity logs with limited verification, and API access.",
+             "خطة Professional تضيف جمع الأدلة من الأجهزة الطرفية بشكل محكوم (أجهزة مسجلة ومهام جمع مراجَعة وموقّعة)، وسجلات السحابة والخدمات والهوية بتحقق محدود، والوصول إلى الواجهة البرمجية.",
+             "pricing.html"),
+            (["team", "teams", "examiners", "users", "seats", "enterprise", "فريق", "فرق", "مستخدمين", "فاحصين", "مقاعد", "شركة كبيرة"],
+             "Team is for a DFIR team sharing cases, up to 10 examiners, with per-case membership. Enterprise covers larger teams with seats and terms as licensed. Administrators and the analysis runner take no seat.",
+             "خطة Team لفريق تحقيق يتشارك القضايا حتى 10 فاحصين مع عضوية لكل قضية. وخطة Enterprise للفرق الأكبر بمقاعد وشروط حسب الترخيص. المسؤولون ومشغّل التحليل لا يحتاجون مقعدًا.",
+             "pricing.html"),
+            (["limit", "limits", "missing", "cannot", "can't", "not yet", "roadmap", "حدود", "قيود", "ناقص", "مش بيعمل", "لا يستطيع", "لسه"],
+             f"We publish what {p} cannot do yet: {n} capabilities are built only in part, verified only on limited data, or not built at all, each listed with what is missing.",
+             f"ننشر ما لا يستطيع {p} فعله حتى الآن: {n} قدرة مبنية جزئيًا أو متحقق منها على بيانات محدودة أو غير مبنية، وكل واحدة مذكور معها ما ينقصها.",
+             "limits.html"),
+            (["backup", "restore", "recovery", "disaster", "نسخ احتياطي", "استرجاع", "استعادة"],
+             "A scripted drill backs up, destroys, restores and re-verifies a deployment, evidence hashes included.",
+             "هناك تمرين مؤتمت يأخذ نسخة احتياطية، ثم يدمر التثبيت، ثم يستعيده ويتحقق منه من جديد بما في ذلك بصمات الأدلة.",
+             "index.html#capabilities"),
+            (["contact", "sales", "support", "email", "talk", "help", "تواصل", "مبيعات", "دعم", "ايميل", "بريد", "مساعدة", "اكلم"],
+             ct_en + " Never send case evidence by email.", ct_ar + " لا ترسل أدلة القضايا بالبريد أبدًا.", "contact.html"),
+            (["video", "watch", "see", "show me", "film", "فيديو", "شوف", "اشوف", "عرض", "فيلم"],
+             f"The live demo is a one-minute film of a real case worked in the {p} console, on synthetic evidence.",
+             f"العرض الحي فيلم مدته دقيقة لقضية حقيقية تم العمل عليها في واجهة {p} على أدلة اصطناعية.",
+             "index.html#demo"),
+            (["hello", "hi", "hey", "good morning", "اهلا", "أهلا", "مرحبا", "السلام", "هاي", "ازيك", "صباح"],
+             f"Hello. Ask me about {p}: pricing, the free trial, installation, how evidence is protected, or what it cannot do yet.",
+             f"أهلًا بك. اسألني عن {p}: الأسعار، التجربة المجانية، التثبيت، حماية الأدلة، أو ما لا يستطيع فعله حتى الآن.", ""),
+            (["who are you", "assistant", "bot", "ai", "language", "languages", "مين انت", "مساعد", "ذكاء", "لغة", "لغات", "عربي"],
+             "I am the Ravnir site assistant. I answer from this website's verified text, in English and Arabic, typed or spoken. Your questions are not sent to us; spoken input uses your browser's speech service.",
+             "أنا مساعد موقع Ravnir. أجيب من النصوص الموثقة في هذا الموقع، بالعربية والإنجليزية، كتابةً أو صوتًا. أسئلتك لا تُرسل إلينا، والإدخال الصوتي يستخدم خدمة الكلام في متصفحك.", ""),
+        ]
+        return {"product": p, "entries": [{"k": k, "en": en, "ar": ar, "link": link} for k, en, ar, link in E],
+                "fallback": {"en": f"I can only answer from this website. Try asking about pricing, the free trial, installation, evidence protection or the current limits, or contact us.",
+                             "ar": "أستطيع الإجابة فقط من محتوى هذا الموقع. جرّب أن تسأل عن الأسعار أو التجربة المجانية أو التثبيت أو حماية الأدلة أو الحدود الحالية، أو تواصل معنا.",
+                             "link": "contact.html"},
+                "other": "I answer in English and Arabic for now. Please ask in one of them.",
+                "suggest": {"en": ["Pricing", "Free trial", "Is my evidence sent anywhere?", "Which tools?"],
+                            "ar": ["الأسعار", "التجربة المجانية", "هل الأدلة بتتبعت لأي مكان؟", "أدوات التحليل"]}}
 
     # ---- home ---------------------------------------------------------------------------------------------------------
     def index(self) -> str:
@@ -408,11 +555,7 @@ the evidence, tool and run behind every result.</p>
 <div class="center-head"><p class="kicker">Live demo</p><h2 id="demo-h">Watch {p} work a case from start to finish</h2>
 <p class="lede">A real session in the {p} console: a case is opened, evidence is hashed on intake, an investigation runs on the engine
 and findings come back with their basis. Every product frame is a real screen recording on synthetic evidence; only the titles were added.</p></div>
-<div class="stage"><div class="player reel">
-<video autoplay muted loop playsinline preload="metadata" poster="assets/media/demo-poster.jpg" aria-label="One-minute film of a real case worked in the {p} console: case, evidence intake, integrity check, investigation, detections, findings, timeline, report, threat hunt and incident response">
-<source src="assets/media/demo.webm" type="video/webm"><source src="assets/media/demo.mp4" type="video/mp4"></video>
-<button class="vid-toggle reel-toggle" type="button" aria-pressed="false" aria-label="Pause the demo film"><span class="i-pause">{icon("pause")}</span><span class="i-play">{icon("play")}</span></button>
-<span class="live-pill" aria-hidden="true"><i></i>Live product recording</span></div></div>
+{self.reel()}
 <p class="note">Screens and recording are from {p} running the same build as this release, on synthetic evidence generated by our test suite.</p>
 </div></div></section>
 
@@ -422,12 +565,7 @@ and findings come back with their basis. Every product frame is a real screen re
 <div class="rings-wrap">{platform_svg()}</div>
 </div></section>
 
-<section class="stats" aria-label="Facts about {p}"><div class="wrap">
-<div><b data-count="37364">37,364</b><span>real Windows event records used to validate Sigma evaluation</span></div>
-<div><b>3</b><span>hashes computed while evidence streams in: SHA-256, SHA-1 and MD5</span></div>
-<div><b>0</b><span>bytes of evidence sent to us. Licences are checked offline</span></div>
-<div><b>2</b><span>people needed to approve and verify every response task</span></div>
-</div></section>
+{self.stats()}
 
 <section class="band grey" id="capabilities" aria-labelledby="caps-h"><div class="wrap">
 <div class="center-head"><p class="kicker dark">Capabilities</p><h2 id="caps-h">What {p} does today, verified by tests that ran</h2>
@@ -457,6 +595,7 @@ and findings come back with their basis. Every product frame is a real screen re
 <div class="row-head"><div><p class="kicker dark">What's new</p><h2 id="new-h">Recently shipped in {p}</h2></div><a class="btn line small" href="limits.html">What is still missing</a></div>
 <div class="newsgrid">{news}</div>
 </div></section>
+{self.reviews()}
 
 <section class="band" aria-labelledby="hon-h"><div class="wrap honest">
 <div><p class="kicker dark">Honest by design</p><h2 id="hon-h">We publish what it cannot do yet</h2>
@@ -495,8 +634,49 @@ missing, and none of them is advertised anywhere else on this site.</p>
         return (f'<div class="plan{" pop" if x.get("badge") else ""}">{badge}<p class="pfor">{e(x["for_short"] if compact and x.get("for_short") else x["for"])}</p>'
                 f'<h3>{e(x["name"])}</h3>{price}<div class="pcta">{cta}</div>{flist}</div>')
 
-    def head(self, title: str, lede: str = "") -> str:
-        return f'<section class="pagehead"><div class="wrap"><h1>{e(title)}</h1>{f"<p class=lede>{lede}</p>" if lede else ""}</div></section>'
+    def head(self, title: str, lede: str = "", actions: str = "") -> str:
+        """Inner-page title over the same moving background as the home page. __UP__ is replaced by page() with the path prefix."""
+        return ('<section class="pagehead"><video class="ph-video" autoplay muted loop playsinline preload="metadata" '
+                'poster="__UP__assets/media/hero-poster.jpg" aria-hidden="true"><source src="__UP__assets/media/hero.webm" type="video/webm">'
+                '<source src="__UP__assets/media/hero.mp4" type="video/mp4"></video><div class="ph-shade" aria-hidden="true"></div>'
+                f'<div class="wrap"><span class="bar-accent" aria-hidden="true"></span><h1>{e(title)}</h1>'
+                f'{f"<p class=lede>{lede}</p>" if lede else ""}{f"<div class=actions>{actions}</div>" if actions else ""}</div></section>')
+
+    def reel(self) -> str:
+        """The demo film (a real screen recording), as on the home page."""
+        p = e(self.cfg["product"])
+        return f"""<div class="stage"><div class="player reel">
+<video autoplay muted loop playsinline preload="metadata" poster="__UP__assets/media/demo-poster.jpg" aria-label="One-minute film of a real case worked in the {p} console: case, evidence intake, integrity check, investigation, detections, findings, timeline, report, threat hunt and incident response">
+<source src="__UP__assets/media/demo.webm" type="video/webm"><source src="__UP__assets/media/demo.mp4" type="video/mp4"></video>
+<button class="vid-toggle reel-toggle" type="button" aria-pressed="false" aria-label="Pause the demo film"><span class="i-pause">{icon("pause")}</span><span class="i-play">{icon("play")}</span></button>
+<span class="live-pill" aria-hidden="true"><i></i>Live product recording</span></div></div>"""
+
+    def stats(self, cls: str = "") -> str:
+        p = e(self.cfg["product"])
+        return f"""<section class="stats{f" {cls}" if cls else ""}" aria-label="Facts about {p}"><div class="wrap">
+<div><b data-count="37364">37,364</b><span>real Windows event records used to validate Sigma evaluation</span></div>
+<div><b data-count="3">3</b><span>hashes computed while evidence streams in: SHA-256, SHA-1 and MD5</span></div>
+<div><b data-count="0">0</b><span>bytes of evidence sent to us. Licences are checked offline</span></div>
+<div><b data-count="2">2</b><span>people needed to approve and verify every response task</span></div>
+</div></section>"""
+
+    def reviews(self) -> str:
+        """Customer reviews from site/reviews.json. Only entries the reviewer approved (approved: true, with their own words) are shown;
+        nothing is shown until there is at least one."""
+        shown = [r for r in self.review_data if r.get("approved") is True and str(r.get("text", "")).strip() and str(r.get("name", "")).strip()]
+        if not shown:
+            return ""
+        cards = []
+        for r in shown:
+            n = r.get("stars")
+            stars = (f'<span class="stars" role="img" aria-label="{int(n)} out of 5">' + icon("star") * int(n) + "</span>") if isinstance(n, int) and 1 <= n <= 5 else ""
+            initials = "".join(w[0] for w in str(r["name"]).split()[:2]).upper()
+            role = " ".join(x for x in (r.get("role", ""), r.get("org", "")) if x)
+            cards.append(f'<figure class="review">{stars}<blockquote>{e(r["text"])}</blockquote><figcaption><span class="av" aria-hidden="true">{e(initials)}</span>'
+                         f'<span><b>{e(r["name"])}</b>{f"<small>{e(role)}</small>" if role else ""}</span></figcaption></figure>')
+        return f"""<section class="band" aria-labelledby="rev-h"><div class="wrap">
+<div class="center-head"><p class="kicker dark">Reviews</p><h2 id="rev-h">What examiners say about {e(self.cfg["product"])}</h2></div>
+<div class="reviews">{"".join(cards)}</div></div></section>"""
 
     def public_rows(self) -> list[tuple]:
         """(code, capability, gap) for the limits page: every row that is not V, in customer wording.
@@ -545,23 +725,35 @@ missing, and none of them is advertised anywhere else on this site.</p>
 
     def security(self) -> str:
         p = e(self.cfg["product"])
-        return self.head("Security", f"How {p} keeps evidence intact and keeps analysis tools contained.") + f"""
-<div class="page"><div class="wrap prose">
-<h2>Your evidence stays with you</h2>
-<p>{p} runs on infrastructure you control. Evidence is never sent to us. Licences are verified locally, and
-support bundles are created on your side for you to read before you decide to send them. They contain no evidence.</p>
-<h2>Analysis tools are confined</h2>
-<p>Third-party analysis tools run on read-only private copies of the evidence, under Landlock file-system rules, a seccomp
+        report = (f"Write to {self.mail_link('support_email')}." if self.known('support_email')
+                  else "The address for security reports is published with the first release.")
+        return self.head("Security built into every case", f"How {p} keeps evidence intact and keeps analysis tools contained.",
+                         f'<a class="btn flare" href="trial.html">Start free trial {icon("arrow", "arr")}</a><a class="btn pill" href="#controls">See the controls</a>') + f"""
+<div class="page">
+<section class="band" id="controls" aria-labelledby="c-h"><div class="wrap">
+<div class="sec-head"><h2 id="c-h" class="flare-text">Four controls protect every case</h2><p>They are part of the product, not settings you have to remember.</p></div>
+<div class="points two">
+<div><span class="ico">{icon("vault")}</span><h3>Your evidence stays with you</h3><p>{p} runs on infrastructure you control. Evidence is never sent to us. Licences are verified locally, and
+support bundles are created on your side for you to read before you decide to send them. They contain no evidence.</p></div>
+<div><span class="ico">{icon("shield")}</span><h3>Analysis tools are confined</h3><p>Third-party analysis tools run on read-only private copies of the evidence, under Landlock file-system rules, a seccomp
 filter, resource limits, an isolated network namespace and a timeout. Each result records the isolation that applied. Malware samples
-are analysed statically and are never executed. Tool confinement needs a Linux host; other operating systems have no confinement backend yet.</p>
-<h2>Integrity you can check</h2>
-<p>Evidence is hashed on intake and re-hashed after analysis. Actions are recorded in a hash-chained audit log. Case exports are
-signed, and a standalone verifier checks every file against the signed manifest.</p>
-<h2>Accounts and approvals</h2>
-<p>Passwords are hashed with Argon2id, authenticator codes are supported, and roles deny by default. Administrators are kept apart
-from examiners, and response tasks need approval and verification by a second person.</p>
-<h2>Reporting a vulnerability</h2>
-<p>{f"Write to {self.mail_link('support_email')}." if self.known('support_email') else "The address for security reports is published with the first release."} Please do not include real case evidence in reports.</p></div></div>"""
+are analysed statically and are never executed. Tool confinement needs a Linux host; other operating systems have no confinement backend yet.</p></div>
+<div><span class="ico">{icon("chain")}</span><h3>Integrity you can check</h3><p>Evidence is hashed on intake and re-hashed after analysis. Actions are recorded in a hash-chained audit log. Case exports are
+signed, and a standalone verifier checks every file against the signed manifest.</p></div>
+<div><span class="ico">{icon("users")}</span><h3>Accounts and approvals</h3><p>Passwords are hashed with Argon2id, authenticator codes are supported, and roles deny by default. Administrators are kept apart
+from examiners, and response tasks need approval and verification by a second person.</p></div>
+</div></div></section>
+{self.stats("inline")}
+<section class="band" aria-labelledby="see-h"><div class="wrap">
+<div class="sec-head"><h2 id="see-h">See the controls at work</h2><p>A real session in the {p} console, on synthetic evidence: intake hashing, the integrity check and a confined investigation.</p></div>
+{self.reel()}
+</div></section>
+<section class="band" aria-labelledby="vr-h"><div class="wrap">
+<div class="story"><div class="story-copy"><span class="bar-accent" aria-hidden="true"></span><h2 id="vr-h">Reporting a vulnerability</h2>
+<p>{report} Please do not include real case evidence in reports.</p><a class="btn pill" href="limits.html">See what is still limited {icon("arrow", "arr")}</a></div>
+<figure class="story-shot tilt"><img src="assets/media/tour/03-integrity.jpg" alt="Integrity check: real screen from {p}, synthetic evidence" loading="lazy" width="1440" height="900"></figure></div>
+</div></section>
+</div>"""
 
     def pricing(self) -> str:
         if self.cfg.get("pricing_mode") not in ("public", "contact"):
@@ -571,22 +763,31 @@ from examiners, and response tasks need approval and verification by a second pe
                             f'href="contact.html">Request a quote</a></div></div>' for x in self.cfg["plans"])
             return self.head("Pricing", "Prices are quoted on request.") + f'<div class="page"><div class="wrap"><div class="plans">{plans}</div></div></div>'
         days = self.cfg.get("trial_days", 14)
+        p = e(self.cfg["product"])
         trial = (f'<div class="plan trial"><p class="pfor">Try everything first</p><h3>Free trial</h3><div class="price"><b>Free</b>'
                  f'<span class="unit">for {days} days<span class="bill">no credit card</span></span></div><div class="pcta">'
                  f'<a class="btn flare" href="trial.html">Start free trial</a></div><ul class="feat">'
                  + "".join(f"<li>{icon('check')}{e(f)}</li>" for f in PLAN_FEATURES["trial"]) + "</ul></div>")
         cards = trial + "".join(self.plan_card(x) for x in self.prices())
         d = self.cfg.get("launch_discount_percent") or 0
-        return self.head("Pricing", f"Simple plans for one examiner up to a whole DFIR team. {e(self.offer())}") + f"""
-<div class="page"><div class="wrap">
+        return self.head("Plans that grow with your team", f"Simple plans for one examiner up to a whole DFIR team. {e(self.offer())}") + f"""
+<div class="page">
+<section class="band" aria-label="Plans"><div class="wrap">
 <div class="center-head">{self.billing_switch()}</div>
-<div class="plans">{cards}</div>
-<div class="pnotes">
-<div><h3>How the launch offer works</h3><p>{f"Prices shown are {d}% below the list price, which is struck through. The discount applies to your first year; from the second year the list price applies." if d else "Prices shown are list prices."}</p></div>
-<div><h3>When the trial ends</h3><p>Your installation becomes read-only. Cases and evidence stay available to read, verify and export. Nothing is deleted.</p></div>
-<div><h3>Paying</h3><p>Prices are in US dollars per examiner, excluding tax. Administrators and the analysis runner take no seat. Online checkout is
+<div class="plans">{cards}</div></div></section>
+<section class="band" aria-labelledby="how-h"><div class="wrap">
+<div class="sec-head"><h2 id="how-h" class="flare-text">How buying works</h2></div>
+<div class="points">
+<div><span class="ico">{icon("card")}</span><h3>How the launch offer works</h3><p>{f"Prices shown are {d}% below the list price, which is struck through. The discount applies to your first year; from the second year the list price applies." if d else "Prices shown are list prices."}</p></div>
+<div><span class="ico">{icon("clock")}</span><h3>When the trial ends</h3><p>Your installation becomes read-only. Cases and evidence stay available to read, verify and export. Nothing is deleted.</p></div>
+<div><span class="ico">{icon("doc")}</span><h3>Paying</h3><p>Prices are in US dollars per examiner, excluding tax. Administrators and the analysis runner take no seat. Online checkout is
 not open yet: choose Buy and we send you an invoice and a signed licence.</p></div>
-</div></div></div>"""
+</div></div></section>
+<section class="band" aria-labelledby="pd-h"><div class="wrap">
+<div class="sec-head"><h2 id="pd-h">See what every plan includes</h2><p>A real case worked in the {p} console, from intake to a signed report.</p></div>
+{self.reel()}
+</div></section>
+</div>"""
 
     def trial(self) -> str:
         p, c, days = e(self.cfg["product"]), self.cfg, self.cfg.get("trial_days", 14)
@@ -609,42 +810,70 @@ the moment you ask for it. No credit card.</p><a class="btn line small" href="{p
 <li><span class="sn">3</span><h3>Load it and start a case</h3><p>An administrator loads the licence in the console. It is verified offline, so {p} never contacts us.</p></li>
 </ol>"""
         return self.head(f"Start your {days}-day free trial", f"Every feature of {p}, on your own infrastructure. No credit card, no sales call needed.") + f"""
-<div class="page"><div class="wrap">
+<div class="page">
+<section class="band" aria-labelledby="st-h"><div class="wrap">
+<div class="sec-head"><h2 id="st-h" class="flare-text">Three steps to your first case</h2></div>
 {steps}
+</div></section>
+<section class="band" aria-labelledby="tw-h"><div class="wrap">
+<div class="sec-head"><h2 id="tw-h">What your trial looks like</h2><p>A real session in the {p} console, on synthetic evidence.</p></div>
+{self.reel()}
+</div></section>
+<section class="band" aria-label="Trial terms"><div class="wrap">
 <div class="trial-incl"><div><h2>Included in the trial</h2><ul class="feat">{"".join(f"<li>{icon('check')}{e(f)}</li>" for f in PLAN_FEATURES["trial"])}</ul></div>
 <div><h2>After {days} days</h2><p>Choose a plan to keep working. If you do not, the installation becomes read-only: cases and evidence stay readable and
 exportable, and nothing is deleted.</p><div class="actions"><a class="btn line" href="pricing.html">See plans and launch prices</a></div></div></div>
-</div></div>"""
+</div></section>
+</div>"""
 
     def download(self) -> str:
         m = self.manifest
+        p = e(self.cfg["product"])
+        ways = f"""<section class="band" aria-labelledby="ways-h"><div class="wrap">
+<div class="sec-head"><h2 id="ways-h" class="flare-text">Two ways to run {p}</h2></div>
+<div class="points two">
+<div><span class="ico">{icon("server")}</span><h3>Server</h3><p>A Linux server with Docker runs the API, the analysis runner, the worker and the console next to your evidence store. Tool confinement needs a Linux host.</p></div>
+<div><span class="ico">{icon("laptop")}</span><h3>Workstation</h3><p>One examiner on Windows, macOS or Linux. Your evidence stays on your machine and the licence is verified offline.</p></div>
+</div></div></section>"""
         if not m:
-            cards = "".join(f'<div><h3>{name}</h3><p class="none">Not published yet.</p></div>' for name, _ in PLATFORMS)
-            return self.head("Download", "There is no public release yet. Evaluation builds are provided on request.") + f"""
-<div class="page"><div class="wrap"><div class="dl">{cards}</div>
-<div class="prose"><p>Every published file will be listed here with its SHA-256 and signature instructions. Nothing is offered for download
-before it has passed our release gate.</p><div class="actions"><a class="btn primary" href="contact.html">Request an evaluation {icon("arrow", "arr")}</a></div></div></div></div>"""
+            cards = "".join(f'<div><span class="ico">{icon("download")}</span><h3>{name}</h3><p class="none">Not published yet.</p></div>' for name, _ in PLATFORMS)
+            return self.head("Download", "There is no public release yet. Evaluation builds are provided on request.",
+                             f'<a class="btn flare" href="contact.html">Request an evaluation {icon("arrow", "arr")}</a>') + f"""
+<div class="page">
+<section class="band" aria-label="Installers"><div class="wrap"><div class="dl">{cards}</div>
+<p class="muted">Every published file will be listed here with its SHA-256 and signature instructions. Nothing is offered for download
+before it has passed our release gate.</p></div></section>
+{ways}
+</div>"""
         cards = []
         for name, keys in PLATFORMS:
             files = [f for f in m["files"] if any(k in str(f.get("platform", "")).lower() for k in keys)]
             body = "".join(f'<div class="file"><a href="{e(f["url"])}">{e(f["name"])}</a><span class="muted"> {e(f["platform"])}</span>'
                            f'<code class="hash">SHA-256 {e(f["sha256"])}</code></div>' for f in files) or '<p class="none">Not available for this platform in this release.</p>'
-            cards.append(f"<div><h3>{name}</h3>{body}</div>")
+            cards.append(f'<div><span class="ico">{icon("download")}</span><h3>{name}</h3>{body}</div>')
         return self.head(f"Download {m['version']}", f"Released {e(m['date'])}.") + f"""
-<div class="page"><div class="wrap"><div class="dl">{''.join(cards)}</div>
-<div class="prose"><h2>Verify before installing</h2><p>{e(m.get('verify', 'Compare the SHA-256 of the file you downloaded with the value above.'))}</p></div></div></div>"""
+<div class="page">
+<section class="band" aria-label="Installers"><div class="wrap"><div class="dl">{''.join(cards)}</div>
+<div class="prose"><h2>Verify before installing</h2><p>{e(m.get('verify', 'Compare the SHA-256 of the file you downloaded with the value above.'))}</p></div></div></section>
+{ways}
+</div>"""
 
     def contact(self) -> str:
-        c = self.cfg
         sales, support = self.mail_link("contact_email"), self.mail_link("support_email")
         later = "<p>Our sales and support addresses are published with the first release.</p>"
         portal = (f'<p class="muted">You can already <a href="{e(self.portal())}/signup">create an account</a> and start a free trial '
                   "without writing to us.</p>") if self.portal() else ""
-        return self.head("Contact", "Purchases, free trials, quotes and support.") + f"""
-<div class="page"><div class="wrap"><div class="contact">
-<div><h2>Sales, purchases and trials</h2><p class="plan-note" data-plan-note hidden></p>{f"<p>{sales.replace('<a ', '<a data-plan ', 1)}</p>" if sales else later}<p class="muted">Tell us the plan, the number of examiners and the kinds of evidence you handle. We reply with an invoice or a trial licence.</p>{portal}</div>
-<div><h2>Support for customers</h2>{f"<p>{support}</p>" if support else later}<p class="muted">Attach a diagnostic bundle if you have one. Never send case evidence by email.</p></div>
-</div></div></div>"""
+        return self.head("Talk to us", "Purchases, free trials, quotes and support.") + f"""
+<div class="page">
+<section class="band" aria-label="Contact"><div class="wrap"><div class="points two">
+<div><span class="ico">{icon("mail")}</span><h3>Sales, purchases and trials</h3><p class="plan-note" data-plan-note hidden></p>{f"<p>{sales.replace('<a ', '<a data-plan ', 1)}</p>" if sales else later}<p class="muted">Tell us the plan, the number of examiners and the kinds of evidence you handle. We reply with an invoice or a trial licence.</p>{portal}</div>
+<div><span class="ico">{icon("shield")}</span><h3>Support for customers</h3>{f"<p>{support}</p>" if support else later}<p class="muted">Attach a diagnostic bundle if you have one. Never send case evidence by email.</p></div>
+</div></div></section>
+<section class="band" aria-labelledby="nx-h"><div class="wrap">
+<div class="sec-head"><h2 id="nx-h">Prefer to look first?</h2><p>Start the free trial or read what {e(self.cfg["product"])} cannot do yet before you write to us.</p></div>
+<div class="actions"><a class="btn flare" href="trial.html">Start free trial {icon("arrow", "arr")}</a><a class="btn pill" href="limits.html">See the current limits</a></div>
+</div></section>
+</div>"""
 
     def legal(self, kind: str) -> str:
         title = LEGAL[kind]
@@ -683,6 +912,8 @@ FLOSS, ExifTool, qpdf, Volatility 3 and tshark. Sigma rules from the SigmaHQ pro
         shutil.copyfile(SITE / "style.css", out / "style.css")
         shutil.copyfile(SITE / "site.js", out / "site.js")
         shutil.copyfile(SITE / "intro.js", out / "intro.js")
+        (out / "ask-kb.js").write_text("/* Generated by scripts/build_site.py from the site's verified text. */\nwindow.RAVNIR_ASK = "
+                                       + json.dumps(self.ask_kb(), ensure_ascii=False) + ";\n", encoding="utf-8")
         shutil.copytree(SITE / "assets", out / "assets")
         return sorted(pages)
 
@@ -702,7 +933,8 @@ def main(argv=None) -> int:
         if a.release:
             check_release(cfg, manifest)
         public = json.loads((SITE / "limits_public.json").read_text(encoding="utf-8"))
-        pages = Site(cfg, claims, rows, manifest, draft=not a.release, public=public).build(Path(a.out))
+        reviews = json.loads((SITE / "reviews.json").read_text(encoding="utf-8")).get("reviews", [])
+        pages = Site(cfg, claims, rows, manifest, draft=not a.release, public=public, reviews=reviews).build(Path(a.out))
     except SiteError as ex:
         print(f"site build refused: {ex}", file=sys.stderr)
         return 1

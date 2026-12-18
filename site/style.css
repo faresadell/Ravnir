@@ -142,7 +142,7 @@ html:not(.js) .vid-toggle{display:none}
 .marquee ul{list-style:none;margin:0;padding:0 3.5rem 0 0;display:flex;gap:3.5rem;flex-shrink:0;animation:slide 38s linear infinite}
 .marquee li{font-size:1.45rem;font-weight:700;font-stretch:112%;letter-spacing:-.01em;color:#c9cdea;white-space:nowrap;opacity:.8}
 @keyframes slide{to{transform:translateX(-100%)}}
-.marquee:hover ul{animation-play-state:paused}
+
 
 /* Bands */
 .band{padding:6.5rem 0;background:var(--night);color:var(--ink);border-top:1px solid rgba(255,255,255,.05)}
@@ -419,7 +419,8 @@ details[open] .chev{transform:rotate(45deg)}
 .points .ico{display:none}
 .points h3{font-size:1.35rem;margin-bottom:.7rem;color:#fff}
 .points p{color:var(--on-night-2);margin:0}
-.points.stack{grid-template-columns:1fr;gap:2rem}
+.points.stack{grid-template-columns:1fr;gap:1.2rem}
+.points.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 /* Responsive */
 @media (max-width:1100px){
@@ -455,7 +456,7 @@ details[open] .chev{transform:rotate(45deg)}
   .assure{gap:.4rem 1.2rem;font-size:.88rem}
   .caps-list summary{font-size:1.1rem}
   .caps-list .cap-items{padding-left:.3rem}
-  .points,.pillars,.newsgrid,.dl,.contact,.steps,.pnotes,.trial-incl,.honest{grid-template-columns:minmax(0,1fr)}
+  .points,.points.two,.pillars,.newsgrid,.dl,.contact,.steps,.pnotes,.trial-incl,.honest{grid-template-columns:minmax(0,1fr)}
   .trial-incl{padding:1.6rem 1.2rem}
   .flow,.cap-items{grid-template-columns:1fr}
   .fgrid{grid-template-columns:1fr 1fr}
@@ -468,11 +469,123 @@ details[open] .chev{transform:rotate(45deg)}
   .limits-table td:first-child{width:auto}
   .rings-wrap{padding:1.2rem 1rem 0}
   .cap-copy{padding:1.5rem}
+  .live-pill{left:.5rem;top:.5rem;font-size:.6rem;padding:.15rem .5rem;gap:.3rem;background:rgba(5,8,22,.55)}
+  .live-pill i{width:.36rem;height:.36rem}
+  .reel-toggle{right:.5rem;bottom:.5rem;transform:scale(.8);transform-origin:100% 100%}
+  .reel{border-radius:14px}
 }
+main{overflow-x:clip}   /* cards sliding in from the side never widen the page */
+/* ---- Motion: every section rises into view as you scroll; screens tilt in from 3D ---- */
+.js .rv{opacity:0;transform:translateY(42px);transition:opacity .9s var(--ease),transform 1s var(--ease)}
+.js .rv.rv-3d{transform:perspective(1400px) rotateX(16deg) translateY(70px) scale(.96);transform-origin:50% 100%}
+.js .rv.rv-l{transform:translateX(-48px)}
+.js .rv.rv-r{transform:translateX(48px)}
+.js .rv.in{opacity:1;transform:none}
+
+/* ---- Icons: line drawings stroked with the flare gradient, set in a ring that glows ---- */
+.fi,.ico,.ti,.gi{display:grid;place-items:center;width:3.2rem;height:3.2rem;border-radius:14px;color:var(--amber);margin-bottom:1.2rem;
+  border:1px solid transparent;background:linear-gradient(160deg,#141f55,#0a1030) padding-box,linear-gradient(160deg,rgba(255,177,59,.9),rgba(229,38,92,.5) 60%,rgba(31,42,92,.6)) border-box;
+  box-shadow:0 10px 30px -12px rgba(255,107,53,.55),inset 0 1px 0 rgba(255,255,255,.06)}
+.fi svg,.ico svg,.ti svg,.gi svg{width:1.55rem;height:1.55rem;stroke:url(#rv-ico)}
+.points .ico{display:grid}
+.points>div::before{display:none}
+.points>div{position:relative;padding:2rem 1.8rem;border-radius:var(--r-l);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));
+  border:1px solid rgba(255,255,255,.07);transition:border-color .3s,transform .3s var(--ease)}
+.points>div:hover{border-color:rgba(255,177,59,.35);transform:translateY(-4px)}
+.points.stack>div{padding:1.5rem 1.6rem;display:grid;grid-template-columns:auto 1fr;column-gap:1.2rem}
+.points.stack .ico{grid-row:span 2;margin:0}
+.caps-list summary .ti{width:2.7rem;height:2.7rem;border-radius:12px;margin:0}
+.caps-list summary .ti svg{width:1.3rem;height:1.3rem}
+
+/* ---- Inner pages: the same moving background as the home page, under the title ---- */
+.pagehead{position:relative;overflow:hidden;isolation:isolate;padding:10rem 0 5rem}
+.ph-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.7;animation:drift 28s ease-in-out infinite alternate}
+.ph-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,8,22,.92) 0%,rgba(5,8,22,.55) 55%,rgba(5,8,22,.35) 100%),
+  linear-gradient(180deg,transparent 60%,var(--night) 100%)}
+.pagehead h1{background:linear-gradient(90deg,#fff 0%,#fff 45%,#ffd6a8 75%,#ff9a6b 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pagehead .bar-accent{margin-bottom:1.4rem}
+.pagehead .actions{margin-top:2rem;justify-content:flex-start}
+
+/* Section heads on inner pages */
+.sec-head{max-width:46rem;margin:0 0 2.6rem}
+.sec-head h2{font-size:clamp(1.9rem,3.6vw,2.9rem);letter-spacing:-.02em}
+.sec-head p{color:var(--on-night-2);margin-top:.9rem;font-size:1.08rem}
+.page .band{background:none;padding:4.5rem 0;border-top:1px solid rgba(255,255,255,.05)}
+.page .band:first-child{border-top:0;padding-top:1rem}
+.stats.inline{background:none;padding:3.5rem 0}
+
+/* ---- Customer reviews (shown only when a reviewer has approved their own words) ---- */
+.reviews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6rem}
+.review{margin:0;padding:2rem 1.8rem;border-radius:var(--r-l);background:linear-gradient(180deg,#111a44,#0a1030);border:1px solid rgba(255,255,255,.07);
+  display:flex;flex-direction:column;gap:1.1rem}
+.review .stars{display:flex;gap:.2rem;color:var(--amber)}
+.review .stars svg{width:1.1rem;height:1.1rem}
+.review blockquote{margin:0;font-size:1.08rem;line-height:1.6;color:var(--on-night)}
+.review figcaption{margin-top:auto;display:flex;align-items:center;gap:.8rem}
+.review .av{width:2.6rem;height:2.6rem;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#1a0b05;background:var(--flare);flex-shrink:0}
+.review b{display:block;color:#fff}
+.review small{color:var(--on-night-3)}
+
+/* ---- Ask Ravnir: the site assistant (answers from this site's verified text, in English or Arabic, typed or spoken) ---- */
+.ask-btn{position:fixed;right:1.4rem;bottom:1.4rem;z-index:60;display:flex;align-items:center;gap:.6rem;padding:.55rem 1.1rem .55rem .55rem;border-radius:99px;
+  border:1px solid transparent;background:linear-gradient(#0a1030,#0a1030) padding-box,var(--flare) border-box;color:#fff;font:inherit;font-weight:700;cursor:pointer;
+  box-shadow:0 12px 40px -10px rgba(255,107,53,.65),0 0 0 6px rgba(255,107,53,.08);transition:transform .25s var(--ease)}
+.ask-btn:hover{transform:translateY(-2px)}
+.ask-btn .mk{width:2.3rem;height:2.3rem;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 25%,#1d2a6e,#070b1f);position:relative}
+.ask-btn .mk::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid rgba(255,177,59,.55);animation:askring 2.4s ease-out infinite}
+@keyframes askring{from{transform:scale(.9);opacity:1}to{transform:scale(1.35);opacity:0}}
+.ask-btn svg{width:1.3rem;height:1.3rem;color:#fff}
+.ask-btn[aria-expanded=true]{opacity:0;pointer-events:none}
+.ask{position:fixed;right:1.4rem;bottom:1.4rem;z-index:61;width:min(25rem,calc(100vw - 1.6rem));height:min(36rem,calc(100dvh - 6rem));display:flex;flex-direction:column;
+  border-radius:20px;overflow:hidden;background:#070b1f;border:1px solid rgba(255,177,59,.35);box-shadow:0 30px 90px -20px rgba(0,0,0,.9),0 0 60px -20px rgba(255,107,53,.5);
+  transform-origin:100% 100%;animation:askin .35s var(--ease)}
+.ask[hidden],.ask-btn[hidden],.ask-in button[hidden]{display:none}
+@keyframes askin{from{opacity:0;transform:translateY(20px) scale(.96)}}
+.ask-top{display:flex;align-items:center;gap:.7rem;padding:.9rem 1rem;background:linear-gradient(90deg,rgba(255,177,59,.14),rgba(229,38,92,.12));border-bottom:1px solid rgba(255,255,255,.08)}
+.ask-top svg{width:1.6rem;height:1.6rem;color:#fff}
+.ask-top b{color:#fff;display:block;line-height:1.2}
+.ask-top small{color:var(--on-night-2);font-size:.74rem}
+.ask-top button{margin-left:auto;background:none;border:0;color:var(--on-night-2);cursor:pointer;padding:.3rem;border-radius:8px;display:grid}
+.ask-top button svg{width:1.2rem;height:1.2rem}
+.ask-top button[aria-pressed=true]{color:var(--amber)}
+.ask-top .x,.ask-top .spk{margin-left:0}
+.ask-top .lng{font:inherit;font-weight:800;font-size:.85rem;min-width:2rem;color:#fff;border:1px solid rgba(255,255,255,.2)}
+.ask-log{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.7rem;overscroll-behavior:contain}
+.ask-log p{margin:0;padding:.7rem .9rem;border-radius:14px;max-width:88%;font-size:.93rem;line-height:1.5;white-space:pre-line}
+.ask-log .bot{background:#111a44;color:var(--on-night);border-bottom-left-radius:4px;align-self:flex-start}
+.ask-log .me{background:var(--flare);color:#1a0b05;font-weight:600;border-bottom-right-radius:4px;align-self:flex-end}
+.ask-log [dir=rtl].bot{border-bottom-left-radius:14px;border-bottom-right-radius:4px}
+.ask-log a{color:var(--amber)}
+.ask-sugg{display:flex;flex-wrap:wrap;gap:.4rem;padding:0 1rem .7rem}
+.ask-sugg button{font:inherit;font-size:.8rem;color:var(--on-night);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:.35rem .75rem;cursor:pointer}
+.ask-sugg button:hover{border-color:var(--amber)}
+.ask-in{display:flex;gap:.4rem;padding:.7rem;border-top:1px solid rgba(255,255,255,.08)}
+.ask-in input{flex:1;min-width:0;font:inherit;font-size:.95rem;color:#fff;background:#0e1640;border:1px solid var(--night-line);border-radius:12px;padding:.65rem .8rem}
+.ask-in input:focus{outline:2px solid var(--amber);outline-offset:0}
+.ask-in button{width:2.7rem;flex-shrink:0;border-radius:12px;border:0;cursor:pointer;display:grid;place-items:center;background:#111a44;color:#fff}
+.ask-in button svg{width:1.2rem;height:1.2rem}
+.ask-in .send{background:var(--flare);color:#1a0b05}
+.ask-in .mic[aria-pressed=true]{background:var(--rose);animation:pulse 1.4s infinite}
+.ask-note{margin:0;padding:0 1rem .7rem;font-size:.7rem;color:var(--on-night-3)}
+@media (max-width:1100px){.reviews{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .reviews{grid-template-columns:minmax(0,1fr)}
+  .ask-btn{right:.9rem;bottom:.9rem;padding:.45rem}
+  .ask-btn span.t{display:none}
+  .ask{right:.8rem;bottom:.8rem}
+  .pagehead{padding:8rem 0 3.5rem}
+  .points>div{padding:1.6rem 1.4rem}
+}
+
+/* Reduced motion: no 3D, no slides or zooms, but content still fades in, numbers still count and the tool names still scroll gently */
 @media (prefers-reduced-motion:reduce){
-.reel,.tilt{transform:none!important;opacity:1!important;transition:none}.live-pill i{animation:none}
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-  .marquee ul{animation:none}
+  .ph-video,.ask-btn .mk::after{animation:none}
+  .js .rv.rv-3d,.js .rv.rv-l,.js .rv.rv-r{transform:none}
+  .reel,.tilt{transform:none!important;transition:opacity .8s ease}
+  .js .rv{transform:none}
+  .hero-video{animation:none}
+  .marquee ul{animation-duration:60s}
+  html{scroll-behavior:auto}
 }
 @media print{header.site,.menu,.preview,.promo,.cta,.hero-video,.marquee,footer{display:none}.hero,.band,.pagehead{background:none;color:#000}}
 
