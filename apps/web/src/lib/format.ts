@@ -184,6 +184,7 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   macos_wifi_log: "macOS Wi-Fi log",
   macos_appfirewall_log: "macOS application firewall log",
   container_cri_log: "Kubernetes container log (CRI)",
+  bitbucket_audit_log: "Bitbucket audit log",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",

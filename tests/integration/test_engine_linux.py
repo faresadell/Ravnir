@@ -316,6 +316,20 @@ class Linux(_td.Documents):
         self.assertEqual(sorted(e["kind"] for e in rep["timeline"]), ["container.miner_output", "container.web_attack"])   # runtime-written UTC times
         self.assertNotIn("SeCrEtCri", repr(rep))
 
+    def test_bitbucket_audit_log(self):
+        t0 = 1772532000000
+        log = (f"10.0.0.5 | UserLoggedInEvent | admin | {t0} | - | - | @R0 | s0\n"
+               f'198.51.100.20 | GlobalPermissionGrantedEvent | admin | {t0 + 1000} | - | {{"user":"svc-backup","permission":"SYS_ADMIN"}} | @R1 | s1\n'
+               f'198.51.100.20 | SshKeyCreatedEvent | svc-backup | {t0 + 2000} | - | {{"label":"x","key":"ssh-ed25519 AAAASeCrEtBbKey"}} | @R2 | s2\n').encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "bitbucket_audit_log")
+        self.assertEqual(ts["e0.authlog"]["state"], "completed")
+        f = sorted((x["rule"], x["severity"], x["basis"][0]["locator"]) for x in rep["findings"] if x["rule"])
+        self.assertEqual(f, [("bbaudit_credential_added", "medium", "line 3"), ("bbaudit_permission_granted", "high", "line 2")])
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in rep["findings"] if x["rule"]))
+        self.assertEqual(sorted(e["kind"] for e in rep["timeline"]), ["bitbucket.credential_added", "bitbucket.permission_granted"])   # epoch ms, UTC
+        self.assertNotIn("SeCrEtBbKey", repr(rep))
+
     def test_aws_elb_access_log(self):
         def alb(ip, target, req, status, actions="forward"):
             tgt = f"{target}:8080" if target else "-"

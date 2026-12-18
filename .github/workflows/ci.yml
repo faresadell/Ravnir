@@ -80,6 +80,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_apacheerr.py"
           python3 -I -m unittest discover -s tests/unit -p "test_macnet.py"
           python3 -I -m unittest discover -s tests/unit -p "test_cri.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_bbaudit.py"
           python3 -I -m unittest discover -s tests/unit -p "test_awselb.py"
           python3 -I -m unittest discover -s tests/unit -p "test_atlassian.py"
           python3 -I -m unittest discover -s tests/unit -p "test_httperr.py"
@@ -391,6 +392,11 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/cri.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/cri.log
           echo "c85169cd3e84c8e40825c53e6a03be23f81e61535a01d185e8628679489c470d  $RUNNER_TEMP/cri.log" | sha256sum -c -
           ARGUS_CRI_SAMPLE="$RUNNER_TEMP/cri.log" python3 -I -m unittest discover -s tests/unit -p "test_cri.py" -v
+      - name: Real Bitbucket audit log (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own parser-test values, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian-bitbucket-audit.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/atlassian-bitbucket-audit.log
+          echo "5ad2db74d092ff139e422d19aefe8248f2e77b869a807146161997c6a1973272  $RUNNER_TEMP/atlassian-bitbucket-audit.log" | sha256sum -c -
+          ARGUS_BBAUDIT_SAMPLE="$RUNNER_TEMP/atlassian-bitbucket-audit.log" python3 -I -m unittest discover -s tests/unit -p "test_bbaudit.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM

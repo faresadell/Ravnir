@@ -30,6 +30,7 @@ from .parsers.pglog import detect as _pg_detect
 from .parsers.apacheerr import detect as _apache_err_detect
 from .parsers.macnet import detect as _macnet_detect
 from .parsers.cri import detect as _cri_detect
+from .parsers.bbaudit import detect as _bbaudit_detect
 from .parsers.setupapi import detect as _setupapi_detect
 from .parsers.avlogs import which as _av_which
 from .parsers.pca import which as _pca_which
@@ -43,10 +44,10 @@ _FS_BOOT_MARKS = ((3, 8, b"NTFS    "), (3, 8, b"EXFAT   "), (3, 8, b"MSDOS5.0"),
                   (54, 8, b"FAT12   "))
 EVIDENCE_TYPES = ("pdf", "disk_image", "pcap", "evtx", "registry_hive", "archive", "executable", "sqlite_db", "image", "filesystem_image", "linux_auth_log",
                   "windows_lnk", "windows_prefetch", "memory_image", "office_document", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "cloud_audit_log",
-                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log", "windows_sccm_log", "linux_package_log", "macos_santa_log", "esxi_log", "vim_viminfo", "ftp_server_log", "postgresql_log", "apache_error_log", "macos_wifi_log", "macos_appfirewall_log", "container_cri_log", "unknown")
+                  "email_message", "email_mbox", "network_log", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log", "windows_sccm_log", "linux_package_log", "macos_santa_log", "esxi_log", "vim_viminfo", "ftp_server_log", "postgresql_log", "apache_error_log", "macos_wifi_log", "macos_appfirewall_log", "container_cri_log", "bitbucket_audit_log", "unknown")
 
 WINDOWS_TYPES = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log", "windows_pca_log", "windows_powershell_transcript", "teamviewer_log", "windows_sccm_log")
-LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "linux_package_log", "macos_santa_log", "esxi_log", "vim_viminfo", "ftp_server_log", "postgresql_log", "apache_error_log", "macos_wifi_log", "macos_appfirewall_log", "container_cri_log")
+LINUX_TYPES = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "process_list", "network_connections", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log", "linux_package_log", "macos_santa_log", "esxi_log", "vim_viminfo", "ftp_server_log", "postgresql_log", "apache_error_log", "macos_wifi_log", "macos_appfirewall_log", "container_cri_log", "bitbucket_audit_log")
 DOCUMENT_TYPES = ("pdf", "office_document", "image")
 CLOUD_TYPES = ("cloud_audit_log",)
 EMAIL_TYPES = ("email_message", "email_mbox")
@@ -160,6 +161,8 @@ def _sig(head: bytes, size: int):
         return mn
     if cr := _cri_detect(head):
         return cr
+    if bba := _bbaudit_detect(head):
+        return bba
     if head and b"\x00" not in head[:512] and _web_detect(head):
         return "web_access_log", "web_access_lines", "web server access log: at least two Common/Combined Log Format or AWS ELB request lines, or an IIS W3C '#Fields:' directive with request columns"
     if head and b"\x00" not in head[:512] and len(_AUTH_LINE.findall(head)) >= 2:
