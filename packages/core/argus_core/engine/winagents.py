@@ -27,6 +27,8 @@ from .parsers import recyclebin as RB
 from .parsers import schtask as ST
 from .parsers import setupapi as SA
 from .setupapi_rules import run_setupapi as _setupapi_result
+from .parsers import avlogs as AV
+from .avlog_rules import run_av as _av_result
 from .parsers.linuxart import ips_in, redact
 from .parsers import usnjrnl as UJ
 from .parsers import prefetch as PF
@@ -145,7 +147,10 @@ def register_windows_tools(tools: ToolRegistry, svc: Any) -> None:
              "windows.ese.analyze", True),
             ("windows.setupapi", "Reads a SetupAPI text log (setupapi.dev.log / setupapi.setup.log): device and driver install sections with local times, "
              "exit status, warning/error counts; device instance ids decoded (USB storage vendor/product/serial, VID/PID). Nothing is resolved.",
-             "setupapi", MAX_EVTX, SA.parse, "windows.setupapi.analyze", False)):
+             "setupapi", MAX_EVTX, SA.parse, "windows.setupapi.analyze", False),
+            ("windows.avlog", "Reads an antivirus product text log (Sophos sav.txt, Symantec AV log, McAfee AccessProtectionLog, Trend Micro pccnt35/OfcUrlf): "
+             "detections, blocks, web-reputation blocks, clean-up results with their times; vendor codes kept raw, URL query strings removed. Nothing is "
+             "executed or looked up.", "avlog", MAX_EVTX, AV.parse, "windows.avlog.analyze", False)):
         tools.register(ToolSpec(name, name.replace(".", " "), "1.0.0", desc, _IN, _out(key), frozenset({cap}), _guard(make(name, name, key, limit, fn, whole)),
                                 permissions=frozenset({"evidence.open_for_analysis"}), evidence_params=("evidence_id",), timeout_s=120, restrictions={**reg, "max_bytes": limit}))
 
@@ -921,6 +926,12 @@ def run_setupapi(self, ctx: ExecutionContext) -> Result:
     return _setupapi_result(ev, out["evidence_sha256"], out["setupapi"], out["input_truncated"])
 
 
+def run_avlog(self, ctx: ExecutionContext) -> Result:
+    ev = ctx.inputs["evidence_id"]
+    out = ctx.tools.invoke("windows.avlog", {"evidence_id": ev}).output
+    return _av_result(ev, out["evidence_sha256"], out["avlog"], out["input_truncated"])
+
+
 def run_pshistory(self, ctx: ExecutionContext) -> Result:
     ev = ctx.inputs["evidence_id"]
     out = ctx.tools.invoke("windows.pshistory", {"evidence_id": ev}).output
@@ -1180,9 +1191,9 @@ def _run_vba(ev, sha, whole, c) -> Result:
     return r
 
 
-WIN_IN = _obj({"evidence_id": _ID, "evidence_type": {"type": "string", "enum": ["evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log"]}}, ["evidence_id", "evidence_type"])
-_RUN = {"evtx": run_evtx, "registry_hive": run_registry, "windows_lnk": run_lnk, "windows_prefetch": run_prefetch, "ntfs_mft": run_mft, "ntfs_usnjrnl": run_usn, "windows_recycle_bin": run_recycle, "windows_scheduled_task": run_task, "ole_compound_file": run_compound, "windows_custom_destinations": run_customdest, "windows_powershell_history": run_pshistory, "ese_database": run_ese, "windows_setupapi_log": run_setupapi}
-_TOOL = {"evtx": "windows.evtx", "registry_hive": "windows.registry", "windows_lnk": "windows.lnk", "windows_prefetch": "windows.prefetch", "ntfs_mft": "windows.mft", "ntfs_usnjrnl": "windows.usnjrnl", "windows_recycle_bin": "windows.recyclebin", "windows_scheduled_task": "windows.schtask", "ole_compound_file": "windows.compound", "windows_custom_destinations": "windows.customdest", "windows_powershell_history": "windows.pshistory", "ese_database": "windows.ese", "windows_setupapi_log": "windows.setupapi"}
+WIN_IN = _obj({"evidence_id": _ID, "evidence_type": {"type": "string", "enum": ["evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log"]}}, ["evidence_id", "evidence_type"])
+_RUN = {"evtx": run_evtx, "registry_hive": run_registry, "windows_lnk": run_lnk, "windows_prefetch": run_prefetch, "ntfs_mft": run_mft, "ntfs_usnjrnl": run_usn, "windows_recycle_bin": run_recycle, "windows_scheduled_task": run_task, "ole_compound_file": run_compound, "windows_custom_destinations": run_customdest, "windows_powershell_history": run_pshistory, "ese_database": run_ese, "windows_setupapi_log": run_setupapi, "antivirus_log": run_avlog}
+_TOOL = {"evtx": "windows.evtx", "registry_hive": "windows.registry", "windows_lnk": "windows.lnk", "windows_prefetch": "windows.prefetch", "ntfs_mft": "windows.mft", "ntfs_usnjrnl": "windows.usnjrnl", "windows_recycle_bin": "windows.recyclebin", "windows_scheduled_task": "windows.schtask", "ole_compound_file": "windows.compound", "windows_custom_destinations": "windows.customdest", "windows_powershell_history": "windows.pshistory", "ese_database": "windows.ese", "windows_setupapi_log": "windows.setupapi", "antivirus_log": "windows.avlog"}
 
 
 class WindowsArtifactsAgent(Agent):

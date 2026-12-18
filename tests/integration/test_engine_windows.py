@@ -252,6 +252,32 @@ class Windows(_ti.Investigate):
         self.assertTrue(all(x["explanation"]["catalogued"] for x in f.values()))
         self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("win.")])
 
+    def test_antivirus_log(self):
+        import avfix as AF
+        d = AF.mcafee(("9/27/2013", "2:42:26 PM", "Blocked by Access Protection rule ", "DOM\\u", "C:\\t\\pe.exe", "C:\\McAfee\\a.exe",
+                       "Common Standard Protection:Prevent termination of McAfee processes", "Action blocked : Terminate"),
+                      ("9/27/2013", "2:44:00 PM", "Would be blocked by Access Protection rule  (rule is currently not enforced) ", "DOM\\u", "C:\\Users\\u\\a.exe",
+                       "C:\\Windows\\x.exe", "Common Maximum Protection:Prevent creation of new executable files in the Windows folder", "Action blocked : Create"))
+        ts, rep = self._go(d)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "antivirus_log")
+        self.assertEqual(ts["e0.windows"]["state"], "completed")
+        f = {x["rule"]: x for x in rep["findings"] if x["rule"]}
+        self.assertEqual(sorted(f), ["av_access_protection_block", "av_tamper_attempt"])
+        self.assertEqual(f["av_tamper_attempt"]["basis"][0]["locator"], "line 1")
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in f.values()))
+        self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("av.")])
+
+    def test_antivirus_web_reputation_timeline(self):
+        import avfix as AF
+        d = AF.trend_web(("20240105", "1000", "http://bad.example/x.exe?k=SECRETQ", "4E", "Malware Accomplice", "C:\\u\\wget.exe", "1704448800"),
+                         ("20240105", "1001", "http://bad.example/y.exe", "4E", "Malware Accomplice", "C:\\u\\wget.exe", "1704448860"))
+        ts, rep = self._go(d)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "antivirus_log")
+        f = [x for x in rep["findings"] if x["rule"] == "av_web_reputation_block"]
+        self.assertEqual((len(f), f[0]["severity"]), (1, "medium"))
+        self.assertEqual(sorted(e["kind"] for e in rep["timeline"] if e["kind"].startswith("av.")), ["av.web_block", "av.web_block"])
+        self.assertNotIn("SECRETQ", repr(rep))
+
     def test_srum(self):
         rclone = "\\Device\\HarddiskVolume3\\Users\\bob\\Downloads\\rclone.exe"
         svchost = "\\Device\\HarddiskVolume3\\Windows\\System32\\svchost.exe"

@@ -20,7 +20,7 @@ from .rule_catalog import NATURE_MEANING, lookup
 BASE_CAPS = ("evidence.verify_integrity", "evidence.describe", "evidence.classify")
 NOT_APPLICABLE = ("condition_not_met", "dependency_skipped")
 LINUX = ("linux_auth_log", "linux_passwd", "linux_crontab", "linux_shell_history", "linux_utmp", "linux_journal", "linux_audit_log", "macos_plist", "ssh_authorized_keys", "systemd_unit", "web_access_log")
-WINDOWS = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log")
+WINDOWS = ("evtx", "registry_hive", "windows_lnk", "windows_prefetch", "ntfs_mft", "ntfs_usnjrnl", "windows_recycle_bin", "windows_scheduled_task", "ole_compound_file", "windows_custom_destinations", "windows_powershell_history", "ese_database", "windows_setupapi_log", "antivirus_log")
 SIGNIN_LINUX = ("ssh_success_after_failures",)
 SIGNIN_WIN = ("win_logon_after_failures",)
 SIGNIN_CLOUD = ("cloud_success_after_failures", "cloud_password_spray", "cloud_mfa_fatigue")
