@@ -30,6 +30,7 @@ from pathlib import Path, PurePosixPath
 from typing import Optional
 
 from .errors import ConfigError, ValidationError
+from argus_core import compat
 
 FORMAT = "argus-case-export/1"
 RESERVED = ("manifest.json", "manifest.sig", "signing-key.pub")
@@ -46,14 +47,14 @@ def fingerprint(public_key) -> str:
 def _read_private_file(path: str) -> bytes:
     """Owner-only regular file, not a symlink (the same rules as every other ARGUS secret file)."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = compat.os_open(path, os.O_RDONLY, nofollow=True)
     except OSError as e:
         raise ConfigError(f"export signing key {path!r} cannot be opened ({type(e).__name__})") from e
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             raise ConfigError("export signing key must be a regular file")
-        if st.st_mode & 0o077:
+        if not compat.private_file_ok(st, check_owner=False):
             raise ConfigError("export signing key must not be readable by group or others (chmod 600)")
         with os.fdopen(fd, "rb", closefd=False) as f:
             return f.read(65536)
@@ -203,7 +204,7 @@ def keygen(out: str) -> str:
     from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
     key = Ed25519PrivateKey.generate()
     pem = key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
-    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    fd = compat.os_open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, nofollow=True)
     with os.fdopen(fd, "wb") as f:
         f.write(pem)
     return fingerprint(key.public_key())

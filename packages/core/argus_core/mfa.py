@@ -21,6 +21,7 @@ from typing import Optional
 from urllib.parse import quote
 
 from .errors import ConfigError, ValidationError
+from argus_core import compat
 
 STEP_S = 30
 DIGITS = 6
@@ -107,13 +108,13 @@ class SecretBox:
     @classmethod
     def from_file(cls, path: str) -> "SecretBox":
         try:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            fd = compat.os_open(path, os.O_RDONLY, nofollow=True)
         except OSError as e:
             raise ConfigError(f"cannot open ARGUS_MFA_KEY_FILE: {e.strerror}") from e
         try:
             import stat
             st = os.fstat(fd)
-            if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o077 or st.st_size > 256:
+            if not compat.private_file_ok(st, check_owner=False) or st.st_size > 256:
                 raise ConfigError("ARGUS_MFA_KEY_FILE must be a small regular file with no group/other access (chmod 600)")
             raw = os.read(fd, 256).decode("ascii", "replace").strip()
         finally:

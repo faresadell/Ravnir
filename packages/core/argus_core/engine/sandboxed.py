@@ -13,9 +13,13 @@ import contextlib
 import ctypes
 import hashlib
 import os
+import sys
 import tempfile
 from dataclasses import dataclass, field
-import resource
+try:
+    import resource
+except ImportError:          # Windows: run_bounded refuses before any tool starts
+    resource = None
 import shutil
 import signal
 import subprocess
@@ -61,6 +65,8 @@ def _libc():
 def landlock_abi() -> int:
     """Landlock ABI version usable here (0 = none). Probed once."""
     global _LANDLOCK
+    if _LANDLOCK is None and not sys.platform.startswith("linux"):
+        _LANDLOCK = 0                                                 # Landlock is a Linux LSM; syscall numbers mean something else elsewhere
     if _LANDLOCK is None:
         try:
             v = _libc().syscall(_SYS_CREATE, None, ctypes.c_size_t(0), ctypes.c_uint32(1))   # LANDLOCK_CREATE_RULESET_VERSION
@@ -230,7 +236,7 @@ _SECCOMP_ARCH = {"x86_64": (0xC000003E, 41, 425), "aarch64": (0xC00000B7, 198, 4
 
 
 def seccomp_inet_supported() -> bool:
-    return os.uname().machine in _SECCOMP_ARCH
+    return sys.platform.startswith("linux") and os.uname().machine in _SECCOMP_ARCH   # seccomp is Linux-only (macOS also reports x86_64)
 
 
 def _seccomp_deny_inet() -> None:
@@ -275,7 +281,11 @@ def _seccomp_deny_inet() -> None:
 def run_bounded(argv: list, *, timeout_s: float = 60.0, max_out: int = MAX_OUT, mem_mb: int = 1024, cpu_s: int = 60, nproc: int = 64,
                 want_net_isolation: bool = True, env_extra: "dict | None" = None, fsize_mb: int = 0, confine: "Confinement | None" = None) -> dict:
     """-> {exit_code, stdout, stderr, timed_out, truncated, isolation: {...}}. Never raises for a non-zero exit; raises OSError if the binary cannot start."""
-    iso = {"shell": False, "env_scrubbed": True, "rlimits": {"as_mb": mem_mb, "cpu_s": cpu_s, "nproc": nproc, "fsize_mb": min(max(fsize_mb, 0), 64),
+    if os.name == "nt":
+        import errno
+        raise OSError(errno.ENOSYS, "external analysis tools are not run on Windows: there is no confinement backend (fail closed)")
+    as_limit = sys.platform.startswith("linux")                     # macOS does not enforce RLIMIT_AS: it is not set there and not reported
+    iso = {"shell": False, "env_scrubbed": True, "rlimits": {"as_mb": mem_mb if as_limit else None, "cpu_s": cpu_s, "nproc": nproc, "fsize_mb": min(max(fsize_mb, 0), 64),
                                                                                                          "note": "no data can be written; empty files could still be created" if fsize_mb <= 0 else "file writes capped per file at fsize_mb"}, "timeout_s": timeout_s,
            "network_namespace": False}
     cmd = list(argv)
@@ -300,7 +310,8 @@ def run_bounded(argv: list, *, timeout_s: float = 60.0, max_out: int = MAX_OUT, 
         iso["network_namespace"] = True
 
     def limits() -> None:
-        resource.setrlimit(resource.RLIMIT_AS, (mem_mb << 20, mem_mb << 20))
+        if as_limit:
+            resource.setrlimit(resource.RLIMIT_AS, (mem_mb << 20, mem_mb << 20))
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
         fs = min(max(fsize_mb, 0), 64) << 20
         resource.setrlimit(resource.RLIMIT_FSIZE, (fs, fs))                         # by default the tool may not write files; a caller may allow a small cap (e.g. a private cache dir)

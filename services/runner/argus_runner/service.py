@@ -11,7 +11,6 @@ changed, the runner drains, releases unfinished requests for the next runner and
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import os
 import signal
@@ -33,6 +32,7 @@ from argus_core.config import Config
 from argus_core.errors import AuthenticationError, AuthorizationError, ConfigError
 from argus_core.licensing import LicenseError
 from argus_core.service import EvidenceService
+from argus_core import compat
 
 HEARTBEAT = "heartbeat.json"
 LOCK = "runner.lock"
@@ -105,9 +105,9 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
             st = os.stat(pw_path)
             if not stat.S_ISREG(st.st_mode):
                 problems.append("ARGUS_RUNNER_PASSWORD_FILE is not a regular file")
-            elif st.st_mode & 0o077:
+            elif not compat.private_file_ok(st, check_owner=False):
                 problems.append("ARGUS_RUNNER_PASSWORD_FILE must not be readable or writable by group/other (mode 0400/0600)")
-            elif st.st_uid not in (os.geteuid(), 0):
+            elif not compat.private_file_ok(st, allow_root=True):
                 problems.append("ARGUS_RUNNER_PASSWORD_FILE must be owned by the service user (or root)")
         except OSError as ex:
             problems.append(f"cannot stat ARGUS_RUNNER_PASSWORD_FILE: {ex.strerror}")
@@ -119,7 +119,7 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
             st = os.stat(sd)
             if not stat.S_ISDIR(st.st_mode):
                 problems.append("the runner state directory is not a directory")
-            elif st.st_mode & 0o022:
+            elif not compat.dir_not_shared_writable(st):
                 problems.append("the runner state directory must not be group/other writable")
             elif not os.access(sd, os.W_OK | os.X_OK):
                 problems.append("the runner state directory is not writable by this user")
@@ -142,9 +142,9 @@ class AlreadyRunning(Exception):
 def acquire_lock(state_dir: Path):
     """The lease model already makes several runners SAFE (a request is claimed by exactly one); this lock only prevents an ACCIDENTAL second runner
     from sharing one heartbeat/state directory (and silently double-using the host). The kernel drops it when the process dies, also on SIGKILL."""
-    fd = os.open(state_dir / LOCK, os.O_RDWR | os.O_CREAT, 0o600)
+    fd = compat.os_open(state_dir / LOCK, os.O_RDWR | os.O_CREAT, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        compat.lock(fd, blocking=False)
     except OSError:
         os.close(fd)
         raise AlreadyRunning("another runner holds this state directory")

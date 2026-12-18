@@ -21,7 +21,6 @@ tuples a failed anchor write journaled at commit time, after verifying them agai
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import logging
 import os
@@ -39,6 +38,7 @@ from .hashchain import verify_chain
 from .sandbox import owner
 from .streamhash import hash_file
 from . import store as store_mod
+from argus_core import compat
 
 log = logging.getLogger("argus.storecheck")
 
@@ -80,7 +80,7 @@ class StoreChecker:
         self.svc, self.repo, self.store, self.anchors = svc, svc.repo, svc.store, svc.anchors
         self.upload_dir = Path(upload_dir) if upload_dir else None
         self.quarantine_days = quarantine_days
-        self.host = os.uname().nodename
+        self.host = compat.hostname()
         self.actor = f"store-reconciler:{self.host}"
 
     # ---- ownership helpers --------------------------------------------------------------------------------------------------------------------
@@ -348,10 +348,10 @@ class StoreChecker:
         self.svc._anchor(self.repo.append_audit(self.svc.clock(), self.actor, action, "store", object_id, {**details, "host": self.host}))
 
     def repair(self, *, retry_anchors: bool = False, verify_hashes: bool = False, case_id: Optional[str] = None) -> dict:
-        lockfd = os.open(self.store.root / LOCK, os.O_WRONLY | os.O_CREAT, 0o600)
+        lockfd = compat.os_open(self.store.root / LOCK, os.O_WRONLY | os.O_CREAT, 0o600)
         try:
             try:
-                fcntl.flock(lockfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                compat.lock(lockfd, blocking=False)
             except OSError:
                 raise Unavailable("another storecheck --repair is running on this store") from None
             report = self.check(verify_hashes=verify_hashes, case_id=case_id)       # a FRESH view; raises Unavailable (no repair) when the DB cannot be read

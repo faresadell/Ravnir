@@ -51,6 +51,7 @@ from .errors import (ArgusError, AuthenticationError, AuthorizationError, Config
 from .passwords import Argon2idHasher, Argon2Params, PasswordPolicy
 from .service import EvidenceService
 from .session_auth import PasswordSessionAuthenticator, TOKEN_LEN
+from argus_core import compat
 
 
 def _out(obj) -> None:
@@ -88,12 +89,12 @@ def _auth_factory(settings: AuthSettings, env: str):
 def _private_file(path: str, what: str) -> str:
     """Reads a small secret file; refuses symlinks, non-regular files, foreign owners and group/other access."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = compat.os_open(path, os.O_RDONLY, nofollow=True)
     except OSError as e:
         raise ConfigError(f"cannot open {what}: {e.strerror}") from e
     try:
         st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o077 or st.st_size > 4096:
+        if not compat.private_file_ok(st) or st.st_size > 4096:
             raise ConfigError(f"{what} must be a regular file (<= 4 KiB) owned by you with no group/other access (chmod 600)")
         return os.read(fd, 4096).decode("utf-8")
     finally:
@@ -135,7 +136,7 @@ def _write_token(token: str) -> str:
     d = os.path.dirname(path)
     os.makedirs(d, mode=0o700, exist_ok=True)
     tmp = f"{path}.{os.getpid()}.tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    fd = compat.os_open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "w") as f:
             f.write(token + "\n")
@@ -362,7 +363,7 @@ def main(argv=None) -> int:
                    "reviews": [dataclasses.asdict(r) for r in x["reviews"]]} for x in svc.list_findings(principal, a.case)])
         elif a.cmd == "case-export":
             res = svc.export_case(principal, a.case)
-            fd = os.open(a.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            fd = compat.os_open(a.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, nofollow=True)
             with os.fdopen(fd, "wb") as f:
                 f.write(res["bundle"])
             _out({"file": os.path.abspath(a.out), "manifest_sha256": res["manifest_sha256"], "fingerprint_sha256": res["fingerprint_sha256"]})

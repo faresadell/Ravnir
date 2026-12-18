@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from .errors import ValidationError
+from argus_core import compat
 
 PLATFORMS = ("linux", "windows", "macos")
 DEFAULT_CATALOG = Path(__file__).resolve().parents[3] / "deploy" / "collectors"
@@ -172,7 +173,7 @@ class JobSigner:
             p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             raw = Ed25519PrivateKey.generate().private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
             try:
-                fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                fd = compat.os_open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             except FileExistsError:
                 fd = None                      # another process created it first
             if fd is not None:
@@ -181,7 +182,7 @@ class JobSigner:
                     f.flush()
                     os.fsync(f.fileno())
         st = p.stat()
-        if st.st_mode & 0o077:
+        if not compat.private_file_ok(st, check_owner=False):
             raise ValidationError(f"the endpoint job key {p} must not be readable by group or others (chmod 600)")
         data = p.read_bytes()
         if len(data) != 32:

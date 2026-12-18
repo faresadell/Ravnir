@@ -24,6 +24,7 @@ from typing import BinaryIO, Callable, Optional
 from .errors import QuotaExceededError, ValidationError
 from .sandbox import owner
 from .streamhash import CHUNK, Digests, StreamHasher
+from argus_core import compat
 
 QUARANTINE = "quarantine"
 MANIFEST = "QUARANTINE.json"
@@ -57,10 +58,9 @@ class EvidenceStore:
         if hasattr(source, "read"):
             return source, False
         # O_NONBLOCK: opening a FIFO for reading would otherwise block forever before we can reject it.
-        flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
-                 | getattr(os, "O_NONBLOCK", 0))
+        flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
         try:
-            fd = os.open(os.fspath(source), flags)
+            fd = compat.os_open(os.fspath(source), flags, nofollow=True)
         except OSError as e:
             raise ValidationError(f"cannot open evidence source (missing, unreadable or symlink): {e.strerror}") from e
         try:
@@ -84,7 +84,7 @@ class EvidenceStore:
             # The ownership record exists BEFORE the first staged byte: a process killed at any later point leaves a part/object that names
             # its (dead) owner, so a reconciler can tell it from a live ingest (Phase 18).
             owner.write_to(intent, {"evidence_id": evidence_id, "token": token})
-            fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = compat.os_open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except BaseException:
             intent.unlink(missing_ok=True)
             if owned:
@@ -160,13 +160,17 @@ class EvidenceStore:
         if not d.exists():
             return False
         os.chmod(d, 0o700)
+        if compat.WINDOWS and (d / "original").exists():
+            os.chmod(d / "original", 0o600)   # Windows refuses to delete a read-only file
         shutil.rmtree(d)
         self._fsync_dir(self.objects)
         return True
 
     @staticmethod
     def _fsync_dir(path: Path) -> None:
-        fd = os.open(path, os.O_RDONLY)
+        if compat.WINDOWS:            # directories cannot be opened for fsync on Windows; NTFS journals the rename itself
+            return
+        fd = compat.os_open(path, os.O_RDONLY)
         try:
             os.fsync(fd)
         finally:

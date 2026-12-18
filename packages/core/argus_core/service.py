@@ -42,6 +42,7 @@ from .repository import SqliteRepository
 from .repository_api import Appended, EvidenceRepository
 from .store import EvidenceStore
 from .streamhash import CHUNK, hash_file
+from argus_core import compat
 
 DEFAULT_MAX_BYTES = 64 * 1024**3  # fail-closed ceiling; override explicitly per deployment
 CONTEXTS = ("pre_job", "post_job", "periodic", "manual")
@@ -483,7 +484,7 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
             raise EvidenceIntegrityError(f"evidence is {rec.state}; it is not read")
         path = self.store.path_for(rec.storage_relpath)
         try:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            fd = compat.os_open(path, os.O_RDONLY, nofollow=True)
             try:
                 head = os.read(fd, HEAD_BYTES)
             finally:
@@ -504,7 +505,7 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
         self._actor_may(actor[len("engine:"):] if actor.startswith("engine:") else actor, Permission.EVIDENCE_OPEN, rec.case_id)
         path = self._open_for_analysis_as(actor, evidence_id, purpose)
         try:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            fd = compat.os_open(path, os.O_RDONLY, nofollow=True)
             try:
                 data = os.read(fd, max_bytes + 1)
                 while len(data) <= max_bytes:

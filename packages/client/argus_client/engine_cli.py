@@ -105,12 +105,15 @@ def _session_file() -> str:
 def _read_private(path: str) -> str:
     """Reads the session file written by `argus-core login`: refuses symlinks, non-regular files, foreign owners and group/other access."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        if os.name == "nt" and os.path.islink(path):          # Windows has no O_NOFOLLOW; its access control is the per-user ACL
+            raise OSError(40, "refusing to follow a link")
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
     except OSError as e:
         raise CliError(4, "not_authenticated", f"cannot open the session file: {e.strerror}") from e
     try:
         st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o077 or st.st_size > 4096:
+        posix_bad = os.name != "nt" and (st.st_uid != os.geteuid() or st.st_mode & 0o077)
+        if not stat.S_ISREG(st.st_mode) or posix_bad or st.st_size > 4096:
             raise CliError(4, "not_authenticated", "the session file must be a regular file (<= 4 KiB) owned by you with no group/other access (chmod 600)")
         return os.read(fd, 4096).decode("utf-8").strip()
     finally:

@@ -1,0 +1,75 @@
+name: Workstation bundles
+
+# Builds the self-contained ARGUS Workstation bundle on each desktop platform and runs it the way a customer would
+# (scripts/workstation_smoke.py). The bundles are UNSIGNED previews: code signing and notarisation use the owner's certificates at
+# the release step, and the website lists only release-gated artifacts.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workstation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portability:
+    name: Portability unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements/dev.txt -r requirements/api.txt -r requirements/auth.txt
+      - name: Platform layer and evidence store
+        run: python -m pytest -q -p no:cacheprovider tests/unit/test_compat.py
+
+  bundle:
+    name: Bundle + smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Build the console
+        working-directory: apps/web
+        run: npm ci && npm run build
+      - name: Package
+        run: python scripts/package_workstation.py --version "ci-${GITHUB_SHA::12}"
+      - name: Smoke test the bundle
+        run: |
+          pip install -r requirements/core.txt -r requirements/auth.txt
+          python scripts/workstation_smoke.py "$(ls dist/workstation/*.zip dist/workstation/*.tar.gz 2>/dev/null | head -1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: argus-workstation-${{ runner.os }}-unsigned-preview
+          path: |
+            dist/workstation/*.zip
+            dist/workstation/*.tar.gz
+            dist/workstation/*.sha256
+          retention-days: 14
+          if-no-files-found: error

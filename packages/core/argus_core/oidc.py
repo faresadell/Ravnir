@@ -33,6 +33,7 @@ from datetime import datetime, timedelta
 from typing import Callable, Mapping, Optional
 
 from .errors import AuthenticationError, ConfigError, ValidationError
+from argus_core import compat
 
 ALLOWED_ALGS = ("RS256", "PS256", "ES256")
 MFA_AMR = frozenset({"mfa", "otp", "hwk", "fido", "swk", "sc"})
@@ -261,12 +262,12 @@ def read_secret_file(path: str, what: str) -> str:
     """Small secret file: no symlink, regular, owner-only (chmod 600)."""
     import stat
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = compat.os_open(path, os.O_RDONLY, nofollow=True)
     except OSError as e:
         raise ConfigError(f"cannot open {what}: {e.strerror}") from e
     try:
         st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o077 or st.st_size > 4096:
+        if not compat.private_file_ok(st, check_owner=False) or st.st_size > 4096:
             raise ConfigError(f"{what} must be a regular file (<= 4 KiB) with no group/other access (chmod 600)")
         return os.read(fd, 4096).decode("utf-8")
     finally:

@@ -8,7 +8,6 @@ defeats the check (documented limitation).
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
@@ -16,6 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from .errors import ValidationError
+from argus_core import compat
 
 JOURNAL = "anchor-pending.jsonl"
 
@@ -36,7 +36,7 @@ class AnchorLog:
         return self.dir / f"{chain}.anchor"
 
     def append(self, chain: str, seq: int, entry_hash: str) -> None:
-        fd = os.open(self._path(chain), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        fd = compat.os_open(self._path(chain), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         try:
             os.write(fd, f"{seq} {entry_hash}\n".encode("ascii"))
             os.fsync(fd)
@@ -57,15 +57,15 @@ class AnchorLog:
 
     # ---- pending journal (Phase 18) ------------------------------------------------------------------------------------------
     def _jlock(self):
-        fd = os.open(self.journal_path.with_name(JOURNAL + ".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        fd = compat.os_open(self.journal_path.with_name(JOURNAL + ".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
+        compat.lock(fd)
         return fd
 
     def journal_add(self, tuples, at: str) -> None:
         """Remember (chain, seq, hash) tuples whose anchor write failed. fsynced; raises OSError when even this is impossible."""
         fd = self._jlock()
         try:
-            jfd = os.open(self.journal_path, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            jfd = compat.os_open(self.journal_path, os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o600, nofollow=True)
             try:
                 if os.fstat(jfd).st_size and os.pread(jfd, 1, os.fstat(jfd).st_size - 1) != b"\n":
                     os.write(jfd, b"\n")          # a torn last line (crash mid-append) must not swallow the next entry
