@@ -62,7 +62,7 @@ cloud tenant, and evidence never leaves the customer's infrastructure.
   - customer portal, marketing website and desktop bundles.
 
 Old name: ARGUS. Code identifiers still use `argus_*` and `ARGUS_*` (renaming them is not required and would break migrations and
-deployments). The public name is **Ravnir**. Domain planned: ravnir.org. Repository: github.com/faresadell/Ravnir (formerly argus-dfir).
+deployments). The public name is **Ravnir**. Domain: ravnir.org (bought at Spaceship, connected to the Vercel site project; DNS: A @ to Vercel, CNAME www to the Vercel target; verified from public resolvers on 2026-12-18). Repository: github.com/faresadell/Ravnir (formerly argus-dfir).
 
 ## 2. Repository layout
 
@@ -252,7 +252,7 @@ Every item below is V in the ledger unless marked.
 |---|---|
 | Company legal name, sales and support emails, jurisdiction | `site/site.json` (placeholders block `--release`) |
 | Legal review of privacy notice, terms, EULA, terms of sale | `site/legal/*.html`, docs/LEGAL_REVIEW.md, then `legal_reviewed: true` |
-| Domain ravnir.org connected in Vercel | Vercel project settings |
+| Domain ravnir.org connected in Vercel | Done 2026-12-18 (ravnir.org redirects to www.ravnir.org). Still open: set `ASK_ALLOWED_ORIGINS` only if the site is served from another origin |
 | xAI key for the site assistant | Vercel env `XAI_API_KEY` (optional `XAI_MODEL`, `ASK_ALLOWED_ORIGINS`) |
 | Portal hosting (VPS + HTTPS), SMTP, trial-only key | docs/PORTAL.md; then `portal_url` in site.json |
 | Vendor licence key, release signing key | Owner's machine only (docs/OWNER_SIGNING_AR.md); never in the repo |

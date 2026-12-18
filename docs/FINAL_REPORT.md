@@ -216,7 +216,7 @@ Details for the brand film:
 |---|---|
 | Company legal name, sales and support emails, jurisdiction | `site/site.json` (placeholders block `--release`) |
 | Legal review of privacy notice, terms, EULA, terms of sale | `site/legal/*`, `docs/LEGAL_REVIEW.md`, then `legal_reviewed: true` |
-| Domain ravnir.org in Vercel | Vercel project settings |
+| Domain ravnir.org in Vercel | Done 2026-12-18 (owner confirmed it opens) |
 | `XAI_API_KEY` (optional `XAI_MODEL`, `ASK_ALLOWED_ORIGINS`) | Vercel environment |
 | Portal hosting (VPS + HTTPS), SMTP, trial-only key, then `portal_url` | `docs/PORTAL.md`, `site/site.json` |
 | Vendor licence key and release signing key | owner's machine only (`docs/OWNER_SIGNING_AR.md`), never in the repo |
