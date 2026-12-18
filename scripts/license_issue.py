@@ -10,7 +10,7 @@ It is never shipped to customers and never run by the product or CI against a re
   license_issue.py keygen --key-id vendor-2027 --out ~/argus-vendor/license-signing.pem
   license_issue.py issue  --key ~/argus-vendor/license-signing.pem --key-id vendor-2027 \
                           --license-id L-0001 --customer "Example Corp" --plan team --days 365 [--seats 10] [--deployment self_hosted]
-  license_issue.py trial  --key ... --key-id ... --license-id T-0001 --customer "Prospect Ltd"      (7 days, plan trial)
+  license_issue.py trial  --key ... --key-id ... --license-id T-0001 --customer "Prospect Ltd"      (14 days, plan trial)
 """
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ def main() -> None:
     if a.cmd == "keygen":
         keygen(a)
     elif a.cmd == "trial":
-        issue(a, "trial", 7)
+        issue(a, "trial", licensing.TRIAL_MAX.days)
     else:
         issue(a, a.plan, a.days)
 

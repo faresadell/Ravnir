@@ -72,11 +72,11 @@ class Verify(unittest.TestCase):
         self.assertRaises(ValidationError, L.verify, "x" * (L.MAX_DOC + 1), self.keys)
         self.assertRaises(ValidationError, L.verify, "{not json", self.keys)
 
-    def test_trial_is_capped_at_seven_days_and_seat_limited(self):
-        ok = self.doc(plan="trial", not_after="2027-01-08T00:00:00+00:00")
+    def test_trial_is_capped_at_fourteen_days_and_seat_limited(self):
+        ok = self.doc(plan="trial", not_after="2027-01-15T00:00:00+00:00")
         self.assertEqual(L.verify(ok, self.keys).seats, 3)
-        with self.assertRaisesRegex(ValidationError, "7 days"):
-            L.verify(self.doc(plan="trial", not_after="2027-01-08T00:00:01+00:00"), self.keys)
+        with self.assertRaisesRegex(ValidationError, "14 days"):
+            L.verify(self.doc(plan="trial", not_after="2027-01-15T00:00:01+00:00"), self.keys)
         with self.assertRaisesRegex(ValidationError, "seat-limited"):
             d = payload(plan="trial", not_after="2027-01-05T00:00:00+00:00")
             d["seats"] = None

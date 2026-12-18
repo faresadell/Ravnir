@@ -1,4 +1,4 @@
-"""Commercial licensing: signed offline licences, plans, a 7-day trial, seats and feature entitlements, all enforced on the SERVER.
+"""Commercial licensing: signed offline licences, plans, a 14-day trial, seats and feature entitlements, all enforced on the SERVER.
 
 Trust model
   * A licence is a JSON document `{"format": "argus-license/1", "key_id", "payload": {...}, "signature": base64}`. The signature is Ed25519
@@ -7,7 +7,7 @@ Trust model
     The vendor's PRIVATE key never enters this repository, a deployment or CI: it lives with the vendor's licence-issuing service, the same
     rule as the release owner key. Tests use ephemeral keys.
   * No phone-home: verification is offline, which suits air-gapped labs. A trial is a vendor-signed licence of plan `trial` whose validity
-    may not exceed 7 days (checked here, so a trial cannot be stretched by whoever signs it by mistake). There is no self-issued trial:
+    may not exceed 14 days (checked here, so a trial cannot be stretched by whoever signs it by mistake). There is no self-issued trial:
     a client-side trial counter would be trivially reset.
 
 Enforcement (decided here, applied by `EvidenceService._authorize`, so the CLI and the API cannot diverge)
@@ -35,7 +35,7 @@ from typing import Any, Mapping, Optional
 from .errors import ArgusError, ConfigError, ValidationError
 
 FORMAT = "argus-license/1"
-TRIAL_MAX = timedelta(days=7)
+TRIAL_MAX = timedelta(days=14)
 CLOCK_SKEW = timedelta(hours=24)
 
 # Features are coarse product modules. Every permission that needs one is mapped in auth.PERMISSION_FEATURE.
@@ -188,7 +188,7 @@ def verify(document: Any, keys: Mapping[str, Any]) -> License:
         raise ValidationError("licence validity window is empty")
     if plan == "trial":
         if na - nb > TRIAL_MAX:
-            raise ValidationError("a trial licence may not be valid for more than 7 days")
+            raise ValidationError("a trial licence may not be valid for more than 14 days")
         if seats is None:
             raise ValidationError("a trial licence must be seat-limited")
     return License(payload["license_id"], payload["customer"].strip(), plan, payload["deployment"], seats, max_cases,

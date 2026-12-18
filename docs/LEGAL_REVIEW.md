@@ -12,7 +12,7 @@ a lawyer has read the texts.
 | File | Content |
 |---|---|
 | `site/legal/privacy.html` | Privacy notice: the website (no cookies, no scripts, no third parties; hosting logs), enquiries, customers (Paddle as merchant of record, offline licences, support bundles without evidence), what we never receive, retention, rights |
-| `site/legal/terms.html` | Website and purchase terms: quotes and orders, Paddle, evaluation licences (7 days), expiry to read-only, support, liability cap, governing law |
+| `site/legal/terms.html` | Website and purchase terms: quotes and orders, Paddle, evaluation licences (14 days), expiry to read-only, support, liability cap, governing law |
 | `site/legal/eula.html` | End-user licence: grant per deployment and seats, restrictions (no bypassing licence, audit or integrity controls), customer data stays with the customer, third-party components, expiry and termination, 90-day warranty, liability, export control |
 
 Values the owner must supply in `site/site.json` (the release gate refuses placeholders and undefined tokens): `company`,
@@ -21,7 +21,7 @@ Values the owner must supply in `site/site.json` (the release gate refuses place
 ## Facts the texts rely on (checked against the code)
 
 - Licence checks are offline; licences are not revoked remotely; an expired licence makes the installation read-only (docs/LICENSING.md).
-- Evaluation licences last up to 7 days.
+- Evaluation licences last up to 14 days.
 - Support bundles contain no evidence, names or hashes (ledger row "Support diagnostics without evidence").
 - Billing goes through Paddle (ledger row "Billing (Paddle)"); Paddle is merchant of record by the owner's decision.
 - One installation per customer (owner decision, 2026-12).

@@ -17,7 +17,7 @@ disagree. A UI that hides a button is never the control.
 ¹ `orgs` grants nothing yet. The owner chose one install per customer (2026-12); in-instance organisations are deferred.
 
 A licence may override `features`, `seats` and `max_cases` within these vocabularies; the signature covers every field.
-Administrators never use a seat. The trial lasts **at most 7 days**. The verifier rejects a longer trial even when it is correctly signed.
+Administrators never use a seat. The trial lasts **at most 14 days**. The verifier rejects a longer trial even when it is correctly signed.
 There is no self-issued trial: a client-side trial counter is trivially reset, so trials are issued by the vendor service like any
 other licence.
 
@@ -72,7 +72,7 @@ and no payment data. The vendor service is part of L7 (docs/LAUNCH_PROGRAM.md).
 
 ## Tests
 
-- `tests/unit/test_licensing.py`: tampering with any field, untrusted and forged keys, strict structure, the 7-day trial cap, the
+- `tests/unit/test_licensing.py`: tampering with any field, untrusted and forged keys, strict structure, the 14-day trial cap, the
   state machine, clock rollback, feature gates, embedded-key precedence and the issuing tool (including the refusal to write keys
   into the repository).
 - `tests/api/test_api_license.py`: the real HTTP API in production mode, from unlicensed read-only, through admin-only install and refusal of
