@@ -1,15 +1,15 @@
-"""ARGUS Workstation launcher (Windows, macOS, Linux). One examiner, this machine only: every service listens on 127.0.0.1.
+"""Ravnir Workstation launcher (Windows, macOS, Linux). One examiner, this machine only: every service listens on 127.0.0.1.
 
-  argus-workstation init       create the data folder, keys and the two accounts (administrator + examiner)
-  argus-workstation start      start the API, the analysis runner and the console, then open the browser (--no-browser to skip)
-  argus-workstation stop       stop everything this launcher started
-  argus-workstation status
+  ravnir-workstation init       create the data folder, keys and the two accounts (administrator + examiner)
+  ravnir-workstation start      start the API, the analysis runner and the console, then open the browser (--no-browser to skip)
+  ravnir-workstation stop       stop everything this launcher started
+  ravnir-workstation status
 
 Runs on the Python interpreter shipped inside the bundle (python/), so nothing has to be installed. Passwords are generated into files
 only you can read; they are never printed. Data lives in ARGUS_WORKSTATION_HOME, by default:
-  Windows  %LOCALAPPDATA%\\ARGUS Workstation
-  macOS    ~/Library/Application Support/ARGUS Workstation
-  Linux    ~/.local/share/argus-workstation
+  Windows  %LOCALAPPDATA%\\Ravnir Workstation
+  macOS    ~/Library/Application Support/Ravnir Workstation
+  Linux    ~/.local/share/ravnir-workstation
 The folder is restricted to you when it is created: mode 0700 on macOS and Linux, an ACL with only your account on Windows."""
 from __future__ import annotations
 
@@ -42,10 +42,10 @@ def default_home() -> Path:
     if os.environ.get("ARGUS_WORKSTATION_HOME"):
         return Path(os.environ["ARGUS_WORKSTATION_HOME"])
     if WINDOWS:
-        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "ARGUS Workstation"
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Ravnir Workstation"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "ARGUS Workstation"
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "argus-workstation"
+        return Path.home() / "Library" / "Application Support" / "Ravnir Workstation"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "ravnir-workstation"
 
 
 HOME = default_home()
@@ -202,23 +202,23 @@ def cmd_init() -> int:
             pass
         Path(session).unlink(missing_ok=True)
     (HOME / "initialised").touch()
-    start = "argus-workstation.cmd start" if WINDOWS else "argus-workstation start"
-    print(f"""ARGUS Workstation is initialised in {HOME}
+    start = "ravnir-workstation.cmd start" if WINDOWS else "ravnir-workstation start"
+    print(f"""Ravnir Workstation is initialised in {HOME}
 
   Administrator (licence, accounts):  admin     password in {S / 'admin-password'}
   Examiner (cases and evidence):      examiner  password in {S / 'examiner-password'}
 
 Change both passwords after the first sign-in. Install your licence as the administrator (System > Licence):
-without one, ARGUS opens read-only. Then run: {start}""")
+without one, Ravnir opens read-only. Then run: {start}""")
     return 0
 
 
 def cmd_start(no_browser: bool) -> int:
     if not (HOME / "initialised").exists():
-        raise Fail("run 'argus-workstation init' first")
+        raise Fail("run 'ravnir-workstation init' first")
     for svc in SERVICES:
         if running(svc):
-            raise Fail(f"already running ({svc}); use 'argus-workstation stop'")
+            raise Fail(f"already running ({svc}); use 'ravnir-workstation stop'")
     for port, var in ((API_PORT, "ARGUS_WORKSTATION_API_PORT"), (WEB_PORT, "ARGUS_WORKSTATION_WEB_PORT")):
         if not port_free(port):
             raise Fail(f"port {port} is in use (set {var})")
@@ -238,7 +238,7 @@ def cmd_start(no_browser: bool) -> int:
         cmd_stop(quiet=True)
         raise Fail(f"the console did not start; see {LOGS / 'web.log'}")
     url = f"http://127.0.0.1:{WEB_PORT}"
-    print(f"ARGUS Workstation is running: {url}")
+    print(f"Ravnir Workstation is running: {url}")
     if not no_browser:
         try:
             webbrowser.open(url)
@@ -283,7 +283,7 @@ def main(argv: list) -> int:
         if cmd == "status":
             return cmd_status()
     except Fail as e:
-        print(f"argus-workstation: {e}", file=sys.stderr)
+        print(f"ravnir-workstation: {e}", file=sys.stderr)
         return 1
     print(__doc__.split("\n\n")[1])
     return 2

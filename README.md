@@ -1,4 +1,4 @@
-# ARGUS DFIR
+# Ravnir
 
 Self-hosted, single-tenant Digital Forensics & Incident Response platform: evidence intake with hashing and chain of custody,
 content-based classification, planned and executed investigations by specialist agents over real parsers and sandboxed tools,

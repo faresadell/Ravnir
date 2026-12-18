@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/shell";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { Fingerprint, GitBranch, KeyRound, Lock, LogIn, ShieldCheck, FileText } from "lucide-react";
@@ -119,13 +120,10 @@ export default function LoginPage() {
       <div className="login-art">
         <div className="brand" style={{ padding: 0 }}>
           <span className="brand-mark" style={{ width: 36, height: 36 }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 2.5 3.5 6v5.6c0 5 3.6 8.9 8.5 9.9 4.9-1 8.5-4.9 8.5-9.9V6L12 2.5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-              <circle cx="12" cy="11.5" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-            </svg>
+            <Logo />
           </span>
           <span>
-            <div className="brand-name" style={{ fontSize: 16 }}>ARGUS</div>
+            <div className="brand-name" style={{ fontSize: 16 }}>Ravnir</div>
             <div className="brand-sub">{t("app.tagline")}</div>
           </span>
         </div>

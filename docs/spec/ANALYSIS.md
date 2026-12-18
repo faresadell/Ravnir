@@ -113,7 +113,7 @@ container, results and job state are recorded in one transaction, and tool avail
 ## Partition-aware `fls` (Phase 12, tool `sleuthkit_fls_partition`)
 Lists the files of ONE primary ext2/3/4 partition of a DOS/MBR disk image. Input: an evidence item of kind `mbr_disk` plus `partition_artifact_id` (a `disk_partition` artifact made by the `sleuthkit_mmls` workflow). Command in the sandbox is the SAME argument array as the whole-image adapter (`/opt/fls/fls -m / -r -p <view>`, no shell, runc, both seccomp modes, no network); profile `sleuthkit-fls-partition`.
 
-**Offset units (measured with the real 4.14.0 tool, tests/integration/test_partition_real.py).** `fls -o N` counts SECTORS of the size given by `-b` (default 512), NOT bytes: `fls -o <start_sector>` on the whole disk prints exactly what `fls` prints on the extracted partition. ARGUS never passes `-o`: the worker writes a bounded view file and `fls` sees only the view, so no user-controlled number reaches a command line.
+**Offset units (measured with the real 4.14.0 tool, tests/integration/test_partition_real.py).** `fls -o N` counts SECTORS of the size given by `-b` (default 512), NOT bytes: `fls -o <start_sector>` on the whole disk prints exactly what `fls` prints on the extracted partition. Ravnir never passes `-o`: the worker writes a bounded view file and `fls` sees only the view, so no user-controlled number reaches a command line.
 
 **Supported layouts (only these).** Scheme `dos`, 512-byte sectors, primary entries 0-3 of table 0, partition type 0x83 AND an ext superblock magic (0xEF53 at byte 1080 of the partition). The type code alone never classifies a partition. Everything else is refused (fail closed), with a stable code:
 

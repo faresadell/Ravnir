@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Per-request Content-Security-Policy with a script nonce (Next.js attaches the nonce to its own scripts).
- * No third-party origins are allowed: ARGUS is meant to run in isolated forensic networks.
+ * No third-party origins are allowed: Ravnir is meant to run in isolated forensic networks.
  */
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());

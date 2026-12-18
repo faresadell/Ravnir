@@ -36,7 +36,7 @@ it is already in scope.
 |---|---|
 | `manual_review` | Format not recognised; integrity mismatch; timeline events without a time zone |
 | `rerun` | A specialist task failed; the recorded reason is quoted |
-| `collect` | An archive (ARGUS does not open archives) |
+| `collect` | An archive (Ravnir does not open archives) |
 | `collect` | Login after failures (Linux): shell history and persistence (endpoint profiles `linux_shell_history`, `linux_persistence`) |
 | `collect` | Logon after failures (Windows): Prefetch, registry hives, Sysmon and PowerShell logs |
 | `collect` | Cloud sign-in attacks: the identity provider's audit log and the accounts' activity |
@@ -94,7 +94,7 @@ opt-in per deployment, because evidence must never be sent to an external servic
 
 ## Not built
 
-- **Dynamic analysis / VM detonation interface.** ARGUS never executes evidence. A sandbox interface would hand a sample to an isolated,
+- **Dynamic analysis / VM detonation interface.** Ravnir never executes evidence. A sandbox interface would hand a sample to an isolated,
   operator-run VM service and import its report. It needs:
   - its own isolation design;
   - a way to verify the isolation;

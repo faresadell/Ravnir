@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Build the ARGUS Workstation bundle for THIS machine's platform (run it on Windows, macOS or Linux; CI runs it on each).
+"""Build the Ravnir Workstation bundle for THIS machine's platform (run it on Windows, macOS or Linux; CI runs it on each).
 
-  python scripts/package_workstation.py            ->  dist/workstation/argus-workstation-<version>-<platform>.(zip|tar.gz) + .sha256
+  python scripts/package_workstation.py            ->  dist/workstation/ravnir-workstation-<version>-<platform>.(zip|tar.gz) + .sha256
 
 The bundle is self-contained: nothing has to be installed on the examiner's machine.
   python/   a relocatable CPython (python-build-standalone, pinned by version and SHA-256 below)
   lib/      the Python dependencies, binary wheels only (no build step runs), installed by that interpreter
-  app/      the ARGUS packages and data (playbooks, hunts, collectors, Sigma/YARA baselines), same layout as the container image
+  app/      the Ravnir packages and data (playbooks, hunts, collectors, Sigma/YARA baselines), same layout as the container image
   web/      the production build of the console (Next.js standalone; build it on the same platform: it holds native modules)
   node/     the Node.js runtime that ran the build (official build, checked for the platform)
-  bin/      the launcher (argus_workstation.py) and its wrapper; argus-workstation.cmd at the top on Windows
+  bin/      the launcher (ravnir_workstation.py) and its wrapper; ravnir-workstation.cmd at the top on Windows
   MANIFEST.json, SHA256SUMS, README.txt
 NOT included: third-party analysis tools (The Sleuth Kit, capa, FLOSS, ExifTool, qpdf, Volatility 3, tshark). The bundle is UNSIGNED:
 code signing (Authenticode, Apple Developer ID + notarisation) uses the owner's certificates at the final release step.
@@ -48,9 +48,9 @@ NOT_INCLUDED = ["The Sleuth Kit", "capa", "FLOSS", "ExifTool", "qpdf", "Volatili
 ISOLATION = {
     "linux": "third-party tools are confined with the host kernel's Landlock and seccomp where available; the result of every run records "
              "what was enforced",
-    "macos": "macOS has no confinement backend in ARGUS: third-party tools run with resource limits only and need network isolation "
+    "macos": "macOS has no confinement backend in Ravnir: third-party tools run with resource limits only and need network isolation "
              "(unshare), which macOS lacks, so they are refused by default; in-process parsers run",
-    "windows": "Windows has no confinement backend in ARGUS: third-party tools are never started (fail closed); in-process parsers run",
+    "windows": "Windows has no confinement backend in Ravnir: third-party tools are never started (fail closed); in-process parsers run",
 }
 
 
@@ -156,16 +156,16 @@ def install_deps(exe: Path, b: Path) -> list:
 
 def add_launcher(b: Path, target: str) -> None:
     (b / "bin").mkdir(exist_ok=True)
-    shutil.copy2(ROOT / "deploy" / "workstation" / "argus_workstation.py", b / "bin" / "argus_workstation.py")
+    shutil.copy2(ROOT / "deploy" / "workstation" / "ravnir_workstation.py", b / "bin" / "ravnir_workstation.py")
     osname = target.split("-")[0]
     shutil.copy2(ROOT / "deploy" / "workstation" / f"README-{osname}.txt", b / "README.txt")
     if osname == "windows":
-        (b / "argus-workstation.cmd").write_text('@echo off\r\n"%~dp0python\\python.exe" -I "%~dp0bin\\argus_workstation.py" %*\r\n',
+        (b / "ravnir-workstation.cmd").write_text('@echo off\r\n"%~dp0python\\python.exe" -I "%~dp0bin\\ravnir_workstation.py" %*\r\n',
                                                  encoding="ascii", newline="")
     else:
-        w = b / "bin" / "argus-workstation"
-        w.write_text('#!/bin/sh\n# ARGUS Workstation launcher: runs the bundled Python, nothing from the system.\n'
-                     'HERE="$(cd "$(dirname "$0")" && pwd -P)"\nexec "$HERE/../python/bin/python3" -I "$HERE/argus_workstation.py" "$@"\n',
+        w = b / "bin" / "ravnir-workstation"
+        w.write_text('#!/bin/sh\n# Ravnir Workstation launcher: runs the bundled Python, nothing from the system.\n'
+                     'HERE="$(cd "$(dirname "$0")" && pwd -P)"\nexec "$HERE/../python/bin/python3" -I "$HERE/ravnir_workstation.py" "$@"\n',
                      encoding="ascii", newline="\n")
         w.chmod(0o755)
 
@@ -213,19 +213,19 @@ def main() -> int:
     if not node:
         raise SystemExit("node was not found (set ARGUS_NODE_BIN)")
     out = ROOT / "dist" / "workstation"
-    name = f"argus-workstation-{version}-{target}"
+    name = f"ravnir-workstation-{version}-{target}"
     b = out / name
     shutil.rmtree(b, ignore_errors=True)
     for ext in (".zip", ".tar.gz"):
         (out / (name + ext)).unlink(missing_ok=True)
     b.mkdir(parents=True)
-    archive = fetch_python(target, Path(tempfile.gettempdir()) / "argus-pbs-cache", a.python_archive)
+    archive = fetch_python(target, Path(tempfile.gettempdir()) / "ravnir-pbs-cache", a.python_archive)
     exe = bundle_python(b, archive, target)
     deps = install_deps(exe, b)
     copy_app(b)
     node_version = copy_web(b, node, target)
     add_launcher(b, target)
-    m = {"product": "ARGUS Workstation", "version": version, "platform": target, "source_revision": rev,
+    m = {"product": "Ravnir Workstation", "version": version, "platform": target, "source_revision": rev,
          "python": {"version": PBS_PYTHON, "build": f"python-build-standalone {PBS_RELEASE}", "archive_sha256": TARGETS[target][1]},
          "node": node_version, "python_dependencies": deps, "signed": False, "not_included": NOT_INCLUDED,
          "isolation": ISOLATION[target.split("-")[0]]}

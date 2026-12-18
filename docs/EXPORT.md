@@ -1,11 +1,11 @@
 # Signed case export
 
 A signed export packs a case's records into one ZIP file that a third party (counsel, a court, an insurer, another lab) can check
-**without access to your ARGUS server**. The file is signed with your deployment's own key, never with a vendor key.
+**without access to your Ravnir server**. The file is signed with your deployment's own key, never with a vendor key.
 
 ## Setting up the server
 
-Create the signing key once, on the server, as the ARGUS service user:
+Create the signing key once, on the server, as the Ravnir service user:
 
 ```sh
 python -m argus_core.export keygen --out /etc/argus/export-signing.pem      # Ed25519, mode 0600, never overwrites an existing file
@@ -14,7 +14,7 @@ export ARGUS_EXPORT_SIGNING_KEY_FILE=/etc/argus/export-signing.pem
 
 `keygen` prints the key's **fingerprint** (SHA-256 of the public key). Publish it through a channel the recipients trust, for example
 your letterhead, your website, or the covering letter of each export. The server refuses a key file that is a symlink or is readable by
-group or others. Without a key, export is refused: ARGUS never produces an unsigned export.
+group or others. Without a key, export is refused: Ravnir never produces an unsigned export.
 
 Back up the key separately from the database. If it leaks, create a new one, publish the new fingerprint, and tell recipients that
 bundles signed by the old key after the leak date must not be trusted.

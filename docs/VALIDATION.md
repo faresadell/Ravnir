@@ -1,12 +1,12 @@
 # Validation: what is tested on what
 
-Every validation result in ARGUS is labelled by the kind of input it used. A result on synthetic input is never presented as evidence about real data.
+Every validation result in Ravnir is labelled by the kind of input it used. A result on synthetic input is never presented as evidence about real data.
 
 | Label | Meaning |
 |---|---|
 | **REAL** | data recorded on real systems by a third party (for example attack-simulation event logs) or real binaries; pinned by commit and SHA-256 |
-| **SYNTHETIC** | fixtures ARGUS builds itself (`tests/fixtures/winfix.py`, the gcc-built `tests/fixtures/flare/fixture_src.py`, generated pcaps); the ground truth is known by construction |
-| **MOCK** | a stand-in for an external program's output (recorded capa/FLOSS JSON, fake binaries used to test failure handling); tests ARGUS's handling only, never the tool |
+| **SYNTHETIC** | fixtures Ravnir builds itself (`tests/fixtures/winfix.py`, the gcc-built `tests/fixtures/flare/fixture_src.py`, generated pcaps); the ground truth is known by construction |
+| **MOCK** | a stand-in for an external program's output (recorded capa/FLOSS JSON, fake binaries used to test failure handling); tests Ravnir's handling only, never the tool |
 | **REFERENCE** | an independent implementation compared on the same input (python-evtx, pySigma); test-only, own virtualenv, separate process |
 
 ## Windows event logs
@@ -44,7 +44,7 @@ The expected set is exact: any extra match fails the test as an unreviewed poten
 | Output parsing and failure handling | recorded JSON, fake binaries | MOCK | `test_engine_flare.py` |
 | Benign false-positive rate | 24 real benign binaries: Ubuntu 24.04 system tools and pip's distlib Windows launchers (`tests/fixtures/realdata/benign_executables.json`) | REAL input, REAL capa | `test_real_benign_executables_produce_no_capa_findings` (CI job `flare-tools`) |
 
-**False positives found and fixed.** Under the original capa namespace table, **9 of 24** benign files carried at least one ARGUS finding:
+**False positives found and fixed.** Under the original capa namespace table, **9 of 24** benign files carried at least one Ravnir finding:
 
 | Namespace | Benign files |
 |---|---|
@@ -57,7 +57,7 @@ Those namespaces no longer produce findings. They are still listed as capabiliti
 persistence, impact) fired on **none**: 0 of 24. `git` was not analysed, because capa exceeded the run's CPU/memory limit; the result reports this.
 This measures false positives only. Without a malware corpus, the false-negative rate of the reduced table is **not measured**.
 
-No real malware corpus is used. Samples are never executed by ARGUS in any case: capa and FLOSS analyse statically, and FLOSS emulation is opt-in.
+No real malware corpus is used. Samples are never executed by Ravnir in any case: capa and FLOSS analyse statically, and FLOSS emulation is opt-in.
 
 ## Reproduce
 

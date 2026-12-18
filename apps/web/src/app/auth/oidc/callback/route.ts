@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   if (!r.ok || !data.token) return fail(req, "refused", data.error?.message);
   // A same-origin page navigates on: after a cross-site redirect chain the browser would not send the new SameSite=Strict cookie.
   const html = '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>Signed in</title>' +
-    '<p>Signed in. <a href="/">Continue to ARGUS</a></p>';
+    '<p>Signed in. <a href="/">Continue to Ravnir</a></p>';
   const res = new NextResponse(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   setSessionCookie(res, data.token, data.expires_at);
   res.cookies.set(STATE_COOKIE, "", { httpOnly: true, secure: cookieSecure(), sameSite: "lax", path: "/auth/oidc", maxAge: 0 });

@@ -6,8 +6,8 @@ import { I18nProvider, type Lang, type Theme } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "ARGUS DFIR", template: "%s · ARGUS DFIR" },
-  description: "ARGUS — evidence-first digital forensics and incident response platform",
+  title: { default: "Ravnir", template: "%s · Ravnir" },
+  description: "Ravnir — evidence-first digital forensics and incident response platform",
   robots: { index: false, follow: false },
 };
 

@@ -5,7 +5,7 @@ import { originAllowed } from "@/lib/server/origin";
 export const dynamic = "force-dynamic";
 
 /**
- * Same-origin proxy to the ARGUS API (`/api/v1/...` -> `<ARGUS_API_URL>/v1/...`).
+ * Same-origin proxy to the Ravnir API (`/api/v1/...` -> `<ARGUS_API_URL>/v1/...`).
  *  - Adds the bearer token from the httpOnly session cookie; browser code never sees it.
  *  - Refuses state-changing requests from a foreign Origin (CSRF defence in depth on top of SameSite=Strict).
  *  - Forwards only an allowlist of request/response headers; evidence uploads are streamed, never buffered.
@@ -50,7 +50,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   try {
     upstream = await fetch(url, init);
   } catch {
-    return err(502, "api_unreachable", "the ARGUS API is not reachable");
+    return err(502, "api_unreachable", "the Ravnir API is not reachable");
   }
   const out = new Headers({ "Cache-Control": "no-store" });
   for (const h of RES_HEADERS) {

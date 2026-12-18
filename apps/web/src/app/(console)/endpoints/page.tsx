@@ -27,7 +27,7 @@ function NewToken({ onDone }: { onDone: () => void }) {
   if (made) {
     return (
       <div className="stack">
-        <Notice tone="warn" title="Shown once">Copy the token now. ARGUS stores only its hash and cannot show it again. It enrolls one endpoint and expires <Time iso={made.expires_at} rel />.</Notice>
+        <Notice tone="warn" title="Shown once">Copy the token now. Ravnir stores only its hash and cannot show it again. It enrolls one endpoint and expires <Time iso={made.expires_at} rel />.</Notice>
         <div className="field"><label htmlFor="tk-token">Enrollment token</label><input id="tk-token" className="input mono" readOnly value={made.token ?? ""} onFocus={(e) => e.currentTarget.select()} /></div>
         <div className="field"><label htmlFor="tk-key">Job public key (pin it on the agent)</label><input id="tk-key" className="input mono" readOnly value={made.job_public_key ?? ""} onFocus={(e) => e.currentTarget.select()} /></div>
         <div className="field"><label>On the endpoint</label>

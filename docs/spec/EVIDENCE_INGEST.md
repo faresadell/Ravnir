@@ -42,5 +42,5 @@ Tests: `tests/integration`, `tests/security`, `tests/e2e` (run `scripts/run_test
   not an `actor` string. Do not expose this service on a network until real authentication exists.
 - Uploads are single-pass streams; resumable multi-part upload sessions are not implemented.
 - No sandboxing, no job queue, no analyzers, no reports, no web API/UI. Nothing here parses evidence content.
-- Tests use synthetic data only (`tests/support.py`, marked `ARGUS-SYNTHETIC-TEST-DATA`).
+- Tests use synthetic data only (`tests/support.py`, marked `Ravnir-SYNTHETIC-TEST-DATA`).
 - Concurrency tested with threads on one SQLite file only.

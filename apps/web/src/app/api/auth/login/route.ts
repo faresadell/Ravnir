@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       cache: "no-store",
     });
   } catch {
-    return NextResponse.json({ error: { code: "api_unreachable", message: "the ARGUS API is not reachable" } }, { status: 502 });
+    return NextResponse.json({ error: { code: "api_unreachable", message: "the Ravnir API is not reachable" } }, { status: 502 });
   }
   const data = (await r.json().catch(() => ({}))) as { token?: string; expires_at?: string; user?: unknown; error?: unknown };
   if (!r.ok || !data.token) {

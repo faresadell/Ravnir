@@ -1,13 +1,13 @@
-# ARGUS Workstation (Windows, macOS, Linux)
+# Ravnir Workstation (Windows, macOS, Linux)
 
 One examiner, one machine. The API, the analysis runner and the console run as the user's own processes and listen on `127.0.0.1` only.
 The console opens in the user's browser. There is no native window shell yet.
 
 | Platform | Archive | Launcher |
 |---|---|---|
-| Windows 10/11 x64 | `argus-workstation-<v>-windows-x86_64.zip` | `argus-workstation.cmd init / start / stop / status` |
-| macOS 11+ (Apple silicon) | `argus-workstation-<v>-macos-arm64.tar.gz` | `bin/argus-workstation ...` |
-| Linux x86-64 (glibc 2.17+) | `argus-workstation-<v>-linux-x86_64.tar.gz` | `bin/argus-workstation ...` |
+| Windows 10/11 x64 | `ravnir-workstation-<v>-windows-x86_64.zip` | `ravnir-workstation.cmd init / start / stop / status` |
+| macOS 11+ (Apple silicon) | `ravnir-workstation-<v>-macos-arm64.tar.gz` | `bin/ravnir-workstation ...` |
+| Linux x86-64 (glibc 2.17+) | `ravnir-workstation-<v>-linux-x86_64.tar.gz` | `bin/ravnir-workstation ...` |
 
 macOS on Intel (`macos-x86_64`) is supported by the packaging script but not built in CI yet.
 
@@ -17,8 +17,8 @@ Build on the platform you are packaging for (the console's standalone build hold
 
 ```
 cd apps/web && npm ci && npm run build && cd -
-python scripts/package_workstation.py              # dist/workstation/argus-workstation-<version>-<platform>.(zip|tar.gz) (+ .sha256)
-python scripts/workstation_smoke.py dist/workstation/argus-workstation-*.(zip|tar.gz)
+python scripts/package_workstation.py              # dist/workstation/ravnir-workstation-<version>-<platform>.(zip|tar.gz) (+ .sha256)
+python scripts/workstation_smoke.py dist/workstation/ravnir-workstation-*.(zip|tar.gz)
 ```
 
 CI (`.github/workflows/workstation.yml`) does exactly this on `windows-latest`, `macos-latest` and `ubuntu-latest` for every push, and
@@ -29,9 +29,9 @@ The bundle is self-contained; nothing has to be installed on the examiner's mach
 - `python/`: a relocatable CPython 3.12 (python-build-standalone), pinned by release and SHA-256 in the packaging script; a mismatch
   stops the build;
 - `lib/`: the Python dependencies, binary wheels only (no compiler runs), installed by that interpreter;
-- `app/`: the ARGUS packages and data;
+- `app/`: the Ravnir packages and data;
 - `web/` and `node/`: the console's standalone build and the Node.js runtime that built it (its platform is checked);
-- the launcher (`bin/argus_workstation.py`, one Python program for all three platforms, with a `.cmd` or shell wrapper),
+- the launcher (`bin/ravnir_workstation.py`, one Python program for all three platforms, with a `.cmd` or shell wrapper),
   `MANIFEST.json` (versions of everything inside, the isolation statement for the platform) and `SHA256SUMS`.
 
 It is **unsigned** until the final signing step with the owner's certificates (Authenticode on Windows; Developer ID and notarisation
@@ -64,7 +64,7 @@ Everything that differs between the platforms is in `packages/core/argus_core/co
 | Stopping services | process group, SIGTERM then SIGKILL | `taskkill /T /F` (SQLite's journal keeps the database consistent) |
 | Third-party analysis tools | Linux: Landlock + seccomp where available, recorded per run. macOS: no confinement backend; a tool needs network isolation (`unshare`), which macOS lacks, so it is refused by default; `run_bounded` does not set or claim RLIMIT_AS, which macOS does not enforce | never started: `run_isolated` and `run_bounded` refuse (fail closed). `analysis/runner.py` is fingerprinted by the Capability Registry, so it is left unchanged: `compat.windows_runner()` imports it with a stand-in for the missing `resource` module and swaps in a refusing `run_isolated` |
 
-ARGUS's own parsers and rules (EVTX, registry hives, logs, cloud and identity exports, and the rest of the engine) run
+Ravnir's own parsers and rules (EVTX, registry hives, logs, cloud and identity exports, and the rest of the engine) run
 in-process and behave the same on all three platforms.
 
 ## The `workstation` mode (`ARGUS_ENV=workstation`)
@@ -109,7 +109,7 @@ expiry. Test: `tests/integration/test_runner_process.py::test_waits_for_a_licenc
 - **Analysis tools are not bundled.** On Linux, The Sleuth Kit, capa, FLOSS, ExifTool and qpdf are used if the host has them;
   otherwise they are reported as unavailable. Tool confinement uses the host kernel's Landlock and seccomp. Run the isolation probe on
   the target machine before relying on it.
-- **No tool-based analysis on Windows or macOS.** Neither has a confinement backend in ARGUS, so third-party tools are not started there.
+- **No tool-based analysis on Windows or macOS.** Neither has a confinement backend in Ravnir, so third-party tools are not started there.
   Analyses that need one report the tool as unavailable, never a clean result.
 - **Unsigned.** Code signing (Authenticode; Developer ID and notarisation) uses the owner's certificates. Until then Windows SmartScreen
   warns, and macOS refuses binaries from an archive opened with Finder (the README says to unpack with `tar`).

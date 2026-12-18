@@ -1,6 +1,6 @@
 # Licensing, plans, trial and entitlements
 
-ARGUS licences are **signed offline documents**, verified on the customer's own server. They never phone home, so they work
+Ravnir licences are **signed offline documents**, verified on the customer's own server. They never phone home, so they work
 in air-gapped labs. Enforcement lives in the service layer (`EvidenceService._authorize`), so the API, the CLI and the console cannot
 disagree. A UI that hides a button is never the control.
 
@@ -51,7 +51,7 @@ Existing accounts are never disabled because of licensing.
   on their own machine with `scripts/license_issue.py keygen`. The tool refuses to write it inside a git working tree, encrypts it with a
   passphrase and writes it mode 0600.
 
-Limit: a customer who controls the server and modifies the ARGUS code can remove any software check. Offline licensing makes misuse
+Limit: a customer who controls the server and modifies the Ravnir code can remove any software check. Offline licensing makes misuse
 deliberate and detectable (tampered documents fail verification, and installations are recorded in an append-only table and the audit
 chain). It is backed by the licence agreement, as is usual for self-hosted security software.
 

@@ -84,7 +84,7 @@ function ExaminerDashboard() {
                 >
                   {d.investigations.recent.length === 0 ? (
                     <Empty icon={<FileSearch size={20} />} title="No investigations yet">
-                      Open a case, add evidence and start an investigation. ARGUS classifies each item by content and routes it to the right specialists.
+                      Open a case, add evidence and start an investigation. Ravnir classifies each item by content and routes it to the right specialists.
                     </Empty>
                   ) : (
                     <div className="table-wrap">

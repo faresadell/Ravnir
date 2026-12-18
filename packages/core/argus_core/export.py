@@ -45,7 +45,7 @@ def fingerprint(public_key) -> str:
 
 
 def _read_private_file(path: str) -> bytes:
-    """Owner-only regular file, not a symlink (the same rules as every other ARGUS secret file)."""
+    """Owner-only regular file, not a symlink (the same rules as every other Ravnir secret file)."""
     try:
         fd = compat.os_open(path, os.O_RDONLY, nofollow=True)
     except OSError as e:
@@ -211,7 +211,7 @@ def keygen(out: str) -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m argus_core.export", description="ARGUS signed case export bundles")
+    ap = argparse.ArgumentParser(prog="python -m argus_core.export", description="Ravnir signed case export bundles")
     sub = ap.add_subparsers(dest="cmd", required=True)
     k = sub.add_parser("keygen", help="create this deployment's export signing key (Ed25519, file mode 0600; refuses to overwrite)")
     k.add_argument("--out", required=True)

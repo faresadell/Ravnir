@@ -94,7 +94,7 @@ export function ErrorState({ error, onRetry }: { error: ApiError | Error; onRetr
   } else if (e.status === 502 || e.status === 0) {
     icon = <WifiOff size={20} />;
     title = t("error.unreachable");
-    body = "Check that the ARGUS API service is running and reachable from the web console.";
+    body = "Check that the Ravnir API service is running and reachable from the web console.";
   }
   return (
     <Empty

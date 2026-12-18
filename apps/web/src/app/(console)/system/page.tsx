@@ -51,7 +51,7 @@ function SupportBundleCard() {
       <div className="stack-sm">
         <p className="small muted">
           Versions, configuration states, counts, schema and integrity checks, and tool availability. It contains no evidence, file names,
-          hashes, case content, usernames, addresses, paths or credentials. Read it before you send it; ARGUS uploads nothing.
+          hashes, case content, usernames, addresses, paths or credentials. Read it before you send it; Ravnir uploads nothing.
         </p>
         <div className="row">
           <button className="btn" onClick={() => void create()} disabled={busy}>

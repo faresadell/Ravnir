@@ -2,7 +2,7 @@
 
 The owner asked for the legal work to be done here. This document records what was done and what it does **not** replace.
 
-**Status: drafts.** The texts below were written from how ARGUS actually works (the code and the launch ledger). They have not
+**Status: drafts.** The texts below were written from how Ravnir actually works (the code and the launch ledger). They have not
 been reviewed by a qualified lawyer in the company's jurisdiction. `site/site.json` keeps `legal_reviewed: false` until that review
 happens, and the release build of the website refuses to run while it is false. Setting it to true is the owner's decision, after
 a lawyer has read the texts.

@@ -160,7 +160,7 @@ function Registry() {
             {c.registry.problems.length > 0 && <div className="small">{c.registry.problems.join("; ")}</div>}
           </Notice>
           {c.capabilities.length === 0 ? (
-            <Empty title="No capability claims">The registry is unavailable, so ARGUS makes no capability claim.</Empty>
+            <Empty title="No capability claims">The registry is unavailable, so Ravnir makes no capability claim.</Empty>
           ) : (
             <Card flush>
               <table className="table">
@@ -212,7 +212,7 @@ export default function ToolsPage() {
       <PageHeader
         eyebrow="Platform"
         title="Tools & capabilities"
-        sub="What this ARGUS server can actually analyse right now. Unavailable tools are never simulated: investigations record them as unavailable capabilities."
+        sub="What this Ravnir server can actually analyse right now. Unavailable tools are never simulated: investigations record them as unavailable capabilities."
       />
       <div className="tabs" role="tablist">
         {tabs.map((t) => (

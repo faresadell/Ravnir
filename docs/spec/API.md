@@ -171,7 +171,7 @@ Jobs: `POST /v1/evidence/{id}/analyses` validates, authorizes and **enqueues** a
 A separate worker process claims it (see `docs/spec/WORKER.md`). Poll `GET /v1/jobs/{job_id}`; status is one of `queued`,
 `running`, `cancelling`, `succeeded`, `failed`, `cancelled`. `succeeded` means a run was recorded with status `completed`;
 a recorded run that timed out, was killed, produced unparsable output or failed an integrity check makes the job `failed`
-(`run_id` still points at the recorded run). `error.reason` is an ARGUS-chosen code, never tool output. Jobs are visible
+(`run_id` still points at the recorded run). `error.reason` is an Ravnir-chosen code, never tool output. Jobs are visible
 only to members of the evidence's case (unknown ids look the same as foreign ones) and survive restarts. Submitting the
 same evidence+tool again while a job is active returns that job (no duplicate execution). Clients choose only the
 evidence and a tool NAME from the server allowlist; unknown or planned tools are refused with `422` at submission;

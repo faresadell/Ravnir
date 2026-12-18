@@ -1,6 +1,6 @@
 # Deployment guide (reproducible install, operation, recovery)
 
-STATUS: a procedure assembled from what was actually run in the Phase 7 environment plus clearly marked untested templates. ARGUS is
+STATUS: a procedure assembled from what was actually run in the Phase 7 environment plus clearly marked untested templates. Ravnir is
 **not production-ready**; see "Remaining blockers" at the end. Tested here = Linux x86_64 VM, kernel 6.18, Python 3.13, PostgreSQL 16.15, runc 1.5.1, cgroup v1.
 
 ## 1. Topology and isolation between services
@@ -53,7 +53,7 @@ Run migrations from one process at a time; never edit an applied migration. The 
 ## 5. systemd or Docker (evaluation, no security claim)
 - `deploy/systemd/argus-api.service` and `argus-worker.service` are **templates**. They passed `systemd-analyze verify` (only complaint: the venv path does not exist on the test machine) and
   `systemd-analyze security --offline`: API exposure **3.0 OK**, worker **7.9 EXPOSED**. These numbers describe which directives are set, not whether an attack is stopped.
-  The units were **never started** (no ARGUS stack installed under systemd here); `ProtectSystem=strict` needs `ReadWritePaths` for your data dir, which you must add and test.
+  The units were **never started** (no Ravnir stack installed under systemd here); `ProtectSystem=strict` needs `ReadWritePaths` for your data dir, which you must add and test.
   The worker unit can hardly be sandboxed by systemd because runc needs namespaces/mounts/cgroups and root: its isolation is the per-job container, not the unit.
 - Docker/Compose (Phase 24): `deploy/docker/compose.yaml` runs PostgreSQL, the API, the engine runner and the web console with TLS on every internal hop,
   in production mode; built, started from empty volumes and exercised end to end on Docker 29.9 / Compose 5.7. See [DOCKER.md](DOCKER.md). The sandboxed

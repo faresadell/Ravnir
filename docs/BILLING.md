@@ -1,6 +1,6 @@
 # Billing (vendor side)
 
-`services/billing/argus_billing` turns payment-provider webhooks into signed ARGUS licences. It runs **at the vendor**, on a host
+`services/billing/argus_billing` turns payment-provider webhooks into signed Ravnir licences. It runs **at the vendor**, on a host
 the vendor controls. It is never part of a customer deployment, and customer installs never contact it: licences stay offline
 documents (docs/LICENSING.md). Entitlements are enforced by the server-side licence check, never by anything in a browser.
 

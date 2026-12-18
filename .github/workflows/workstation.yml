@@ -66,7 +66,7 @@ jobs:
           python scripts/workstation_smoke.py "$(ls dist/workstation/*.zip dist/workstation/*.tar.gz 2>/dev/null | head -1)"
       - uses: actions/upload-artifact@v4
         with:
-          name: argus-workstation-${{ runner.os }}-unsigned-preview
+          name: ravnir-workstation-${{ runner.os }}-unsigned-preview
           path: |
             dist/workstation/*.zip
             dist/workstation/*.tar.gz

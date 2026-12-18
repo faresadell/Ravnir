@@ -1,4 +1,4 @@
-# ARGUS commercial launch program: capability inventory and build order
+# Ravnir commercial launch program: capability inventory and build order
 
 Started 2026-12-05 from master `a50d459`. This is the working ledger for the pre-launch scope: the commercial buildout specification
 and its completeness addendum, merged into one inventory with no duplicates. Every status below was checked against the repository on
@@ -15,7 +15,7 @@ Status legend:
 - **LR**: needs commercial or legal review.
 - **D**: deferred by an explicit owner decision (recorded in the row); not a launch blocker.
 
-ARGUS is **not launch-ready** until every row in sections 1–12 is V, D, or B with an accepted external resolution path.
+Ravnir is **not launch-ready** until every row in sections 1–12 is V, D, or B with an accepted external resolution path.
 
 ## 1. Evidence, integrity, isolation
 
@@ -27,7 +27,7 @@ ARGUS is **not launch-ready** until every row in sections 1–12 is V, D, or B w
 | Tool confinement (private 0400 copy, Landlock, seccomp, rlimits, netns, timeout) | V | `engine/sandboxed.py`, docs/ISOLATION.md, tests/isolation | macOS and Windows have no backend |
 | Worker sandbox (runc, OCI, seccomp) | I | `sandbox/` | Rootless runc needs host support (SV) |
 | Machine-readable isolation profile per result | V | `isolation` record in every tool result | — |
-| Disposable VM for behavioural (dynamic) analysis, snapshot/rollback, sinkholed network | M | — | Needs a hypervisor (KVM). This container has none, so it is **B** for verification here. Not built in L6: the requirements (isolation design, isolation verification, legal review of the sandbox product) are stated in `docs/INVESTIGATION_MANAGER.md`. ARGUS never executes evidence. |
+| Disposable VM for behavioural (dynamic) analysis, snapshot/rollback, sinkholed network | M | — | Needs a hypervisor (KVM). This container has none, so it is **B** for verification here. Not built in L6: the requirements (isolation design, isolation verification, legal review of the sandbox product) are stated in `docs/INVESTIGATION_MANAGER.md`. Ravnir never executes evidence. |
 | Static analysis never executes the sample | V | the capa/FLOSS/yara adapters are static; FLOSS emulation is opt-in | — |
 | Evidence integrity re-verified after analysis | V | `input_copy_unchanged`, `evidence_sha256_before` | — |
 

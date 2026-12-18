@@ -11,7 +11,7 @@ without giving the vendor any evidence or case content.
 - CLI: `python -m argus_core.cli support-bundle > bundle.json` with an administrator session. With Docker Compose:
   `docker compose -f deploy/docker/compose.yaml exec api python -m argus_core.cli support-bundle` after `login`.
 
-ARGUS uploads nothing. The administrator decides whether to send the file, and how.
+Ravnir uploads nothing. The administrator decides whether to send the file, and how.
 
 ## What it contains
 

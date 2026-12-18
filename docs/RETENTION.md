@@ -1,6 +1,6 @@
 # Legal hold, retention and disposal
 
-ARGUS keeps evidence until an organisation decides, under its own policy, to dispose of it. This module records that decision and enforces
+Ravnir keeps evidence until an organisation decides, under its own policy, to dispose of it. This module records that decision and enforces
 it. Nothing is deleted automatically.
 
 ## Configuration
@@ -10,7 +10,7 @@ it. Nothing is deleted automatically.
 | `ARGUS_RETENTION_DAYS` | Days a case must stay `closed` before its evidence may be disposed of (1–36500). **Unset means disposal is disabled**, and evidence is kept indefinitely. |
 
 Choosing the retention period is a legal and business decision for each customer: regulatory, contractual and litigation obligations
-differ. ARGUS does not choose one.
+differ. Ravnir does not choose one.
 
 ## Legal hold
 

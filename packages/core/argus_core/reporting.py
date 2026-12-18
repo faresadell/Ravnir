@@ -206,7 +206,7 @@ def build_content(svc, case_id: str, generated_by: str, generated_at: str) -> di
                     codes = ", ".join(r["code"] for r in q[0]["reasons"]) or "none"
                     limitations.append(f"Run {run.id} (sleuthkit on {rec.original_filename}): filesystem listing quality '{q[0]['listing_quality']}' "
                                        f"(checks that fired: {codes}). Completeness of the listing is NOT verified: the tool's exit status does not "
-                                       "establish it and ARGUS can only detect some kinds of loss.")
+                                       "establish it and Ravnir can only detect some kinds of loss.")
             if run.tool in ("sleuthkit", "sleuthkit_fls_partition") and run.status == "completed":   # Phase 13: states, never conflated
                 st = [json.loads(o.value) for o in obs if o.key == "fls:states"]
                 if not st:
@@ -356,7 +356,7 @@ def render_pdf(content: dict, content_sha256: str, *, max_observations_per_run: 
         return tb
 
     c = content
-    story = [P("ARGUS DFIR - Investigation report", h1),
+    story = [P("Ravnir - Investigation report", h1),
              P(f"Case: {c['case']['name']} ({c['case']['id']})"),
              P(f"Generated {c['generated_at']} by {c['generated_by']}. Content sha256: {content_sha256}"),
              P("This report contains only recorded data. Tool observations are reported verbatim; hypotheses are "
@@ -456,11 +456,11 @@ def render_pdf(content: dict, content_sha256: str, *, max_observations_per_run: 
 
     def footer(canvas, doc):
         canvas.setFont(font, 7)
-        canvas.drawString(15 * mm, 8 * mm, f"ARGUS DFIR report - content sha256 {content_sha256}")
+        canvas.drawString(15 * mm, 8 * mm, f"Ravnir report - content sha256 {content_sha256}")
         canvas.drawRightString(195 * mm, 8 * mm, f"page {doc.page}")
 
     buf = io.BytesIO()
     SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm,
-                      title=f"ARGUS DFIR report {c['case']['id']}", author="ARGUS DFIR",
+                      title=f"Ravnir report {c['case']['id']}", author="Ravnir",
                       invariant=1).build(story, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()

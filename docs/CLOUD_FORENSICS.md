@@ -1,11 +1,11 @@
 # Cloud, SaaS and identity log forensics
 
-ARGUS analyses **exported** cloud, SaaS and identity audit logs as ordinary case evidence:
+Ravnir analyses **exported** cloud, SaaS and identity audit logs as ordinary case evidence:
 - upload the export file;
 - it is hashed and recorded in chain of custody like any other evidence;
 - an investigation classifies it by content and runs the cloud log agent.
 
-ARGUS never contacts a cloud API. Live connectors would have to store tenant credentials, which needs a credential vault design; they are
+Ravnir never contacts a cloud API. Live connectors would have to store tenant credentials, which needs a credential vault design; they are
 **not built**.
 
 ## Supported exports

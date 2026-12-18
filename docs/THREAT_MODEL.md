@@ -32,7 +32,7 @@ Evidence content is treated as hostile at all times.
 | T19 | Privilege misuse between roles (admin touching evidence, examiner attesting audit) | Separation of duties in role policy; every operation x role tested | allow/deny matrix |
 
 ## Out of scope / residual risk
-Collection before ingestion (hence ARGUS Acquire); legal admissibility, which depends on
+Collection before ingestion (hence Ravnir Acquire); legal admissibility, which depends on
 jurisdiction and procedure; compromise of the host OS or container runtime.
 
 

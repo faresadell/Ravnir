@@ -42,7 +42,7 @@ record with lineage to its parent. Custody events and the audit log are append-o
 enforced in the database. This proves no change since ingestion only; collection before
 ingestion is out of scope and stated in every report.
 
-## 0007 ARGUS Acquire
+## 0007 Ravnir Acquire
 A standalone CLI run by the examiner on the examiner's machine for authorized devices and media.
 It records hashes and a custody record at acquisition time and produces a package the platform
 can import and verify. The web application never performs acquisition itself.

@@ -71,8 +71,8 @@ def build_openapi(endpoints, settings) -> dict:
             op["x-rate-limited"] = ep.rate
         paths.setdefault(ep.path, {})[ep.method.lower()] = op
     return {"openapi": "3.1.0",
-            "info": {"title": "ARGUS DFIR API", "version": API_VERSION,
-                     "description": "Versioned HTTP API over the ARGUS evidence/analysis services. Authentication: "
+            "info": {"title": "Ravnir API", "version": API_VERSION,
+                     "description": "Versioned HTTP API over the Ravnir evidence/analysis services. Authentication: "
                                     "bearer session token from POST /v1/auth/login. No cookies are used (no CSRF "
                                     "surface). Error body: {error:{code,message,request_id}}."},
             "paths": paths,

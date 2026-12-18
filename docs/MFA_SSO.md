@@ -1,6 +1,6 @@
 # Two-factor authentication and single sign-on
 
-ARGUS supports two optional additions to password sign-in:
+Ravnir supports two optional additions to password sign-in:
 - a **second factor**: a TOTP code from an authenticator app, or a single-use recovery code;
 - **single sign-on** with an OpenID Connect identity provider (Microsoft Entra ID, Okta, Google, Keycloak and others).
 
@@ -11,7 +11,7 @@ named commercial identity provider, because that needs a customer or development
 
 ### Setting up the server
 
-Create a 32-byte key, readable only by the ARGUS service user, and point `ARGUS_MFA_KEY_FILE` at it:
+Create a 32-byte key, readable only by the Ravnir service user, and point `ARGUS_MFA_KEY_FILE` at it:
 
 ```sh
 (umask 077; openssl rand -hex 32 > /etc/argus/mfa.key)
@@ -26,7 +26,7 @@ export ARGUS_MFA_KEY_FILE=/etc/argus/mfa.key
 - The server refuses a key file that is a symlink, is readable by group or others, or is not exactly 64 hex characters.
 
 Without a key, users cannot set up a factor. An account that **already** has an active factor cannot sign in while the key is missing,
-even with a correct code. ARGUS fails closed: it never skips a factor the user set up.
+even with a correct code. Ravnir fails closed: it never skips a factor the user set up.
 
 ### For users (Account page)
 
@@ -76,7 +76,7 @@ production, with `ARGUS_OIDC_ALLOW_HTTP_LOOPBACK=1`, for tests).
 
 ### Linking accounts
 
-ARGUS does **not** create accounts from single sign-on, and claims from the provider **never** grant roles:
+Ravnir does **not** create accounts from single sign-on, and claims from the provider **never** grant roles:
 1. An administrator creates the account and gives it its single role, as usual.
 2. On the Accounts page, **SSO** links the provider's subject (the `sub` claim) to the account.
 3. A sign-in for a subject that is not linked is refused, with a message telling the user to ask an administrator.
@@ -109,8 +109,8 @@ The HTTP calls to the provider (discovery, JWKS, token exchange) are made by `se
 are followed, the timeout is 10 s and a response is capped at 1 MiB. The core package (`argus_core.oidc`) receives this transport
 by injection and imports no network module itself, which `tests/security` checks.
 
-Single sign-on sessions do not ask for the ARGUS TOTP factor. Second-factor policy for these users belongs to the provider. Use
-`ARGUS_OIDC_REQUIRE_MFA=1` to have ARGUS check it.
+Single sign-on sessions do not ask for the Ravnir TOTP factor. Second-factor policy for these users belongs to the provider. Use
+`ARGUS_OIDC_REQUIRE_MFA=1` to have Ravnir check it.
 
 ## Storage (migration 0017)
 

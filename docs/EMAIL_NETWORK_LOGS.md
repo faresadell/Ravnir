@@ -1,6 +1,6 @@
 # Email and network-log forensics
 
-ARGUS analyses **exported** email messages and network logs as ordinary case evidence:
+Ravnir analyses **exported** email messages and network logs as ordinary case evidence:
 - upload the file;
 - it is hashed and recorded in chain of custody like any other evidence;
 - an investigation classifies it by content and runs the email agent or the network-log agent.

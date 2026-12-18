@@ -1,6 +1,6 @@
 # Execution isolation of external analysis tools
 
-ARGUS runs third-party analysis programs over evidence: capa, FLOSS, yara, tshark, The Sleuth Kit and Volatility. They run as **separate processes**
+Ravnir runs third-party analysis programs over evidence: capa, FLOSS, yara, tshark, The Sleuth Kit and Volatility. They run as **separate processes**
 through `engine/sandboxed.py` (`run_bounded`). This is **not** the worker sandbox (runc, `docs/THREAT_MODEL.md`). It is the strongest
 confinement an unprivileged process can apply to itself. Every result carries an `isolation` record of what was **actually** enforced. A mechanism
 this host cannot provide is reported as absent, never claimed.

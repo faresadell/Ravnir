@@ -1,6 +1,6 @@
 # Tool ecosystem: evaluation and integration (Phase 25)
 
-ARGUS needs more analysis depth. This document records what was examined, what was integrated, what was refused and why. It is a
+Ravnir needs more analysis depth. This document records what was examined, what was integrated, what was refused and why. It is a
 factual record: "integrated" means the code, tests and CI job named below exist. Licences were read from each project's LICENSE file
 (sparse clone of the default branch, 2026-12-04). The full licence record is in [LICENSE_MATRIX.md](LICENSE_MATRIX.md).
 
@@ -21,12 +21,12 @@ factual record: "integrated" means the code, tests and CI job named below exist.
 |---|---|---|---|---|
 | mandiant/capa | Apache-2.0; rules and FLIRT signatures Apache-2.0 | 2026-12-02 / v10.0.0 | **Integrated** (`capa.analyze`) | Separate program in its own virtualenv; bounded subprocess adapter |
 | mandiant/flare-floss | Apache-2.0 | 2026-12-04 / v3.2.0 stable (v4 in alpha) | **Integrated** (`floss.strings`) | Same |
-| google/timesketch | Apache-2.0 | 2026-11-26 / 20261014 | **Interoperability** | ARGUS writes Timesketch JSONL (`format=timesketch`); no Timesketch code |
+| google/timesketch | Apache-2.0 | 2026-11-26 / 20261014 | **Interoperability** | Ravnir writes Timesketch JSONL (`format=timesketch`); no Timesketch code |
 | volatilityfoundation/volatility3 | Volatility Software License 1.0 | 2026-12-03 / v2.28.2 | Already integrated earlier (`volatility.banners`), operator-installed | Subprocess adapter; not redistributed pending legal review of the VSL |
 | log2timeline/plaso | Apache-2.0 (libyal deps LGPL-3.0) | 2026-11-25 / 20261027 | Candidate, next batch | Optional specialist service (heavy dependency tree) |
-| EricZimmerman/MFTECmd | MIT | 2026-12-01 / 2026.10.1 | Deferred | Needs .NET; an ARGUS-authored $MFT parser is preferred, MFTECmd as test oracle |
+| EricZimmerman/MFTECmd | MIT | 2026-12-01 / 2026.10.1 | Deferred | Needs .NET; an Ravnir-authored $MFT parser is preferred, MFTECmd as test oracle |
 | NationalSecurityAgency/ghidra | Apache-2.0 (+ bundled third-party components) | 2026-12-04 / 12.2 | Deferred | Possible optional headless service; JDK, ~1 GB; capa covers the main need |
-| Yamato-Security/hayabusa | **AGPL-3.0** | 2026-12-04 / v4.5.1 | Refused for bundling | Its idea is implemented natively: **ARGUS Sigma evaluator** (`windows.sigma`, below) |
+| Yamato-Security/hayabusa | **AGPL-3.0** | 2026-12-04 / v4.5.1 | Refused for bundling | Its idea is implemented natively: **Ravnir Sigma evaluator** (`windows.sigma`, below) |
 | Velocidex/velociraptor | **AGPL-3.0** | 2026-12-04 / v0.77.4 | Refused for bundling | Possible later: connector to a customer-run server, after legal review |
 | fox-it/dissect | **AGPL-3.0** | 2026-11-01 / 3.22 | Refused for bundling | Design reference (target-agnostic loaders) |
 | AtlasFO/Atlas-Community | **PolyForm Noncommercial / Free Trial** | 2026-11-03 / v1.0.3 | **Refused** | Architecture reference only, unless a commercial licence is obtained |
@@ -41,7 +41,7 @@ before each pinned upgrade.
 
 ### capa: capability identification (ATT&CK / MBC)
 
-- **What it adds.** ARGUS's own parser reports headers, sections, imports and entropy. capa disassembles the code (vivisect) and matches
+- **What it adds.** Ravnir's own parser reports headers, sections, imports and entropy. capa disassembles the code (vivisect) and matches
   1,054 community rules, which report *behaviour*: "act as TCP client", "inject into process", "check for debugger". Each rule maps to
   MITRE ATT&CK and the Malware Behavior Catalog. Building this in-house would mean rewriting a disassembler and a rule engine. The
   Apache-2.0 licence makes reuse clean, so the internal option has no advantage.
@@ -90,8 +90,8 @@ before each pinned upgrade.
 `GET /v1/engine/requests/{id}/report?format=timesketch` returns the report's placed timeline as JSONL.
 
 - **Fields.** Each line carries the fields Timesketch's importer requires (`message`, `datetime`, `timestamp_desc`, `timestamp`) plus
-  ARGUS provenance: evidence ids, locator, source timestamp, zone basis, precision and the report SHA-256.
-- **Omitted events.** Unplaced events are left out, because Timesketch needs a time and ARGUS never assumes one.
+  Ravnir provenance: evidence ids, locator, source timestamp, zone basis, precision and the report SHA-256.
+- **Omitted events.** Unplaced events are left out, because Timesketch needs a time and Ravnir never assumes one.
 - **Where to find it.** The console shows a **Timesketch** download next to PDF/HTML/JSON.
 
 ### Console
@@ -123,16 +123,16 @@ Also verified by hand, not as an automated test:
 Inside the container, `network_namespace` is reported `false`, because unprivileged `unshare --net` is not permitted there. The
 container's own isolation applies instead: read-only root, no capabilities, non-root user.
 
-### Sigma over EVTX (`windows.sigma`): ARGUS-authored, replaces the need for Hayabusa
+### Sigma over EVTX (`windows.sigma`): Ravnir-authored, replaces the need for Hayabusa
 
-- **What it is.** An in-process, deterministic evaluator of the public Sigma specification over events from ARGUS's own EVTX parser.
+- **What it is.** An in-process, deterministic evaluator of the public Sigma specification over events from Ravnir's own EVTX parser.
   - **Supported:** `windows` log sources (services and categories mapped to channels and event ids; `process_creation` also from Security
     4688, with field names mapped); maps, lists and keywords; wildcards; the modifiers `contains`, `startswith`, `endswith`, `all`, `re`,
     `cidr`, `windash`, `lt/lte/gt/gte` and `exists`; `and/or/not`, parentheses, `1 of` and `all of`.
   - **Refused with a reason, never approximated:** aggregations, `near`, `timeframe`, correlation rules, and the
     `base64`/`utf16`/`fieldref` modifiers.
 - **Rules.**
-  - The ARGUS baseline: 8 rules in `deploy/sigma/argus`, our own text, each with ATT&CK tags.
+  - The Ravnir baseline: 8 rules in `deploy/sigma/argus`, our own text, each with ATT&CK tags.
   - Optionally, an operator directory (`ARGUS_SIGMA_RULES`), for example a SigmaHQ checkout under DRL-1.1, which is not bundled.
   - The tree hash of every source is recorded.
 - **Measured here.** Against SigmaHQ `rules/windows` (commit `96881343`), 2,343 of 2,435 rules compile, and the 92 refused rules carry
@@ -152,10 +152,10 @@ container's own isolation applies instead: read-only root, no capabilities, non-
 
 ## Ideas adopted from the agent frameworks (no dependency)
 
-The ARGUS engine stays authoritative: the planner, policy, task runtime, audit and recovery. LangGraph, CrewAI and the OpenAI Agents SDK
+The Ravnir engine stays authoritative: the planner, policy, task runtime, audit and recovery. LangGraph, CrewAI and the OpenAI Agents SDK
 were read for ideas only:
 
-- **Already present in ARGUS.** Durable, resumable tasks with recorded state (LangGraph checkpointing), typed contracts and structured,
+- **Already present in Ravnir.** Durable, resumable tasks with recorded state (LangGraph checkpointing), typed contracts and structured,
   validated outputs (Agents SDK structured output), and specialist "roles" with declared capabilities (CrewAI roles).
 - **Planned.**
   - Tracing spans per task and tool call, exportable to OpenTelemetry.
@@ -165,7 +165,7 @@ were read for ideas only:
 
 ## Next candidates (in order of value)
 
-1. **Sigma:** done (above). Next: more log-source mappings, more ARGUS-authored rules, and a legal decision on shipping SigmaHQ rules (DRL-1.1).
+1. **Sigma:** done (above). Next: more log-source mappings, more Ravnir-authored rules, and a legal decision on shipping SigmaHQ rules (DRL-1.1).
 2. **Plaso** as an optional specialist service for disk-image super-timelines. Its output enters as evidence-linked timeline events.
 3. **$MFT parsing**, in-process and bounded: done for extracted `$MFT` files (`engine/parsers/mft.py`); MFTECmd as a ground-truth oracle in tests where .NET is available is still pending.
 4. **Ghidra headless** as an optional decompilation service for analysts. It is not used for automatic findings.

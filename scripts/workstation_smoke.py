@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Smoke test of a built ARGUS Workstation bundle, exactly as a customer would use it.
+"""Smoke test of a built Ravnir Workstation bundle, exactly as a customer would use it.
 
-  python scripts/workstation_smoke.py dist/workstation/argus-workstation-<v>-<platform>.(tar.gz|zip)
+  python scripts/workstation_smoke.py dist/workstation/ravnir-workstation-<v>-<platform>.(tar.gz|zip)
 
 Runs on Windows, macOS and Linux (CI runs it on each, on the bundle built there). In a fresh temporary directory it:
   1. checks the archive's .sha256 and every file against SHA256SUMS;
@@ -171,7 +171,7 @@ def main() -> int:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "ARGUS_"))}
         env.update({"ARGUS_WORKSTATION_HOME": str(home), "ARGUS_WORKSTATION_API_PORT": str(api_port),
                     "ARGUS_WORKSTATION_WEB_PORT": str(web_port), "ARGUS_WORKSTATION_LICENSE_KEYS": str(keys)})
-        launcher = [str(root / "argus-workstation.cmd")] if WINDOWS else [str(root / "bin" / "argus-workstation")]
+        launcher = [str(root / "ravnir-workstation.cmd")] if WINDOWS else [str(root / "bin" / "ravnir-workstation")]
 
         def run(*args):
             return subprocess.run([*launcher, *args], env=env, capture_output=True, text=True, timeout=300)

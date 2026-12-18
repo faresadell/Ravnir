@@ -1,4 +1,4 @@
-/* ARGUS website. Layout conventions of enterprise security sites (white pages, a dark hero block, one brand colour, tabbed platform
+/* Ravnir website. Layout conventions of enterprise security sites (white pages, a dark hero block, one brand colour, tabbed platform
    section, fact ticker). One self-hosted typeface: Archivo (SIL OFL 1.1, assets/archivo-OFL.txt). No scripts, no third-party requests. */
 @font-face{font-family:"Archivo";src:url(assets/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 
@@ -42,8 +42,8 @@ p{margin:0 0 1rem;max-width:68ch}
 header.site{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:saturate(160%) blur(12px);
   -webkit-backdrop-filter:saturate(160%) blur(12px);border-bottom:1px solid var(--line)}
 header.site .wrap{display:flex;align-items:center;gap:2.4rem;height:4.25rem}
-.brand{display:flex;align-items:center;gap:.55rem;color:var(--text);text-decoration:none;font-weight:800;letter-spacing:.08em;font-size:1.1rem}
-.brand svg{width:1.7rem;height:1.7rem}
+.brand{display:flex;align-items:center;gap:.55rem;color:var(--text);text-decoration:none;font-weight:800;letter-spacing:-.01em;font-size:1.35rem}
+.brand svg{width:2.1rem;height:2.1rem}
 nav.main{display:flex;gap:1.7rem;margin-right:auto}
 nav.main a{color:var(--text);text-decoration:none;font-size:.95rem;font-weight:500;padding:.4rem 0;position:relative}
 nav.main a::after{content:"";position:absolute;left:0;right:0;bottom:-.2rem;height:2px;background:var(--brand);transform:scaleX(0);transform-origin:left;

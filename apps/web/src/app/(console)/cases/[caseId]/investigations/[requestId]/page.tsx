@@ -358,7 +358,7 @@ export default function InvestigationWorkspace() {
                 </div>
                 {req.status === "queued" && (
                   <p className="small faint">
-                    Investigations are executed by the ARGUS engine runner service (<code>argus_runner</code>), never inside the web or API process. If this stays queued, check the runner on the System page.
+                    Investigations are executed by the Ravnir engine runner service (<code>argus_runner</code>), never inside the web or API process. If this stays queued, check the runner on the System page.
                   </p>
                 )}
               </div>

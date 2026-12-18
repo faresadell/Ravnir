@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the ARGUS marketing website (static HTML and CSS, no JavaScript, one self-hosted typeface, no third-party requests).
+"""Build the Ravnir marketing website (static HTML and CSS, no JavaScript, one self-hosted typeface, no third-party requests).
 
 Claims are tied to the launch ledger (docs/LAUNCH_PROGRAM.md): every feature claim in site/claims.json names a ledger row, and the
 build FAILS if that row does not exist or its status is not V (implemented and verified by tests that ran). The "Current limits" page
@@ -32,8 +32,9 @@ PLACEHOLDER = re.compile(r"\[[^\]]+\]")
 TOKEN = re.compile(r"\{\{(\w+)\}\}")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 MAX_GROUPS = 8                                  # style.css has tab selectors for eight capability groups
-LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="4" fill="none" stroke="#e3141b" stroke-width="3"/>'
-        '<path d="M9 23 16 8l7 15M11.6 18h8.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>')
+LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5.5 29 6.6 20.5 7.6 13.4 10.6 8.4 15 6.2 19.2 7 21.4 8.9 30.5 13.2 29.8 14.6 '
+        '21.4 14.6 19.6 16.3 20.8 18.7 18.6 19.3 19.6 21.8 17.3 22.3 18 25.2 15.8 25.8 16.4 29Z" fill="currentColor"/>'
+        '<circle cx="15.4" cy="10.9" r="1.6" fill="#e3141b"/></svg>')   # the Ravnir raven: black (or white on dark) with a red eye
 PLATFORMS = [("Windows", ("windows", "win")), ("macOS", ("macos", "mac", "darwin")), ("Linux", ("linux",))]
 
 # Line icons (24x24, stroke = currentColor), drawn for this site
@@ -67,7 +68,7 @@ RING_NAMES = ["Response and hunting", "Investigation", "Analysis", "Isolation an
 def platform_svg() -> str:
     import math
     cx, cy = 600, 600
-    out = ['<svg class="rings" viewBox="0 0 1200 610" role="img" aria-labelledby="rings-t"><title id="rings-t">The ARGUS platform: '
+    out = ['<svg class="rings" viewBox="0 0 1200 610" role="img" aria-labelledby="rings-t"><title id="rings-t">The Ravnir platform: '
            + "; ".join(f"{n}: {', '.join(r[2])}" for n, r in zip(RING_NAMES, RINGS)) + '; at the core, evidence hashed on intake</title><defs>']
     for i, (ro, ri, labels) in enumerate(RINGS):
         r = (ro + ri) / 2 - 6

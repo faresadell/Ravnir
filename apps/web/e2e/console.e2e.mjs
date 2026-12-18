@@ -1,4 +1,4 @@
-// End-to-end test of the ARGUS web console against a REAL stack (see scripts/e2e_web.sh, which starts it).
+// End-to-end test of the Ravnir web console against a REAL stack (see scripts/e2e_web.sh, which starts it).
 // Plain Node + the `playwright` library so it runs wherever a Chromium is available. Every check talks to the real API
 // through the console; nothing is mocked. Evidence is SYNTHETIC. Passwords come from 0600 files and are never printed.
 import { createRequire } from "node:module";

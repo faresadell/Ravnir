@@ -5,16 +5,16 @@ files and package metadata SAY, not legal advice; a lawyer must confirm distribu
 
 Verdict values: ALLOWED (as used today), ALLOWED-WITH-CONDITIONS, OPEN (not verified, must not be bundled), REJECTED.
 "Source" is where the license text was read. Nothing below is vendored into this repository: every component is an external
-dependency installed by the operator, so ARGUS itself currently redistributes none of them.
+dependency installed by the operator, so Ravnir itself currently redistributes none of them.
 
-## A. Components ARGUS uses today (verified)
+## A. Components Ravnir uses today (verified)
 
 | Component | Version checked | Use | License (as stated by the source) | Source read | Verdict | Conditions / notes |
 |---|---|---|---|---|---|---|
 | PostgreSQL server + libpq | 16.15 (Ubuntu 24.04 package) | database | PostgreSQL License (Debian `copyright`: "PostgreSQL", plus Tcl/regex parts) | `/usr/share/doc/postgresql-16/copyright` | ALLOWED | external service, not redistributed |
-| psycopg | 3.3.6 (git a67654d1e7afbf9b3a619557838f62de1c790e7c) | PostgreSQL driver (pure-Python over libpq) | **LGPL-3.0** | `LICENSE.txt` of the official repository checkout | ALLOWED-WITH-CONDITIONS | dynamic use as an unmodified library is the normal case; if ARGUS were ever shipped as a frozen bundle, LGPL relinking/notice obligations must be reviewed. Not modified here |
+| psycopg | 3.3.6 (git a67654d1e7afbf9b3a619557838f62de1c790e7c) | PostgreSQL driver (pure-Python over libpq) | **LGPL-3.0** | `LICENSE.txt` of the official repository checkout | ALLOWED-WITH-CONDITIONS | dynamic use as an unmodified library is the normal case; if Ravnir were ever shipped as a frozen bundle, LGPL relinking/notice obligations must be reviewed. Not modified here |
 | runc | 1.5.1 (commit 8f2685a4…, spec 1.3.0, go1.27.1) | container runtime for the worker | Apache-2.0 | `LICENSE` of tag v1.5.1 (git clone) | ALLOWED | external binary; Apache-2.0 requires the license/NOTICE if redistributed |
-| libseccomp | 2.5.5 (libseccomp2 2.5.5-1ubuntu3.1) | linked by runc | LGPL-2.1 | `/usr/share/doc/libseccomp2/copyright` | ALLOWED-WITH-CONDITIONS | shared library used by the system runc; not redistributed by ARGUS |
+| libseccomp | 2.5.5 (libseccomp2 2.5.5-1ubuntu3.1) | linked by runc | LGPL-2.1 | `/usr/share/doc/libseccomp2/copyright` | ALLOWED-WITH-CONDITIONS | shared library used by the system runc; not redistributed by Ravnir |
 | The Sleuth Kit (`fls`) | 4.14.0, built from the official release tarball `sleuthkit-4.14.0.tar.gz` (sha256 `fb6ea1801bcfc4c7d3a283d7592c6bd65add655411749513b5c429b86541e9a9`, from github.com/sleuthkit/sleuthkit releases) with `--disable-java --disable-shared --enable-static` and no optional libraries (no libewf/afflib/zlib/libvmdk/libvhdi) | ext2/3/4 file listing with timestamps, run as a separate process in the sandbox | per component, per the `licenses/` directory and `README.md`: the file system tools (`tools/fstools`, which contains `fls`; its source header says "distributed under the Common Public License 1.0") and the library derive from TCT/TASK under the IBM Public License 1.0 and the Common Public License 1.0; `srch_strings` and `fiwalk` are GPL (NOT copied into the rootfs); the library uses MIT and BSD-3-clause parts; `licenses/` also carries Apache-2.0 and GPLv2/v3 texts | `licenses/README.md`, `README.md` ("LICENSE" section), header of `tools/fstools/fls.cpp` | ALLOWED-WITH-CONDITIONS | not vendored; only `fls` plus libc/libstdc++/libm/libgcc is copied into a local rootfs by `build-rootfs --fls`. CPL 1.0 requires that a redistributor makes the source of the distributed program available and states the licence; distributing that rootfs makes the operator a distributor. Not reviewed by a lawyer |
 | The Sleuth Kit (`mmls`) | 4.14.0, the same build as `fls` (same tarball and sha256) | DOS/MBR partition table listing, run as a separate process in the sandbox | per its source header `tools/vstools/mmls.cpp`: "distributed under the Common Public License 1.0" (README: "Other tools in the tools directory are Common Public License") | `tools/vstools/mmls.cpp`, `README.md` | ALLOWED-WITH-CONDITIONS | not vendored; only `mmls` plus libc/libstdc++/libm/libgcc is copied by `build-rootfs --mmls`; same CPL 1.0 distribution conditions as `fls` |
 | qpdf | 11.9.0 (Ubuntu 11.9.0-1build1) | PDF structure/JSON extraction, run as a separate process in the sandbox | Apache-2.0 (`qpdf --copyright`; `/usr/share/doc/qpdf/copyright` also lists MIT-style bundled SHA-2 files `libqpdf/sph/*`, no longer built in the Debian package) | `qpdf --copyright`, `/usr/share/doc/qpdf/copyright` | ALLOWED | not vendored; the binary and its shared libraries are copied into a local rootfs by `build-rootfs --qpdf`; distributing that rootfs makes the operator a distributor of qpdf and its libraries (their licences apply) |
@@ -29,8 +29,8 @@ dependency installed by the operator, so ARGUS itself currently redistributes no
 | requests (test only) | 2.34.2 | API tests | Apache-2.0 | dist-info `LICENSE`, `NOTICE` | ALLOWED | not a runtime dependency; transitive urllib3 2.8.0 (MIT), charset-normalizer 3.5.1 (MIT), certifi 2026.7.22 (**MPL-2.0**, file-level copyleft, unmodified) |
 | httpx2 (test only) | 2.13.1 | `starlette.testclient` in the billing and API tests | BSD-3-Clause | package metadata (License-Expression) | ALLOWED | not a runtime dependency; transitive anyio, idna, httpcore2, truststore not separately reviewed here |
 | Pillow (test only) | 12.3.0 | synthetic test images | MIT-CMU | dist-info `LICENSE` | ALLOWED | test-only; transitive cffi 2.1.1 (MIT-0) and pycparser 3.0 (BSD-3-Clause) belong to cryptography |
-| reportlab (optional) | 5.0.1 | PDF reports | BSD-style (`LICENSE`) | dist-info `LICENSE` | ALLOWED-WITH-CONDITIONS | **the wheel also ships fonts under other licenses**: `DarkGarden` is GPL-2.0-or-later and `bitstream-vera` has its own license (files `reportlab/fonts/*copying*`, `bitstream-vera-license.txt`). ARGUS never loads them (it registers system DejaVu fonts, or Helvetica). Redistributing the reportlab wheel as-is would carry those licenses; a source-built install without them avoids it |
-| DejaVu Sans (system font, optional) | system package | PDF text | "bitstream-vera" (Debian `copyright` of fonts-dejavu-core) | `/usr/share/doc/fonts-dejavu-core/copyright` | ALLOWED-WITH-CONDITIONS | only referenced by path, never redistributed by ARGUS; if an image bundles the font, the Vera license text and its naming/sale restrictions apply |
+| reportlab (optional) | 5.0.1 | PDF reports | BSD-style (`LICENSE`) | dist-info `LICENSE` | ALLOWED-WITH-CONDITIONS | **the wheel also ships fonts under other licenses**: `DarkGarden` is GPL-2.0-or-later and `bitstream-vera` has its own license (files `reportlab/fonts/*copying*`, `bitstream-vera-license.txt`). Ravnir never loads them (it registers system DejaVu fonts, or Helvetica). Redistributing the reportlab wheel as-is would carry those licenses; a source-built install without them avoids it |
+| DejaVu Sans (system font, optional) | system package | PDF text | "bitstream-vera" (Debian `copyright` of fonts-dejavu-core) | `/usr/share/doc/fonts-dejavu-core/copyright` | ALLOWED-WITH-CONDITIONS | only referenced by path, never redistributed by Ravnir; if an image bundles the font, the Vera license text and its naming/sale restrictions apply |
 
 Not covered by this table: the operating-system image the operator chooses, Python itself (PSF-2.0, not verified here), and any
 tool added in the future. A new dependency must be added here, with its source and version, before it is merged.
@@ -50,11 +50,11 @@ Nothing marked OPEN may be bundled in a distributed build.
 | TShark/Wireshark | PCAP | GPL-2.0 | OPEN | Distribution obligations apply even as a separate process |
 | Zeek | PCAP | BSD | OPEN | |
 | Suricata | PCAP/IDS | GPL-2.0 | OPEN | Optional |
-| YARA 4.5.8 | Static analysis (`yara.scan`) | BSD-3-Clause (COPYING read in the pinned source tree) | VERIFIED | Built from source, runs as a separate bounded process; only the ARGUS-authored rule file is used, no third-party rules bundled |
+| YARA 4.5.8 | Static analysis (`yara.scan`) | BSD-3-Clause (COPYING read in the pinned source tree) | VERIFIED | Built from source, runs as a separate bounded process; only the Ravnir-authored rule file is used, no third-party rules bundled |
 | pefile (reference only) | Test oracle for the PE parser | MIT | VERIFIED (test-only) | Not a runtime dependency, not bundled; used from a local checkout when present |
 | corkami PE corpus | Test inputs for the PE parser | license NOT verified | OPEN | Never committed or redistributed; tests skip when absent |
 | LIEF, oletools | Static analysis | MIT / Apache variants | OPEN | Not used (capa and FLOSS: VERIFIED and integrated, see Phase 25) |
-| Hayabusa, Chainsaw | Sigma on EVTX | Hayabusa: **AGPL-3.0** (LICENSE read, Phase 25); Chainsaw: GPL-3.0 (believed) | Hayabusa REJECTED for bundling; Chainsaw OPEN | Alternative: own Sigma evaluator over the ARGUS EVTX parser |
+| Hayabusa, Chainsaw | Sigma on EVTX | Hayabusa: **AGPL-3.0** (LICENSE read, Phase 25); Chainsaw: GPL-3.0 (believed) | Hayabusa REJECTED for bundling; Chainsaw OPEN | Alternative: own Sigma evaluator over the Ravnir EVTX parser |
 | Velociraptor, Dissect | Collection, analysis | AGPL-3.0 (both LICENSE files read, Phase 25) | REJECTED for bundling | Import of their output / API to a customer-run server only after legal review (Phase 25) |
 | MemProcFS | Memory | AGPL | OPEN | Volatility is primary |
 | KAPE | Triage collection | Not redistributable | REJECTED as bundled | Accept its output as import only; alternative UAC for Unix |
@@ -77,7 +77,7 @@ No new third-party component is added: `fls` (Sleuth Kit 4.14.0, same build) is 
 
 | Volatility 3 (2.28.3) | Memory (`volatility.banners`) | Volatility Software License 1.0 (copyleft for Additions / software built with it; not OSI) | REVIEWED - legal review required before redistribution | Separate process, never bundled; operator-installed (ARGUS_VOL3_DIR) |
 | Wireshark/TShark | Network dissection (`tshark.dissect`) | GPL-2.0-or-later | OPEN | Adapter only, tool not installed here; separate process only |
-| ARGUS-authored Windows parsers (EVTX, regf, LNK, Prefetch) | Windows artifacts | Project license | n/a | Written from public format descriptions; no third-party code copied |
+| Ravnir-authored Windows parsers (EVTX, regf, LNK, Prefetch) | Windows artifacts | Project license | n/a | Written from public format descriptions; no third-party code copied |
 
 ## Phase 24 additions (web console, container images)
 
@@ -99,7 +99,7 @@ npm packages). Same caveat as above: an engineering record, not legal advice.
 
 Every licence below was read from the project's own LICENSE file at the pinned commit, and from each installed distribution's metadata
 (`importlib.metadata`, in the virtualenv `scripts/install_flare_tools.sh` creates). The tools are **separate programs in their own virtualenv**,
-run by `engine/flare.py` through `run_bounded`. ARGUS never imports them. Shipping them inside the container image is redistribution: keep the
+run by `engine/flare.py` through `run_bounded`. Ravnir never imports them. Shipping them inside the container image is redistribution: keep the
 Apache-2.0 `LICENSE`/`NOTICE` files that the wheels and repositories carry, which the image does because it copies the virtualenv and repositories
 whole. Legal review is still needed before the first commercial release, as for every row in this file.
 
@@ -113,7 +113,7 @@ whole. Legal review is still needed before the first commercial release, as for 
 | dnfile, pefile, pyelftools, rich, ruamel.yaml, PyYAML, pydantic(-core), humanize, halo, spinners, log-symbols, termcolor, tabulate, xmltodict, binary2strings, six, questionary, idapro, ida-hcli, truststore, platformdirs, wcwidth, markdown-it-py, mdurl, rich-click, typing-inspection, annotated-types, anyio, h11 | as installed (see `pip list` in the tools venv) | transitive | MIT (pyelftools: Public Domain) | ALLOWED | `idapro`/`ida-hcli` are MIT-licensed Python stubs for optional IDA integration; no IDA Pro component is installed or used |
 | networkx, click, httpx, httpcore, idna, msgspec, protobuf, pycparser, zstandard, cxxfilt, funcy, colorama, prompt_toolkit, Pygments, pyasn1(-modules), semantic-version, packaging | as installed | transitive | BSD-2/3-Clause | ALLOWED | |
 | certifi, tqdm | 2026.11.20, 4.70.1 | transitive | MPL-2.0 (tqdm: MPL-2.0 AND MIT) | ALLOWED-WITH-CONDITIONS | file-level copyleft: unmodified, source available upstream |
-| ida-settings | 3.5.2 | transitive (optional IDA integration) | no licence field in its metadata | OPEN | unused at run time by ARGUS; confirm its licence or exclude it before redistribution |
+| ida-settings | 3.5.2 | transitive (optional IDA integration) | no licence field in its metadata | OPEN | unused at run time by Ravnir; confirm its licence or exclude it before redistribution |
 
 ### Evaluated and not integrated (Phase 25)
 
@@ -121,13 +121,13 @@ whole. Legal review is still needed before the first commercial release, as for 
 |---|---|---|
 | AtlasFO/Atlas-Community | PolyForm Noncommercial 1.0.0 / PolyForm Free Trial | **REJECTED**: no code, rules or assets in the commercial product; architecture reference only unless a commercial licence is obtained |
 | fox-it/dissect | AGPL-3.0 | REJECTED for bundling; design reference only |
-| Yamato-Security/hayabusa | AGPL-3.0 | REJECTED for bundling; own Sigma evaluation over the ARGUS EVTX parser is planned (Sigma rules: DRL-1.1, attribution, to verify) |
+| Yamato-Security/hayabusa | AGPL-3.0 | REJECTED for bundling; own Sigma evaluation over the Ravnir EVTX parser is planned (Sigma rules: DRL-1.1, attribution, to verify) |
 | Velocidex/velociraptor | AGPL-3.0 | not bundled; optional connector to a customer-run server only after legal review |
-| google/timesketch | Apache-2.0 | interoperability only: ARGUS writes the Timesketch JSONL import format; no code used |
+| google/timesketch | Apache-2.0 | interoperability only: Ravnir writes the Timesketch JSONL import format; no code used |
 | EricZimmerman/MFTECmd | MIT | deferred (.NET runtime); candidate test oracle |
 | log2timeline/plaso | Apache-2.0 (libyal deps LGPL-3.0) | candidate optional specialist (next batch) |
 | NationalSecurityAgency/ghidra | Apache-2.0 (+ bundled third-party components) | deferred: JDK, size; capa covers static capability identification |
-| langgraph / crewAI / openai-agents-python | MIT | ideas only; the ARGUS engine and policy stay authoritative |
+| langgraph / crewAI / openai-agents-python | MIT | ideas only; the Ravnir engine and policy stay authoritative |
 
 Doing this through an API, a subprocess or a separate service does **not** by itself remove licence obligations (AGPL §13 in particular).
 
@@ -136,17 +136,17 @@ Doing this through an API, a subprocess or a separate service does **not** by it
 | Component | Version | Use | License | Verdict | Notes |
 |---|---|---|---|---|---|
 | PyYAML | 6.0.x | loading Sigma rules (`yaml.safe_load` only) | MIT (dist-info `LICENSE`) | ALLOWED | added to `requirements/core.txt` |
-| ARGUS Sigma evaluator (`engine/sigma.py`) | - | rule evaluation over the ARGUS EVTX parser | project licence | n/a | written from the public Sigma specification (public domain); no code from Hayabusa, Chainsaw, pySigma or any backend |
-| ARGUS baseline rules (`deploy/sigma/argus`, 8 rules) | - | shipped detections | project licence | n/a | authored for ARGUS from public Windows event documentation; no SigmaHQ rule text |
-| SigmaHQ rules | commit `96881343` (2026-12-02), evaluated only | optional operator rule directory (`ARGUS_SIGMA_RULES`) | Detection Rule License 1.1 (`LICENSE` read) | NOT BUNDLED | the operator supplies and licenses their copy; DRL 1.1 requires attribution of rule authors in derived outputs. ARGUS reports the rule source file, title and id for every match. Legal review needed before shipping any SigmaHQ rule. |
+| Ravnir Sigma evaluator (`engine/sigma.py`) | - | rule evaluation over the Ravnir EVTX parser | project licence | n/a | written from the public Sigma specification (public domain); no code from Hayabusa, Chainsaw, pySigma or any backend |
+| Ravnir baseline rules (`deploy/sigma/argus`, 8 rules) | - | shipped detections | project licence | n/a | authored for Ravnir from public Windows event documentation; no SigmaHQ rule text |
+| SigmaHQ rules | commit `96881343` (2026-12-02), evaluated only | optional operator rule directory (`ARGUS_SIGMA_RULES`) | Detection Rule License 1.1 (`LICENSE` read) | NOT BUNDLED | the operator supplies and licenses their copy; DRL 1.1 requires attribution of rule authors in derived outputs. Ravnir reports the rule source file, title and id for every match. Legal review needed before shipping any SigmaHQ rule. |
 
 
-### Phase 25c: reference validation (TEST-ONLY components and data; nothing below ships in ARGUS)
+### Phase 25c: reference validation (TEST-ONLY components and data; nothing below ships in Ravnir)
 
 | Component | Version / commit | Use | License | Verdict | Notes |
 |---|---|---|---|---|---|
-| pySigma | 2.3.0 | reference Sigma evaluator in tests (`tests/tools/sigma_oracle.py`) | LGPL-2.1 | TEST-ONLY | own virtualenv (`tests/tools/requirements-reference.txt`), separate process; never imported by ARGUS, never shipped |
+| pySigma | 2.3.0 | reference Sigma evaluator in tests (`tests/tools/sigma_oracle.py`) | LGPL-2.1 | TEST-ONLY | own virtualenv (`tests/tools/requirements-reference.txt`), separate process; never imported by Ravnir, never shipped |
 | pySigma-backend-sqlite | 2.3.0 | the oracle's SQL backend | LGPL-3.0 | TEST-ONLY | as above |
-| python-evtx | 0.8.1 | reference EVTX decoder in tests (`tests/tools/evtx_oracle.py`) | Apache-2.0 | TEST-ONLY | as above. Apache-2.0 would allow bundling, but it is not needed: ARGUS has its own parser |
+| python-evtx | 0.8.1 | reference EVTX decoder in tests (`tests/tools/evtx_oracle.py`) | Apache-2.0 | TEST-ONLY | as above. Apache-2.0 would allow bundling, but it is not needed: Ravnir has its own parser |
 | EVTX-ATTACK-SAMPLES | `4ceed2f4` | real Windows event logs for validation | GPL-3.0 | NOT COMMITTED | fetched at a pinned commit by CI. The repository holds only file names, SHA-256 hashes, record counts and reviewed expectations (`tests/fixtures/realdata/evtx_attack_samples.json`); these are facts about the data, not the data. No GPL content is distributed. |
 | SigmaHQ rules | `96881343` | reference rule corpus for the comparisons | DRL-1.1 | NOT COMMITTED | fetched at a pinned commit by CI; see the Phase 25b row |

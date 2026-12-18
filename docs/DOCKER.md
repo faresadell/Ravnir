@@ -1,4 +1,4 @@
-# Running ARGUS with Docker Compose
+# Running Ravnir with Docker Compose
 
 `deploy/docker/compose.yaml` runs PostgreSQL 16, the API, the engine runner and the web console, with TLS on every internal hop.
 It sets `ARGUS_ENV=production`, so the platform's production checks run: SQLite is refused, TLS is required, Argon2 has a cost
@@ -44,7 +44,7 @@ Startup order (each step must succeed before the next starts):
 | `runner` | long-running | Executes investigations as their requester. Healthcheck: `argus_runner status`. |
 | `web` | long-running | The console (Next.js standalone), published on `127.0.0.1:3000` by default; trusts the internal CA through `NODE_EXTRA_CA_CERTS`. Healthcheck: `/api/health`. |
 
-All ARGUS containers run as non-root (uid 10001; the web container runs as `node`), with a read-only root filesystem, `cap_drop: ALL`
+All Ravnir containers run as non-root (uid 10001; the web container runs as `node`), with a read-only root filesystem, `cap_drop: ALL`
 and `no-new-privileges`.
 
 ## Exposing the console
@@ -92,7 +92,7 @@ Restore. This exact procedure is exercised end to end by `deploy/docker/restore_
 1. `$C down -v` (or use a new project name). Keep `deploy/docker/secrets/`. Check the backup: `(cd backups/<UTC> && sha256sum -c SHA256SUMS)`.
 2. `$C up -d --wait db` (this also runs `prepare`). Then load the dump:
    `$C exec -T db pg_restore -U argus_owner -d argus --no-owner --exit-on-error < backups/<UTC>/argus.dump`.
-3. Restore the `data` volume as the ARGUS user, so ownership is right:
+3. Restore the `data` volume as the Ravnir user, so ownership is right:
    `$C run --rm --no-deps -T --entrypoint tar bootstrap -C /var/lib/argus/data -xzpf - < backups/<UTC>/data.tgz`.
 4. `$C up -d`. `migrate` re-applies roles and grants (roles are cluster-wide and not part of the dump); `bootstrap` does nothing because
    accounts exist. `prepare` issues a new internal CA if you did not restore `tls.tgz`; that is fine.

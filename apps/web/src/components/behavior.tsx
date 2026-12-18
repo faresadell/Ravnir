@@ -101,7 +101,7 @@ function SigmaCard({ summary, findings, evidence, caseId }: { summary: ResultIte
       {Number(summary.data.rules_refused) > 0 && (
         <details className="small" style={{ padding: "8px 16px" }}>
           <summary className="faint">
-            {String(summary.data.rules_refused)} rule(s) were NOT evaluated: they use Sigma features the ARGUS evaluator does not support. A refused rule is never counted as a non-match.
+            {String(summary.data.rules_refused)} rule(s) were NOT evaluated: they use Sigma features the Ravnir evaluator does not support. A refused rule is never counted as a non-match.
           </summary>
           <ul className="mono" style={{ margin: "6px 0 0", paddingInlineStart: 18 }}>
             {arr<{ file: string; reason: string }>(summary.data.refused_sample).map((x) => (

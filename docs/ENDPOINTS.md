@@ -1,6 +1,6 @@
 # Endpoints and governed collection
 
-ARGUS can collect files from enrolled endpoints into a case. The scope is deliberately narrow:
+Ravnir can collect files from enrolled endpoints into a case. The scope is deliberately narrow:
 - An endpoint agent reads files that match one of the **reviewed collection profiles** shipped with the build, and only when a **signed job**
   asks for them.
 - It runs no commands, has no remote shell, follows no symbolic links, opens no listening port and talks only to the configured server.
@@ -178,7 +178,7 @@ the new key.
 
 ## Reference agent
 
-`apps/endpoint-agent/argus_endpoint.py` needs Python 3.9 or later, `cryptography` and PyYAML. It does not import the ARGUS server code.
+`apps/endpoint-agent/argus_endpoint.py` needs Python 3.9 or later, `cryptography` and PyYAML. It does not import the Ravnir server code.
 
 ```
 argus_endpoint.py enroll --server https://argus.example --token aet_… --job-key <base64> [--ca ca.pem] [--state /var/lib/argus-endpoint]

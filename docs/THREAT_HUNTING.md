@@ -1,6 +1,6 @@
 # Threat hunting
 
-A hunt tests a hypothesis against what a case has **recorded**. ARGUS runs it over two kinds of data:
+A hunt tests a hypothesis against what a case has **recorded**. Ravnir runs it over two kinds of data:
 - **graph artefacts**: typed, schema-validated statements built from evidence, such as files with their hashes and names;
 - **completed investigations**: the findings, timeline events and indicators that the engine recorded.
 

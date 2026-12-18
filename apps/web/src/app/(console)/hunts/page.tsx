@@ -117,7 +117,7 @@ export default function HuntsPage() {
       <PageHeader eyebrow="Threat hunting" title="Hunts" sub="Hypothesis-driven hunts over the data your cases have recorded"
         actions={<button className="btn btn-primary" disabled={!lib.data} onClick={() => setOpen(true)}><Plus size={14} /> New hunt</button>} />
       <Notice tone="info">
-        Hunts search what ARGUS recorded: graph artefacts and the findings, timeline events and indicators of completed investigations. They do not
+        Hunts search what Ravnir recorded: graph artefacts and the findings, timeline events and indicators of completed investigations. They do not
         collect data or query endpoints. &ldquo;No matches&rdquo; only means no match in the covered data; a hunt without the data it needs reports &ldquo;no data&rdquo;.
       </Notice>
       <Async q={q}>

@@ -190,7 +190,7 @@ and the release gate were not touched.
 ## Phase 25: tool ecosystem: capa, FLOSS, Timesketch export (branch `ccr-5959b24e-crrbva`) - NOT production-ready
 **Evaluated** 14 open-source projects (licence read from each LICENSE file, maintenance from git): see [TOOL_ECOSYSTEM.md](TOOL_ECOSYSTEM.md).
 Refused for the commercial product: Atlas-Community (PolyForm Noncommercial), dissect / Hayabusa / Velociraptor (AGPL-3.0). Agent frameworks
-(LangGraph, CrewAI, OpenAI Agents SDK, MIT) are ideas only; the ARGUS engine and policy stay authoritative.
+(LangGraph, CrewAI, OpenAI Agents SDK, MIT) are ideas only; the Ravnir engine and policy stay authoritative.
 **Built:** `capa.analyze` and `floss.strings` (engine/flare.py). Both are separate programs in their own virtualenv, run through `run_bounded` with
 the evidence read through the analysis gate, and wired into the malware specialist and the planner (granted only while available).
 - capa capabilities come with ATT&CK/MBC ids; only a fixed namespace table becomes findings.
@@ -215,7 +215,7 @@ the evidence read through the analysis gate, and wired into the malware speciali
 used. The tools' Python dependencies are not hash-locked. `ida-settings` has no licence field (OPEN). GitHub security advisories for the evaluated
 projects were not queried. Inside the container, the tools run without a private network namespace (reported as such).
 **Phase 25b: Sigma over EVTX.**
-- `windows.sigma`: an ARGUS-authored Sigma evaluator over ARGUS's own EVTX parser, with 8 baseline rules plus an optional operator directory.
+- `windows.sigma`: an Ravnir-authored Sigma evaluator over Ravnir's own EVTX parser, with 8 baseline rules plus an optional operator directory.
   Unsupported rule features are refused and counted.
 - Wired into the Windows specialist and the planner. Matches become findings with record-level basis and `sigma.match` timeline events.
 - The console has a Sigma card. PyYAML was added to the core requirements.
@@ -233,7 +233,7 @@ projects were not queried. Inside the container, the tools run without a private
 real logs.
 
 ## Phase 25c: real-data and reference validation of the event-log path (branch `ccr-5959b24e-crrbva`) - NOT production-ready
-**Found:** on REAL Windows logs (EVTX-ATTACK-SAMPLES: 278 files, 37,364 records), the ARGUS EVTX parser decoded **0** records. Every record failed
+**Found:** on REAL Windows logs (EVTX-ATTACK-SAMPLES: 278 files, 37,364 records), the Ravnir EVTX parser decoded **0** records. Every record failed
 with "template back-reference out of range". Embedded BinXml values (where Windows keeps EventData/UserData) were decoded as a standalone buffer,
 but their template and name offsets are chunk-relative. The synthetic fixtures never used embedded BinXml, so earlier tests and the Docker run
 did not show the defect. Every earlier claim of EVTX analysis applied to synthetic logs only.
@@ -252,7 +252,7 @@ did not show the defect. Every earlier claim of EVTX analysis applied to synthet
 **Tested here (2026-12-04):**
 - python-evtx agreement: **37,364 / 37,364** records identical in system fields and EventData/UserData, up to documented rendering differences
   (hex padding, CR/LF, C0 controls).
-- ARGUS baseline rules on real logs: exactly the 18 reviewed findings; **0 false positives and 0 false negatives** against the reviewed
+- Ravnir baseline rules on real logs: exactly the 18 reviewed findings; **0 false positives and 0 false negatives** against the reviewed
   ground truth; expected non-findings hold.
 - SigmaHQ (2,275 rules with events in scope) vs pySigma **on the real events**: every rule agrees under at least one `null` convention.
   337 rules match 1,211 real events.

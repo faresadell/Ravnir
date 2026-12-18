@@ -9,12 +9,11 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { isAdmin, isExaminer, useMe } from "@/lib/session";
 
-function Logo() {
+export function Logo() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 2.5 3.5 6v5.6c0 5 3.6 8.9 8.5 9.9 4.9-1 8.5-4.9 8.5-9.9V6L12 2.5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-      <circle cx="12" cy="11.5" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M12 8.3V6.6M12 16.4v-1.7M15.2 11.5h1.7M7.1 11.5h1.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M5.5 29 6.6 20.5 7.6 13.4 10.6 8.4 15 6.2 19.2 7 21.4 8.9 30.5 13.2 29.8 14.6 21.4 14.6 19.6 16.3 20.8 18.7 18.6 19.3 19.6 21.8 17.3 22.3 18 25.2 15.8 25.8 16.4 29Z" fill="currentColor" />
+      <circle cx="15.4" cy="10.9" r="1.6" fill="#e3141b" />
     </svg>
   );
 }
@@ -28,7 +27,7 @@ const SEGMENT_LABEL: Record<string, string> = {
 function Crumbs() {
   const path = usePathname();
   const parts = path.split("/").filter(Boolean);
-  const crumbs: { href: string; label: string }[] = [{ href: "/", label: "ARGUS" }];
+  const crumbs: { href: string; label: string }[] = [{ href: "/", label: "Ravnir" }];
   let acc = "";
   for (const p of parts) {
     acc += `/${p}`;
@@ -102,7 +101,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Logo />
           </span>
           <span>
-            <div className="brand-name">ARGUS</div>
+            <div className="brand-name">Ravnir</div>
             <div className="brand-sub">{t("app.tagline")}</div>
           </span>
         </Link>

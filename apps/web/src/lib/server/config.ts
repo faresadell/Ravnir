@@ -3,7 +3,7 @@ import "server-only";
 /**
  * Server-side configuration of the web console. Read from the environment at request time.
  *
- *   ARGUS_API_URL         base URL of the ARGUS API (default http://127.0.0.1:8000). Use https:// for any non-loopback API.
+ *   ARGUS_API_URL         base URL of the Ravnir API (default http://127.0.0.1:8000). Use https:// for any non-loopback API.
  *   ARGUS_COOKIE_SECURE   "0" only for local http development; the session cookie is Secure otherwise.
  *   ARGUS_PUBLIC_ORIGIN   optional comma list of origins the console is served from (e.g. https://argus.example.org);
  *                         state-changing requests from any other Origin are refused. Default: the request's own origin.

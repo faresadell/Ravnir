@@ -99,7 +99,7 @@ def build_report(*, case: dict, evidence: list, request: dict, tasks: list, cons
 
 def render_timesketch(r: dict) -> str:
     """The report's PLACED timeline as Timesketch JSONL (one event per line: `message`, `datetime`, `timestamp_desc` are the fields Timesketch's
-    importer requires; the rest are ARGUS provenance attributes). Unplaced events are omitted: Timesketch needs a time and ARGUS never assumes one.
+    importer requires; the rest are Ravnir provenance attributes). Unplaced events are omitted: Timesketch needs a time and Ravnir never assumes one.
     Every line carries the report hash, so an imported sketch can be traced back to the exact report it came from."""
     out = []
     for t in r["timeline"]:
@@ -126,9 +126,9 @@ def _e(x: Any) -> str:
 
 def render_html(r: dict) -> str:
     """Self-contained (no scripts, no external resources); every value is escaped."""
-    h = [f"<!doctype html><html lang=en><meta charset=utf-8><title>ARGUS investigation report</title><style>body{{font:14px/1.5 sans-serif;max-width:60em;margin:2em auto;padding:0 1em}}"
+    h = [f"<!doctype html><html lang=en><meta charset=utf-8><title>Ravnir investigation report</title><style>body{{font:14px/1.5 sans-serif;max-width:60em;margin:2em auto;padding:0 1em}}"
          "table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee}code{font-size:12px}</style>",
-         f"<h1>ARGUS Investigation Report</h1><p>Case <b>{_e(r['case']['name'])}</b> ({_e(r['case']['id'])}) · request {_e(r['request_id'])} ({_e(r['request_status'])}) · generated {_e(r['generated_at'])}<br>"
+         f"<h1>Ravnir Investigation Report</h1><p>Case <b>{_e(r['case']['name'])}</b> ({_e(r['case']['id'])}) · request {_e(r['request_id'])} ({_e(r['request_status'])}) · generated {_e(r['generated_at'])}<br>"
          f"Report sha256 <code>{_e(r['sha256'])}</code></p>", "<h2>Executive summary</h2><p>" + _e(r["executive_summary"]) + "</p>"]
     def table(head, rows):
         return "<table><tr>" + "".join(f"<th>{_e(x)}</th>" for x in head) + "</tr>" + "".join("<tr>" + "".join(f"<td>{_e(c)}</td>" for c in row) + "</tr>" for row in rows) + "</table>" if rows else "<p><i>None.</i></p>"
@@ -177,9 +177,9 @@ def render_pdf(r: dict) -> bytes:
     small = st["BodyText"].clone("small", fontSize=7.5, leading=9)
     P = lambda t, s=st["BodyText"]: Paragraph(html.escape(str(t)).replace("\n", "<br/>"), s)   # noqa: E731
     out = io.BytesIO()
-    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm, title="ARGUS Investigation Report",
-                            author="ARGUS", invariant=1, creator="ARGUS")
-    S: list = [P("ARGUS Investigation Report", st["Title"]), P(f"Case {r['case']['name']} ({r['case']['id']}) | request {r['request_id']} ({r['request_status']}) | generated {r['generated_at']}"),
+    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm, title="Ravnir Investigation Report",
+                            author="Ravnir", invariant=1, creator="Ravnir")
+    S: list = [P("Ravnir Investigation Report", st["Title"]), P(f"Case {r['case']['name']} ({r['case']['id']}) | request {r['request_id']} ({r['request_status']}) | generated {r['generated_at']}"),
                P(f"Report sha256: {r['sha256']}", small), Spacer(1, 6)]
     def sec(title, text=None, head=None, rows=None, widths=None):
         S.append(P(title, st["Heading2"]))

@@ -1,4 +1,4 @@
-"""Entry points of the standalone ARGUS client: `argus-engine submit|status`, and the aliases `argus-engine-submit` / `argus-engine-status`.
+"""Entry points of the standalone Ravnir client: `argus-engine submit|status`, and the aliases `argus-engine-submit` / `argus-engine-status`.
 Stdlib only; it talks to the authenticated HTTP API and never opens a database. The same parser serves `argus-core engine-submit|engine-status`
 (argus_core hands those two commands over to this package)."""
 from __future__ import annotations
@@ -47,7 +47,7 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
 
 
 def _parse(argv: list, prog: str):
-    p = argparse.ArgumentParser(prog=prog, description="ARGUS engine client (HTTP API; session from `argus-core login`).")
+    p = argparse.ArgumentParser(prog=prog, description="Ravnir engine client (HTTP API; session from `argus-core login`).")
     sub = p.add_subparsers(dest="cmd", required=True)
     add_parsers(sub)
     return p.parse_args(argv)

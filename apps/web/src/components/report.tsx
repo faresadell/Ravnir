@@ -74,7 +74,7 @@ function Preview({ requestId }: { requestId: string }) {
 }
 
 /* What the Timesketch download will contain, computed from the same report fields the server's exporter uses: placed events whose UTC
-   time parses are exported; unplaced events are omitted because Timesketch needs a time and ARGUS never assumes one. */
+   time parses are exported; unplaced events are omitted because Timesketch needs a time and Ravnir never assumes one. */
 function TimesketchStatus({ r }: { r: InvestigationReport }) {
   const placed = r.timeline ?? [];
   const exportable = placed.filter((t) => !Number.isNaN(Date.parse(t.when_utc)));
@@ -90,7 +90,7 @@ function TimesketchStatus({ r }: { r: InvestigationReport }) {
         )}
         {placed.length !== exportable.length && <span className="muted">{placed.length - exportable.length} placed event(s) have no parsable UTC time and are skipped.</span>}
         {unplaced > 0 && <span className="muted">{unplaced} unplaced event(s) are not exported: no UTC placement without an assumption.</span>}
-        <span className="faint">ARGUS writes the file only; it does not upload to a Timesketch server.</span>
+        <span className="faint">Ravnir writes the file only; it does not upload to a Timesketch server.</span>
       </div>
     </Card>
   );

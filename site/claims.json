@@ -3,7 +3,7 @@
     {"title": "Hashes on intake", "text": "Evidence is hashed with SHA-256, SHA-1 and MD5 while it streams in. A hash you declare is checked against what actually arrived.", "ledger": "Secure intake, streaming SHA-256"},
     {"title": "Originals never change", "text": "Originals are stored read-only. Tools work on private copies, and the copy is re-hashed after analysis to show the evidence was not altered.", "ledger": "Evidence integrity re-verified after analysis"},
     {"title": "Chain of custody", "text": "Every action is written to a hash-chained audit log, and each evidence item keeps its own custody record.", "ledger": "Chain of custody, hash-chained audit log"},
-    {"title": "Signed case export", "text": "Export a case as a signed bundle that a recipient can verify with a standalone tool, without trusting ARGUS.", "ledger": "Tamper-evident audit + export"}
+    {"title": "Signed case export", "text": "Export a case as a signed bundle that a recipient can verify with a standalone tool, without trusting Ravnir.", "ledger": "Tamper-evident audit + export"}
   ]},
   {"group": "Analysis that shows its work", "items": [
     {"title": "Windows event logs and Sigma", "text": "Parses EVTX and evaluates Sigma rules. Validated on 37,364 real event records. Rules it cannot evaluate are reported as unsupported, never as clean.", "ledger": "Windows EVTX + Sigma"},

@@ -105,7 +105,7 @@ function UploadPanel({ onDone }: { onDone: () => void }) {
           <div className="field">
             <label htmlFor="ev-sha">Declared SHA-256 (optional)</label>
             <input id="ev-sha" className="input mono" value={declared} onChange={(e) => setDeclared(e.target.value)} placeholder="Hash from your acquisition record" aria-invalid={shaInvalid} />
-            <span className="help">If given, ARGUS refuses the upload unless the computed hash matches.</span>
+            <span className="help">If given, Ravnir refuses the upload unless the computed hash matches.</span>
           </div>
         </div>
         {progress !== null && (
@@ -157,7 +157,7 @@ export default function EvidencePage() {
           {(items) =>
             items.length === 0 ? (
               <Empty icon={<HardDrive size={20} />} title="No evidence yet">
-                Add the first item above. Keep your own acquisition hash handy: ARGUS can check it on upload.
+                Add the first item above. Keep your own acquisition hash handy: Ravnir can check it on upload.
               </Empty>
             ) : (
               <div className="table-wrap">

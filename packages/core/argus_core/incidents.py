@@ -7,7 +7,7 @@ Rules this module enforces
   * Status follows the response lifecycle. The order is not forced, but `closed` needs a post-incident review (at least one lesson) and
     every task finished or skipped.
   * A task whose playbook step `requires_approval` (an action that changes customer systems) cannot be completed until a DIFFERENT case
-    member has approved it. The requester never approves their own action, and a rejection blocks the task. ARGUS does not execute these
+    member has approved it. The requester never approves their own action, and a rejection blocks the task. Ravnir does not execute these
     actions in this module: it records the decision, who approved it, and who executed and verified it. Execution through an enrolled
     endpoint agent is a separate, equally gated path (endpoints).
   * Playbook text is recommendation and guidance, labelled as such. It is never a finding.
@@ -217,7 +217,7 @@ def check_close(incident: Mapping[str, Any], tasks: list) -> None:
 # ---- timeline and report -----------------------------------------------------------------------------------------------------------
 def timeline(incident: Mapping[str, Any], inc_events: list, tasks: list, task_events: Mapping[str, list]) -> list:
     """Every recorded response action in recording order (by timestamp, then source order). Order is not causation; these are the
-    times things were RECORDED in ARGUS, which the report says."""
+    times things were RECORDED in Ravnir, which the report says."""
     items = [{"at": incident["created_at"], "actor": incident["created_by"], "kind": "incident.created",
               "text": f"Incident created ({incident['category']}, {incident['severity']})", "ref": incident["id"]}]
     for e in inc_events:
@@ -260,9 +260,9 @@ def build_report(incident: Mapping[str, Any], tasks: list, tl: list, linked: Map
         "lessons_learned": [lsn for lsn in incident["lessons"] if lsn["kind"] == "lesson"],
         "follow_ups": [lsn for lsn in incident["lessons"] if lsn["kind"] == "followup"],
         "statements": [
-            "Timeline times are when actions were RECORDED in ARGUS, not necessarily when they happened on customer systems.",
+            "Timeline times are when actions were RECORDED in Ravnir, not necessarily when they happened on customer systems.",
             "Playbook guidance is a recommendation. Findings come only from recorded analysis of evidence.",
-            "Actions marked as requiring approval were approved, executed and verified by the named people; ARGUS records but does not "
+            "Actions marked as requiring approval were approved, executed and verified by the named people; Ravnir records but does not "
             "perform them unless an enrolled endpoint agent executed them (shown in the task links).",
         ],
     }

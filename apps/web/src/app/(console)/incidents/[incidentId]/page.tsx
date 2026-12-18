@@ -126,7 +126,7 @@ export default function IncidentPage() {
                   <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
                     {items.map((i, n) => <li key={n}><Time iso={i.at} /> · <b>{i.kind}</b> · {i.text} <span className="faint">— {i.actor}</span></li>)}
                   </ol>)}</Async>
-                <p className="small faint">Times are when actions were recorded in ARGUS. Order is not causation.</p>
+                <p className="small faint">Times are when actions were recorded in Ravnir. Order is not causation.</p>
               </Card>
             </div>
             <div className="stack">
