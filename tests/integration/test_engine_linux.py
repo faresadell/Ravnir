@@ -286,6 +286,22 @@ class Linux(_td.Documents):
         self.assertEqual(rep["timeline"], [])                                   # host local time: nothing on the UTC timeline
         self.assertNotIn("SeCrEtKeY1", repr(rep))
 
+    def test_macos_network_logs(self):
+        wifi = ("Thu Mar  5 08:00:00.001 ***Starting Up***\n"
+                "Thu Mar  5 08:00:05.200 <airportd[91]> _processSystemPSKAssoc: No password for network <CWNetwork: 0x7f01> [ssid=CafeFree, bssid=02:11:22:33:44:55, "
+                "security=None, rssi=-40, channel=<CWChannel: 0x7f02> [channelNumber=6(2GHz), channelWidth={20MHz}], ibss=0] in the system keychain\n"
+                "Thu Mar  5 08:00:09.300 <airportd[91]> _doAutoJoin: Already associated to \u201cCafeFree\u201d. Bailing on auto-join.\n").encode()
+        fw = ("Mar  5 08:00:00 mac-01.local socketfilterfw[87] <Info>: Dropbox: Allow TCP LISTEN  (in:0 out:1)\n"
+              "Mar  5 08:02:30 mac-01.local socketfilterfw[87] <Info>: ncat: Allow TCP CONNECT (in:1 out:0)\n").encode()
+        ts, rep = self._go(wifi, fw)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "macos_wifi_log")
+        self.assertEqual(ts["e1.classify"]["result"]["result"]["output"]["evidence_type"], "macos_appfirewall_log")
+        self.assertEqual((ts["e0.authlog"]["state"], ts["e1.authlog"]["state"]), ("completed", "completed"))
+        f = sorted((x["rule"], x["basis"][0]["locator"]) for x in rep["findings"] if x["rule"])
+        self.assertEqual(f, [("macfw_interpreter_listening", "line 2"), ("macwifi_weak_network_join", "line 3")])
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in rep["findings"] if x["rule"]))
+        self.assertEqual(rep["timeline"], [])                                   # no year, no zone: nothing on the UTC timeline
+
     def test_aws_elb_access_log(self):
         def alb(ip, target, req, status, actions="forward"):
             tgt = f"{target}:8080" if target else "-"

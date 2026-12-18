@@ -181,6 +181,8 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   ftp_server_log: "FTP server log (vsftpd)",
   postgresql_log: "PostgreSQL server log",
   apache_error_log: "Apache error log",
+  macos_wifi_log: "macOS Wi-Fi log",
+  macos_appfirewall_log: "macOS application firewall log",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",
