@@ -4,11 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Activity, Briefcase, ChevronRight, Cpu, Gauge, Globe, KeyRound, LogOut, Menu, Moon, ScrollText, ShieldCheck, Sun, Users, Wrench, FileKey2, Siren, Archive, Crosshair, Laptop,
+  Activity, Briefcase, ChevronRight, Cpu, Gauge, KeyRound, LogOut, Menu, Moon, ScrollText, ShieldCheck, Sun, Users, Wrench, FileKey2, Siren, Archive, Crosshair, Laptop,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { isAdmin, isExaminer, useMe } from "@/lib/session";
 import { Guide, GuideButton, useGuide } from "@/components/guide";
+import { LangPicker } from "@/components/lang-picker";
 
 export function Logo() {
   return (
@@ -56,7 +57,7 @@ function Crumbs() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const me = useMe();
-  const { t, theme, setTheme, lang, setLang } = useI18n();
+  const { t, theme, setTheme } = useI18n();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -147,14 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="spacer" />
           <GuideButton onClick={guide.start} />
           <span className="row" style={{ gap: 4 }} data-guide="prefs">
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => setLang(lang === "en" ? "ar" : "en")}
-            aria-label="Switch language"
-            title="English / العربية"
-          >
-            <Globe size={15} /> <span className="hide-sm">{lang === "en" ? "العربية" : "English"}</span>
-          </button>
+          <LangPicker />
           <button
             className="btn btn-ghost btn-sm btn-icon"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}

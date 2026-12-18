@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/ui";
 import { I18nProvider, type Lang, type Theme } from "@/lib/i18n";
 import "./globals.css";
+import { dirOf, isLang } from "@/lib/locales";
 
 export const metadata: Metadata = {
   title: { default: "Ravnir", template: "%s · Ravnir" },
@@ -15,10 +16,11 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
-  const lang: Lang = jar.get("argus_lang")?.value === "ar" ? "ar" : "en";
+  const pref = jar.get("argus_lang")?.value;
+  const lang: Lang = isLang(pref) ? pref : "en";
   const theme: Theme = jar.get("argus_theme")?.value === "light" ? "light" : "dark";
   return (
-    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} data-theme={theme}>
+    <html lang={lang} dir={dirOf(lang)} data-theme={theme}>
       <body>
         <I18nProvider lang={lang} theme={theme}>
           <ToastProvider>{children}</ToastProvider>

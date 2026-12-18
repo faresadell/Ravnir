@@ -426,3 +426,13 @@ time, code, .mono, .hash { unicode-bidi: isolate; direction: ltr; }
 @keyframes guide-pulse { from { opacity: 0.9; inset: -2px; } to { opacity: 0; inset: -12px; } }
 .guide-hole-none::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .guide-hole::after { animation: none; display: none; } }
+
+/* Language picker */
+.lang-picker { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.lang-picker:hover, .lang-picker:focus-within { background: var(--surface-2); color: var(--text); }
+.lang-picker select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; color: inherit; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; padding-inline-end: 2px; }
+.lang-picker select:focus-visible { outline: none; }
+.lang-picker:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.lang-picker option { color: var(--text); background: var(--surface); }
+.login-panel { position: relative; }
+.login-lang { position: absolute; top: 18px; inset-inline-end: 18px; }

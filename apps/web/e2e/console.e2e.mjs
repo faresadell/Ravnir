@@ -559,13 +559,21 @@ try {
       await shot(page, "14-tools");
     });
 
-    await step("Arabic UI switches the document to RTL; light theme toggles", async () => {
+    await step("language picker: Arabic switches to RTL, French translates the navigation, English restores; light theme toggles", async () => {
       await page.goto(`${BASE}/cases`);
-      await page.getByRole("button", { name: "Switch language" }).click();
-      await page.waitForFunction(() => document.documentElement.dir === "rtl", null, { timeout: 10000 });
+      const picker = () => page.getByLabel("Language", { exact: true });
+      const opts = await picker().locator("option").allTextContents();
+      for (const n of ["English", "العربية", "Français", "Deutsch", "Español"]) if (!opts.includes(n)) throw new Error(`language missing: ${n}`);
+      await picker().selectOption("ar");
+      await page.waitForFunction(() => document.documentElement.dir === "rtl" && document.documentElement.lang === "ar", null, { timeout: 10000 });
       await shot(page, "15-rtl");
-      await page.getByRole("button", { name: "Switch language" }).click();
-      await page.waitForFunction(() => document.documentElement.dir === "ltr", null, { timeout: 10000 });
+      await picker().selectOption("fr");
+      await page.waitForFunction(() => document.documentElement.dir === "ltr" && document.documentElement.lang === "fr", null, { timeout: 10000 });
+      await page.getByRole("link", { name: "Tableau de bord" }).waitFor({ timeout: 10000 });
+      await shot(page, "15b-french");
+      await picker().selectOption("en");
+      await page.waitForFunction(() => document.documentElement.lang === "en", null, { timeout: 10000 });
+      await page.getByRole("link", { name: "Dashboard" }).waitFor({ timeout: 10000 });
       const before = await page.evaluate(() => document.documentElement.dataset.theme);
       await page.locator('button[aria-label*="theme" i], button[aria-label*="Light" i], button[aria-label*="Dark" i]').first().click();
       await page.waitForFunction((b) => document.documentElement.dataset.theme !== b, before, { timeout: 10000 });

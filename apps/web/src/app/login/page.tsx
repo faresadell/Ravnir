@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { Fingerprint, GitBranch, KeyRound, Lock, LogIn, ShieldCheck, FileText } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { LangPicker } from "@/components/lang-picker";
 
 function LoginForm() {
   const { t } = useI18n();
@@ -142,6 +143,9 @@ export default function LoginPage() {
         <div className="faint small">Self-hosted · single-tenant · every action recorded in a hash-chained audit log</div>
       </div>
       <div className="login-panel">
+        <div className="login-lang">
+          <LangPicker />
+        </div>
         <div className="login-card">
           <h2 style={{ fontSize: 20, marginBottom: 6 }}>{t("login.title")}</h2>
           <p className="muted" style={{ marginBottom: 22 }}>{t("login.sub")}</p>

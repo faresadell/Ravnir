@@ -2,7 +2,9 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
-export type Lang = "en" | "ar";
+import { de, dirOf, es, fr, type Lang } from "@/lib/locales";
+
+export type { Lang } from "@/lib/locales";
 export type Theme = "dark" | "light";
 
 const en = {
@@ -173,6 +175,10 @@ interface Ctx {
   setTheme: (t: Theme) => void;
 }
 
+// Every non-English dictionary must define every key (checked here by the compiler); Arabic may fall back per key.
+const FULL: Record<"fr" | "de" | "es", Record<Key, string>> = { fr, de, es };
+const DICTS: Record<Lang, Partial<Record<Key, string>>> = { en, ar, ...FULL };
+
 const I18nCtx = createContext<Ctx | null>(null);
 
 function setPref(name: string, value: string) {
@@ -182,7 +188,7 @@ function setPref(name: string, value: string) {
 
 export function I18nProvider({ lang, theme: initialTheme, children }: { lang: Lang; theme: Theme; children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(initialTheme);
-  const t = useCallback((k: Key) => (lang === "ar" ? ar[k] : undefined) ?? en[k] ?? k, [lang]);
+  const t = useCallback((k: Key) => DICTS[lang][k] ?? en[k] ?? k, [lang]);
   const value = useMemo<Ctx>(
     () => ({
       lang,
@@ -191,7 +197,7 @@ export function I18nProvider({ lang, theme: initialTheme, children }: { lang: La
       setLang: (l) => {
         setPref("argus_lang", l);
         document.documentElement.lang = l;
-        document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+        document.documentElement.dir = dirOf(l);
         window.location.reload();
       },
       setTheme: (th) => {
