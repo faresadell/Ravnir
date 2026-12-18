@@ -9,6 +9,13 @@ Recognised per line from the documented layouts (never from a file name):
             Classic Load Balancer (the same without the type), and Network Load Balancer TLS lines ('tls 2.0 time elb listener client:port ...').
             Times are UTC ('Z'). The request target is an absolute URL; its scheme and host are dropped like a query string. TCP entries ('- - -')
             and NLB TLS lines carry no HTTP request: they are counted as connections, not requests.
+  atlassian_access  Confluence and Jira access logs ('[dd/Mon/yyyy:HH:MM:SS +zzzz] [forwarded-for] user thread client METHOD target PROTO status Nms bytes
+            referer user-agent'); the bracketed time carries its UTC offset. With a forwarded-for address it is used as the client, like an X-Forwarded-For list.
+  bitbucket_access  Bitbucket access logs ('client | protocol | request id | user | yyyy-mm-dd HH:MM:SS,mmm | "action" | "referer" "agent" | status | read |
+            written | labels | ms | session |'). Times have no zone: kept as written ('time_local'), never put on the UTC timeline. 'i@' records (request
+            start, written again as 'o@' when the answer goes out) and gRPC mesh records are counted, not treated as requests.
+Atlassian exploitation indicators ('atl': OGNL expressions, setup and restore endpoints, WEB-INF reads, the Bitbucket archive argument injection, plugin
+uploads, user creation) are computed on the full decoded target for every format, because Confluence, Jira and Bitbucket often sit behind another web server.
 
 What is returned per request: client address, authenticated user name, time, method, PATH WITHOUT its query string, whether a query was present,
 status, bytes, the referer's host only, and the user agent (cut to 200 characters). Query strings are never returned (they carry tokens and session
@@ -65,6 +72,36 @@ _NLB = re.compile(r'^tls (\d\.\d) (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}) (\S{1,25
 _ABS = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,20}://[^/?#\s]{1,255}")
 
 
+_ATL = re.compile(r'^\[(\d{2})/([A-Z][a-z]{2})/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})\] (?:(\S{1,255}) )?(\S{1,255}) (\S{1,255}) (\S{1,255}) '
+                  r'([A-Z][A-Z_-]{1,30}) (\S{1,8192}) (HTTP/\d(?:\.\d)?) (\d{3}|-) (\d{1,10})ms (\d{1,20}|-)(?: (\S{1,2048}))?(?: (.{1,2048}))?$')
+_BB = re.compile(r"^(\S{1,600}) \| (https?|ssh|grpcs?) \| (\S{1,64}) \| (.{1,8192})$")
+_BB_TIME = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}),(\d{3})$")
+_BB_RU = re.compile(r'^"((?:[^"\\]|\\.){0,2048})" "((?:[^"\\]|\\.){0,2048})"$')
+_BB_SSH = re.compile(r"^SSH - (git-[a-z-]{3,20}) '([^']{1,1024})'")
+# Atlassian exploitation indicators, on the lower-cased, twice-decoded target (method where noted). Bounded, no nested quantifiers.
+ATL = {
+    "ognl_injection": re.compile(r"\$\{[^}]{0,300}(?:@java\.lang|runtime|processbuilder|\.exec\(|#_memberaccess|@org\.apache|ognl)|#\{[^}]{0,300}\[\s{0,3}[\"']class"
+                                 r"|\\u0027\s{0,3}\+\s{0,3}#?\{|%\{\s{0,5}\(?#"),
+    "setup_reentry": re.compile(r"/setup/(?:setupadministrator|finishsetup|setupdbchoice|setuplicense|setupcluster)[a-z-]{0,20}\.action|bootstrapstatusprovider\.applicationconfig\.setupcomplete"),
+    "setup_restore": re.compile(r"/json/setup-restore(?:-local|-progress)?\.action"),
+    "webinf_access": re.compile(r"(?:^|/|;)(?:web-inf|meta-inf)/"),
+    "bitbucket_archive_injection": re.compile(r"/rest/api/(?:latest|1\.0)/projects/[^/]{1,100}/repos/[^/]{1,100}/archive\b[^\n]{0,4096}(?:\x00|--exec|--remote|--upload-pack)"),
+}
+_ATL_POST = {
+    "plugin_upload": re.compile(r"/rest/plugins/1\.0/?(?:\?|$)"),
+    "user_created": re.compile(r"/rest/api/2/user/?(?:\?|$)|/admin/users/docreateuser\.action|/rest/api/1\.0/admin/users/?(?:\?|$)|/secure/admin/user/adduser\.jspa"),
+}
+_GIT_REPO = re.compile(r"/(?:scm|git)/([^/?]{1,100}/[^/?]{1,100}?)(?:\.git)?/(?:git-upload-pack|info/refs)")
+
+
+def atl_of(method: Optional[str], target: str) -> list:
+    t = _decode(target)
+    out = [k for k, rx in ATL.items() if rx.search(t)]
+    if method == "POST":
+        out += [k for k, rx in _ATL_POST.items() if rx.search(t)]
+    return out
+
+
 def _hostport(v: str) -> tuple:
     if v in ("-", ""):
         return None, None
@@ -96,7 +133,8 @@ def _ev(fmt, line, client, user, time, method, target, proto, status, size, ref,
     return {"line": line, "format": fmt, "client": client, "forwarded_chain": chain[1:6] if fwd else None, "user": None if user in ("-", "") else user[:64], "time": time,
             "method": method, "path": path[:200], "query_present": bool(q), "protocol": proto, "status": status, "bytes": size,
             "referer_host": _ref_host(ref), "user_agent": ua[:200], "scanner": tool.group(1).lower() if tool else None,
-            "classes": classes_of(target, ua, ref if ref != "-" else ""), "script": bool(SCRIPT.search(path)), "malformed": method is None}
+            "classes": classes_of(target, ua, ref if ref != "-" else ""), "script": bool(SCRIPT.search(path)), "malformed": method is None,
+            "atl": atl_of(method, target)}
 
 
 def _int(v: str) -> Optional[int]:
@@ -133,11 +171,48 @@ def detect_line(s: str) -> Optional[str]:
         return "clf"
     if _ELB.match(s) or _NLB.match(s):
         return "aws_elb"
+    if _ATL.match(s):
+        return "atlassian_access"
+    if _BB.match(s) and _bb(s, 0) is not None:
+        return "bitbucket_access"
     return None
 
 
+def _bb(s: str, line: int):
+    """One Bitbucket access-log line: an event dict, the string 'connection' / 'inbound' for counted non-request records, or None if it is not one."""
+    f = s.rstrip().rstrip("|").rstrip().split(" | ")
+    if len(f) < 8 or f[1] not in ("http", "https", "ssh", "grpc", "grpcs"):
+        return None
+    ti = next((i for i in (4, 5) if i < len(f) and _BB_TIME.match(f[i])), None)
+    if ti is None:
+        return None
+    if f[1].startswith("grpc"):
+        return "connection"
+    if f[2].startswith("i@"):
+        return "inbound"
+    if len(f) < ti + 5:
+        return None
+    m = _BB_TIME.match(f[ti])
+    action = f[ti + 1].strip('"')
+    ru = _BB_RU.match(f[ti + 2])
+    ref, ua = (_unescape(ru.group(1)), _unescape(ru.group(2))) if ru else ("", "")
+    ssh = _BB_SSH.match(action)
+    if ssh:
+        method, target, proto = "SSH", ssh.group(2), None
+    else:
+        method, target, proto = _split_req(action)
+    client = ", ".join(x for x in f[0].split(",") if x)
+    ev = _ev("bitbucket_access", line, client, f[ti - 1], None, method, target, proto, _int(f[ti + 3]), _int(f[ti + 5]) if len(f) > ti + 5 else None, ref, ua)
+    repo = _GIT_REPO.search(target) if not ssh else None
+    ev |= {"time_local": f"{m.group(1)}T{m.group(2)}.{m.group(3)}", "request_id": f[2][:64], "transport": f[1],
+           "labels": (f[ti + 6][:200] if len(f) > ti + 6 and f[ti + 6] != "-" else None),
+           "git_op": ssh.group(1) if ssh else ("git-upload-pack" if repo else None),
+           "repo": (ssh.group(2).strip("/").removesuffix(".git")[:200] if ssh else (repo.group(1)[:200] if repo else None))}
+    return ev
+
+
 def detect(head: bytes) -> bool:
-    """At least two CLF or AWS ELB lines among the first lines, or an IIS/W3C '#Fields:' directive naming the request columns."""
+    """At least two CLF, AWS ELB, Confluence/Jira or Bitbucket lines among the first lines, or an IIS/W3C '#Fields:' directive naming the request columns."""
     try:
         txt = head.decode("utf-8")
     except UnicodeDecodeError:
@@ -147,7 +222,10 @@ def detect(head: bytes) -> bool:
         return True
     if not txt.endswith("\n"):
         lines = lines[:-1]                                        # the last line of the head may be cut
-    n = sum(1 for ln in lines if detect_line(ln))
+    kinds = [detect_line(ln) for ln in lines]
+    n = sum(1 for k in kinds if k)
+    if n == 1 and len(lines) == 1 and kinds[0] in ("aws_elb", "atlassian_access", "bitbucket_access"):
+        return True                                               # a whole one-line file in one of the distinctive layouts
     return n >= 2
 
 
@@ -159,6 +237,7 @@ def parse(text: str) -> dict:
     header_date: Optional[str] = None
     truncated = False
     conns = 0
+    inbound = 0
     for i, ln in enumerate(text.splitlines(), 1):
         if i > MAX_LINES:
             truncated = True
@@ -219,6 +298,26 @@ def parse(text: str) -> dict:
                 fmt = fmt or "aws_elb"
                 conns += 1
                 continue
+            a = _ATL.match(s)
+            if a:
+                fmt = fmt or "atlassian_access"
+                g = a.groups()
+                client = g[12] if not g[9] or g[9] == "-" else f"{g[9]}, {g[12]}"
+                ev = _ev("atlassian_access", i, client, g[10], _clf_time(*g[0:9]), g[13], g[14], g[15], _int(g[16]), _int(g[18]), g[19] or "", g[20] or "")
+                ev |= {"thread": g[11][:64], "duration_ms": int(g[17])}
+                out.append(ev)
+                continue
+            if _BB.match(s):
+                b = _bb(s, i)
+                if b is not None:
+                    fmt = fmt or "bitbucket_access"
+                    if b == "connection":
+                        conns += 1
+                    elif b == "inbound":
+                        inbound += 1
+                    else:
+                        out.append(b)
+                    continue
             unmatched += 1
             continue
         fmt = fmt or "clf"
@@ -227,5 +326,6 @@ def parse(text: str) -> dict:
         out.append(_ev("clf", i, g[0], g[2], _clf_time(*g[3:12]), method, target, proto, _int(g[13]), _int(g[14]),
                        _unescape(g[15]), _unescape(g[16])))
     if fmt is None and not out:
-        raise ValueError("no web server access-log lines (Common/Combined Log Format, IIS W3C or AWS ELB) found")
-    return {"format": "web_access", "log_format": fmt, "requests": out, "unmatched_lines": unmatched, "truncated": truncated, "connections": conns}
+        raise ValueError("no web server access-log lines (Common/Combined Log Format, IIS W3C, AWS ELB, Confluence/Jira or Bitbucket) found")
+    return {"format": "web_access", "log_format": fmt, "requests": out, "unmatched_lines": unmatched, "truncated": truncated, "connections": conns,
+            "inbound_records": inbound}

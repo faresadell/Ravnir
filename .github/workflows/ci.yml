@@ -79,6 +79,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_pglog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_apacheerr.py"
           python3 -I -m unittest discover -s tests/unit -p "test_awselb.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_atlassian.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -342,6 +343,22 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/aws_elb_access.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/aws_elb_access.log
           echo "2e7a9f24a66e5f9dcb6d13da722115134c10738efd31f7889c38b4c26d6ebad2  $RUNNER_TEMP/aws_elb_access.log" | sha256sum -c -
           ARGUS_AWS_ELB_SAMPLE="$RUNNER_TEMP/aws_elb_access.log" python3 -I -m unittest discover -s tests/unit -p "test_awselb.py" -v
+      - name: Real Atlassian access logs (plaso test data, Apache-2.0; checked against pinned sha256s and plaso's own parser-test values, never committed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/atlassian"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian/confluence_access.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/confluence_access.log
+          echo "a06bdf4113a687e89966d6dfebfe45d88052d9763259716c962d6b1fc503bd4e  $RUNNER_TEMP/atlassian/confluence_access.log" | sha256sum -c -
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian/confluence_access_post7.11.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/confluence_access_post7.11.log
+          echo "dfc58c9b97b4650f5fad36145ada4b37e29341b7f49b6ab7ff57082e2465f0a6  $RUNNER_TEMP/atlassian/confluence_access_post7.11.log" | sha256sum -c -
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian/jira_access.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/jira_access.log
+          echo "882e48402345941741d17a449bf08b1a99c2c69f783b67d0abf642559f453d07  $RUNNER_TEMP/atlassian/jira_access.log" | sha256sum -c -
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian/jira_access_post9.4.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/jira_access_post9.4.log
+          echo "78cd810d03d8ece2e888685e4f9aca32d29aeca0fafcd363f8496a98fdd459e3  $RUNNER_TEMP/atlassian/jira_access_post9.4.log" | sha256sum -c -
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian/jira_access_months.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/jira_access_months.log
+          echo "3d766d34f58619b68b9e0621383d94d5aeb727fc61e89000879719728f820e30  $RUNNER_TEMP/atlassian/jira_access_months.log" | sha256sum -c -
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian/atlassian-bitbucket-access.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/atlassian-bitbucket-access.log
+          echo "24fe4306af7dcd406b13a662c2b5584e99e1be8cd4bea51fe39b062001abf151  $RUNNER_TEMP/atlassian/atlassian-bitbucket-access.log" | sha256sum -c -
+          ARGUS_ATLASSIAN_SAMPLES="$RUNNER_TEMP/atlassian" python3 -I -m unittest discover -s tests/unit -p "test_atlassian.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM

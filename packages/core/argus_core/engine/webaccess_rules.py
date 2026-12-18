@@ -1,4 +1,4 @@
-"""Web server access-log rules (Apache/Nginx CLF, IIS W3C, AWS ELB). `digest` runs in the tool over every parsed request and keeps a bounded summary;
+"""Web server access-log rules (Apache/Nginx CLF, IIS W3C, AWS ELB, Confluence/Jira, Bitbucket). `digest` runs in the tool over every parsed request and keeps a bounded summary;
 `run_web` turns it into findings and timeline events. Deterministic and hedged: an access log records requests and the server's status code,
 not what the application did with them; a 200 to an attack string does not show the attack worked."""
 from __future__ import annotations
@@ -14,6 +14,16 @@ ERR_MIN, ERR_PATHS = 50, 30                         # one client: >= 50 requests
 RARE_CLIENTS = 2                                    # a script path requested by at most this many client addresses
 BASELINE_CLIENTS = 3                                # ... in a log with at least this many client addresses overall
 MAX_TL = 500
+ATL_SEV = {"ognl_injection": "high", "setup_reentry": "high", "setup_restore": "high", "webinf_access": "medium", "bitbucket_archive_injection": "high",
+           "plugin_upload": "medium", "user_created": "medium"}
+ATL_WHAT = {"ognl_injection": "an OGNL expression in the request (Confluence CVE-2022-26134 / CVE-2021-26084 style)",
+            "setup_reentry": "a Confluence setup page or the setupComplete switch after installation (CVE-2023-22515 style)",
+            "setup_restore": "the Confluence setup-restore endpoint (CVE-2023-22518 style)",
+            "webinf_access": "a WEB-INF or META-INF path (Jira CVE-2021-26086 style file read)",
+            "bitbucket_archive_injection": "a Bitbucket archive request carrying git arguments or a NUL byte (CVE-2022-36804 style)",
+            "plugin_upload": "a plugin uploaded through the Universal Plugin Manager",
+            "user_created": "a user account created through the REST API or admin pages"}
+BULK_REPOS = 20                                     # one user cloning at least this many distinct repositories
 
 
 def _ok(st) -> bool:
@@ -80,6 +90,7 @@ def digest(p: dict) -> dict:
     bursts = [{**n, "paths": len(n["paths"])} for n in nf.values() if n["count"] >= ERR_MIN and len(n["paths"]) >= ERR_PATHS]
     bursts.sort(key=lambda x: -x["count"])
     top = lambda d, n=10: [k for k, _ in sorted(d.items(), key=lambda kv: -kv[1])[:n]]  # noqa: E731
+    atl, atl_tl = _atlassian(rs)
     tl = []
     for x in sorted(cls.values(), key=lambda x: x["first"]):
         tl.append({"kind": "web.attack_request", "time": x["first_time"], "line": x["first"],
@@ -92,7 +103,42 @@ def digest(p: dict) -> dict:
             "untimed": len(rs) - len(times), "forwarded": sum(1 for r in rs if r.get("forwarded_chain")), "malformed": methods.get("(malformed)", 0), "baseline": baseline,
             "classes": [{**x, "clients": top(x["clients"]), "client_count": len(x["clients"])} for x in cls.values()],
             "scanners": [{**t, "clients": top(t["clients"]), "client_count": len(t["clients"])} for t in tools.values()],
-            "error_bursts": bursts[:20], "rare_script_posts": rare[:20], "timeline": [t for t in tl if t["time"]][:MAX_TL], "elb": _elb(p)}
+            "error_bursts": bursts[:20], "rare_script_posts": rare[:20], "timeline": [t for t in tl + atl_tl if t["time"]][:MAX_TL], "elb": _elb(p),
+            "atlassian": atl, "bulk_clones": _bulk_clones(rs)}
+
+
+def _atlassian(rs: list) -> tuple:
+    """Atlassian exploitation indicators: one entry per indicator with counts, statuses, clients and the first request. Plugin uploads and user creation
+    count only when not answered 4xx/5xx (an attempt the server refused shows nothing was installed or created)."""
+    agg: dict = {}
+    for r in rs:
+        for k in r.get("atl") or ():
+            if k in ("plugin_upload", "user_created") and r["status"] is not None and r["status"] >= 400:
+                continue
+            e = agg.setdefault(k, {"indicator": k, "count": 0, "accepted": 0, "statuses": {}, "clients": [], "users": [], "first": r["line"],
+                                   "first_time": r["time"] or r.get("time_local"), "first_utc": r["time"], "example_path": r["path"]})
+            e["count"] += 1
+            e["accepted"] += _ok(r["status"])
+            st = str(r["status"]) if r["status"] is not None else "-"
+            e["statuses"][st] = e["statuses"].get(st, 0) + 1
+            if r["client"] not in e["clients"] and len(e["clients"]) < 20:
+                e["clients"].append(r["client"])
+            if r["user"] and r["user"] not in e["users"] and len(e["users"]) < 20:
+                e["users"].append(r["user"])
+    tl = [{"kind": "web.atlassian_exploit", "time": e["first_utc"], "line": e["first"], "description": f"first request matching {k} ({e['count']} in total) to {e['example_path']}"}
+          for k, e in agg.items() if ATL_SEV[k] == "high"]
+    return sorted(agg.values(), key=lambda e: e["first"]), tl
+
+
+def _bulk_clones(rs: list) -> list:
+    by: dict = {}
+    for r in rs:
+        if r.get("repo") and r.get("git_op") == "git-upload-pack" and (r["status"] is None or r["status"] < 400):
+            u = by.setdefault((r["user"] or "-", r["client"]), {"user": r["user"], "client": r["client"], "repos": set(), "first": r["line"], "tokens": 0})
+            u["repos"].add(r["repo"])
+            u["tokens"] += bool(r.get("labels") and "access-token" in r["labels"])
+    out = [u | {"repo_count": len(u["repos"]), "repos": sorted(u["repos"])[:20]} for u in by.values() if len(u["repos"]) >= BULK_REPOS]
+    return sorted(out, key=lambda u: -u["repo_count"])[:20]
 
 
 def _elb(p: dict) -> Optional[dict]:
@@ -160,7 +206,7 @@ def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
     for x in d["timeline"]:
         try:
             r.timeline_event(x["kind"], x["description"][:400], x["time"], ts_kind="iso", basis=at(x["line"]),
-                             source_field="access-log request time (CLF: written with its UTC offset; IIS W3C and AWS ELB: UTC by format)", data={"line": x["line"]})
+                             source_field="access-log request time (CLF and Confluence/Jira: written with its UTC offset; IIS W3C and AWS ELB: UTC by format)", data={"line": x["line"]})
         except (ValidationError, TimestampError):
             pass
     if not d["baseline"]:
@@ -170,6 +216,23 @@ def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
                           "and a client can forge it")
     if d["untimed"]:
         r.warnings.append(f"{d['untimed']} request(s) had no usable time and are not on the timeline")
+    for x in d.get("atlassian") or ():
+        k = x["indicator"]
+        sev = ATL_SEV[k]
+        if k == "webinf_access" and x["accepted"]:
+            sev = "high"
+        r.finding(f"{x['count']} request(s) to {ATL_WHAT[k]} from {', '.join(x['clients'][:5])}", basis=at(x["first"]), severity=sev, confidence=0.6,
+                  detail=f"First at {x['first_time'] or 'an unrecorded time'} to {x['example_path']}; status codes {x['statuses']}; {x['accepted']} answered 2xx"
+                         + (f"; users {', '.join(x['users'][:5])}" if x["users"] else "") + ". Matched on the decoded request target, which is not reproduced. "
+                         "Exploit attempts are often answered with errors; a success status does not prove compromise, and administrators perform plugin "
+                         "installs and user creation legitimately. Check the application's audit log and installed plugins.",
+                  data={"rule": f"atlassian_{k}", "count": x["count"], "accepted": x["accepted"], "clients": x["clients"], "users": x["users"]})
+    for u in d.get("bulk_clones") or ():
+        r.finding(f"{u['user'] or 'An anonymous user'} from {u['client']} cloned or fetched {u['repo_count']} distinct repositories", basis=at(u["first"]),
+                  severity="medium", confidence=0.5,
+                  detail=f"At least {BULK_REPOS} repositories fetched by one user from one address is the shape of source-code theft; CI systems and mirrors "
+                         f"look the same. {u['tokens']} request(s) used an access token. Examples: {', '.join(u['repos'][:10])}",
+                  data={"rule": "bitbucket_bulk_clone", "user": u["user"], "client": u["client"], "repo_count": u["repo_count"], "repos": u["repos"]})
     e = d.get("elb")
     if e:
         r.observation(f"AWS load balancer access log ({', '.join(e['load_balancers']) or 'unnamed'}): {e['waf_evaluated']} request(s) evaluated by AWS WAF, "
@@ -178,6 +241,9 @@ def run_web(r: Result, a: dict, ev: str, sha: str) -> None:
                       + (f"; error reasons: {e['error_reasons']}" if e["error_reasons"] else ""),
                       basis=at(e["waf_blocked_first"]) if e["waf_blocked_first"] else [whole],
                       data={"artifact": "aws_elb", **e})
+    if a["log_format"] == "bitbucket_access":
+        r.warnings.append("Bitbucket access-log times have no zone: they are reported as written and not placed on the UTC timeline; request-start ('i@') "
+                          "and gRPC mesh records are counted, not analysed")
     if a["log_format"] == "iis_w3c":
         r.warnings.append("IIS W3C times are taken as UTC (the format's default); a server configured for local-time rollover with local timestamps would be shifted")
     if a["truncated"]:

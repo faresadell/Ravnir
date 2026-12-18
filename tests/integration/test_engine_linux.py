@@ -302,6 +302,20 @@ class Linux(_td.Documents):
         self.assertTrue(any(t["kind"] == "web.attack_request" and t["when_utc"].startswith("2026-03-03T10:00:00") for t in rep["timeline"]))
         self.assertNotIn("SeCrEtTok", repr(rep))
 
+    def test_confluence_access_log(self):
+        def cf(ip, target, status=200, method="GET", user="-"):
+            return f"[03/Mar/2026:10:00:00 +0100] {user} http-nio-8090-exec-1 {ip} {method} {target} HTTP/1.1 {status} 12ms 512 - Mozilla/5.0\n"
+        log = (cf("10.0.0.8", "/index.action", user="alice")
+               + cf("203.0.113.9", "/server-info.action?bootstrapStatusProvider.applicationConfig.setupComplete=false&tok=SeCrEtAtl")
+               + cf("203.0.113.9", "/rest/plugins/1.0/?token=x", method="POST", status=202, user="evil")).encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "web_access_log")
+        rules = sorted(f["rule"] for f in rep["findings"] if f["rule"])
+        self.assertEqual(rules, ["atlassian_plugin_upload", "atlassian_setup_reentry"])
+        self.assertTrue(all(f["explanation"]["catalogued"] for f in rep["findings"] if f["rule"]))
+        self.assertTrue(any(t["kind"] == "web.atlassian_exploit" and t["when_utc"].startswith("2026-03-03T09:00:00") for t in rep["timeline"]))
+        self.assertNotIn("SeCrEtAtl", repr(rep))
+
     def test_network_connections_snapshot(self):
         import json
 
