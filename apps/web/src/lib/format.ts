@@ -173,6 +173,7 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   windows_pca_log: "Windows 11 Program Compatibility Assistant log",
   windows_powershell_transcript: "PowerShell transcript",
   teamviewer_log: "TeamViewer log",
+  windows_sccm_log: "Configuration Manager log",
   linux_package_log: "Linux package log (dpkg/apt)",
   macos_santa_log: "macOS Santa log",
   esxi_log: "VMware ESXi log",

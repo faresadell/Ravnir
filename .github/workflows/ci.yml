@@ -81,6 +81,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_awselb.py"
           python3 -I -m unittest discover -s tests/unit -p "test_atlassian.py"
           python3 -I -m unittest discover -s tests/unit -p "test_httperr.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_sccm.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -368,6 +369,11 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/httperr/httperr_restart.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/httperr/httperr_restart.log
           echo "3987adafc12417e331d8ce6050f4bdedeaf56823c7947d78bf117d4d25b4841a  $RUNNER_TEMP/httperr/httperr_restart.log" | sha256sum -c -
           ARGUS_HTTPERR_SAMPLES="$RUNNER_TEMP/httperr" python3 -I -m unittest discover -s tests/unit -p "test_httperr.py" -v
+      - name: Real Configuration Manager client log (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own parser-test values, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sccm_various.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/sccm_various.log
+          echo "f5ae31fa0167a6a5f1a7b12da20e632853e242af65576a4197e4d75683bf9196  $RUNNER_TEMP/sccm_various.log" | sha256sum -c -
+          ARGUS_SCCM_SAMPLE="$RUNNER_TEMP/sccm_various.log" python3 -I -m unittest discover -s tests/unit -p "test_sccm.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM
