@@ -7,6 +7,18 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.documentElement.classList.add("js");
 
+  // Story screens tilt in from 3D as they reach the viewport (once each).
+  const tilts = document.querySelectorAll(".tilt");
+  if (tilts.length) {
+    if (reduce || !("IntersectionObserver" in window)) tilts.forEach((t) => t.classList.add("in"));
+    else {
+      const io = new IntersectionObserver((es) => es.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+      }), { threshold: 0.2 });
+      tilts.forEach((t) => io.observe(t));
+    }
+  }
+
   // Entry intro (whenever the site is opened from outside; intro.js sets the class). Skippable; ends by itself.
   const intro = $("div.intro");
   if (intro) {

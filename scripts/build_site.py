@@ -88,6 +88,18 @@ TOUR = [("01-dashboard.jpg", "Sign in", "Examiners land on a dashboard computed 
         ("08-report.jpg", "Signed report", "The report carries its own SHA-256 and lists how each result was produced."),
         ("09-hunting.jpg", "Threat hunting", "Run hunts across cases and keep the queries and results with the case."),
         ("10-incidents.jpg", "Incident response", "Playbooks with tasks that need a second person to approve and verify.")]
+STORIES = [("02-evidence.jpg", "Evidence you can defend in court",
+            "Every item is hashed with SHA-256, SHA-1 and MD5 while it streams in, checked against the hash declared at collection and stored "
+            "read-only. Re-hash it at any time and compare it with the hashes taken on intake.", "See how a case is protected", "security.html"),
+           ("06-findings.jpg", "Findings that show their basis",
+            "Sigma matches arrive with their ATT&CK techniques, and every finding names the evidence, record, tool and run that produced it. "
+            "Tools that did not run are named, never hidden.", "Explore the capabilities", "#capabilities"),
+           ("10-incidents.jpg", "Hunt and respond inside the case",
+            "Run hunts across cases and keep the queries and results with the case. Response playbooks hold tasks that one responder requests "
+            "and a second person approves and verifies.", "Watch the live demo", "#demo"),
+           ("08-report.jpg", "Reports that prove their own integrity",
+            "Each report carries its own SHA-256 and lists how every result in it was produced. The case leaves as a signed bundle that a "
+            "standalone verifier checks without trusting the software.", "Start your free trial", "trial.html")]
 HERO_CARDS = [("Live demo", "See a real investigation, start to finish", "#demo"),
               ("Free trial", "Every feature free for 14 days", "trial.html"),
               ("Launch pricing", "Introductory prices for early customers", "pricing.html")]
@@ -346,25 +358,19 @@ class Site:
         if len(self.claims) > MAX_GROUPS:
             raise SiteError(f"{len(self.claims)} capability groups; the page supports at most {MAX_GROUPS}")
         p = e(self.cfg["product"])
-        tabs, panels = [], []
+        rows = []
         for i, g in enumerate(self.claims, 1):
-            sel = "true" if i == 1 else "false"
-            ic, shot = CAP_MEDIA[(i - 1) % len(CAP_MEDIA)]
-            tabs.append(f'<button role="tab" id="t{i}" aria-controls="p{i}" aria-selected="{sel}"{"" if i == 1 else " tabindex=-1"}>'
-                        f'<span class="ti">{icon(ic)}</span>{e(g["group"])}</button>')
+            ic, _ = CAP_MEDIA[(i - 1) % len(CAP_MEDIA)]
             items = "".join(f'<li><h4>{e(c["title"])}</h4><p>{e(c["text"])}</p></li>' for c in g["items"])
-            media = (f'<figure class="shot"><img src="assets/media/{shot}" alt="" loading="lazy" width="1440" height="900">'
-                     f'<figcaption>Real screen from {p}, synthetic evidence</figcaption></figure>') if shot else ""
-            panels.append(f'<section role="tabpanel" id="p{i}" aria-labelledby="t{i}"{"" if i == 1 else " hidden"}>'
-                          f'<div class="cap-copy"><h3>{e(g["group"])}</h3><ul class="cap-items">{items}</ul></div>{media}</section>')
-        caps = f'<div class="caps"><div class="cap-tabs" role="tablist" aria-label="Capabilities">{"".join(tabs)}</div><div class="cap-panels">{"".join(panels)}</div></div>'
-        steps, frames = [], []
-        for i, (img, title, text) in enumerate(TOUR):
-            steps.append(f'<li><button type="button" data-step="{i}" aria-pressed="{"true" if i == 0 else "false"}"><span class="sn">{i + 1:02d}</span>'
-                         f'<span class="st"><b>{e(title)}</b><span>{e(text)}</span></span><i class="bar" aria-hidden="true"></i></button></li>')
-            frames.append(f'<img src="assets/media/tour/{img}" alt="{e(title)}: {e(text)}" width="1440" height="900"'
-                          f'{" loading=lazy" if i else ""} data-frame="{i}"{"" if i == 0 else " hidden"}>')
+            rows.append(f'<details{" open" if i == 1 else ""}><summary><span class="ti">{icon(ic)}</span><b>{e(g["group"])}</b>'
+                        f'<span class="chev" aria-hidden="true"></span></summary><ul class="cap-items">{items}</ul></details>')
+        caps = f'<div class="caps-list">{"".join(rows)}</div>'
         n_limits = len(self.public_rows())
+        stories = "".join(
+            f'<article class="story{" flip" if i % 2 else ""}"><div class="story-copy"><span class="bar-accent" aria-hidden="true"></span><h2>{e(t)}</h2>'
+            f'<p>{e(d)}</p><a class="btn pill" href="{h}">{e(b)} {icon("arrow", "arr")}</a></div>'
+            f'<figure class="story-shot tilt"><img src="assets/media/tour/{img}" alt="{e(t)}: real screen from {p}, synthetic evidence" loading="lazy" width="1440" height="900"></figure></article>'
+            for i, (img, t, d, b, h) in enumerate(STORIES))
         tools = ["The Sleuth Kit", "Sigma", "YARA", "capa", "FLOSS", "ExifTool", "qpdf", "MITRE ATT&amp;CK", "Argon2id", "Ed25519"]
         marquee = "".join(f"<li>{t}</li>" for t in tools)
         plans = self.prices()
@@ -386,31 +392,18 @@ the evidence, tool and run behind every result.</p>
 <ul class="assure"><li>{icon("check")}No credit card</li><li>{icon("check")}Runs on your infrastructure</li><li>{icon("check")}Evidence never leaves it</li></ul>
 <button class="vid-toggle" type="button" aria-pressed="false" aria-label="Pause background video"><span class="i-pause">{icon("pause")}</span><span class="i-play">{icon("play")}</span></button>
 </div>
-<div class="wrap hero-cards">
-{"".join(f'<a class="hcard" href="{h}"><span class="hk">{e(k)}</span><b>{e(t)}</b><span class="arrow">{icon("arrow")}</span></a>' for k, t, h in HERO_CARDS)}
-</div>
 </section>
 
 <section class="tools" aria-label="Analysis engines and standards {p} works with"><div class="wrap"><p>Built on the engines and standards examiners already trust</p></div>
 <div class="marquee"><ul>{marquee}</ul><ul aria-hidden="true">{marquee}</ul></div></section>
 
-<section class="band" id="platform" aria-labelledby="flow-h"><div class="wrap">
-<div class="center-head"><p class="kicker dark">Platform</p><h2 id="flow-h">One platform, from intake to signed export</h2>
-<p class="lede">Each step leaves a record you can show to someone who does not trust the software.</p></div>
-<div class="rings-wrap">{platform_svg()}</div>
-<ol class="flow">
-<li><span class="fi">{icon("vault")}</span><h3>Intake</h3><p>Evidence is hashed with SHA-256, SHA-1 and MD5 while it streams in, and checked against the hash declared at collection. Originals are stored read-only.</p></li>
-<li><span class="fi">{icon("shield")}</span><h3>Confined analysis</h3><p>Tools run on private read-only copies under Landlock, seccomp, resource limits, an isolated network namespace and a timeout.</p></li>
-<li><span class="fi">{icon("search")}</span><h3>Findings with a basis</h3><p>Each result is labelled as an observation, a hypothesis or a finding, and names the evidence, tool and run behind it.</p></li>
-<li><span class="fi">{icon("chain")}</span><h3>Signed export</h3><p>The case leaves as a signed bundle. A standalone verifier checks every file without trusting {p}.</p></li>
-</ol>
+<section class="band statement" aria-labelledby="st-h"><div class="wrap">
+<h2 id="st-h" class="flare-text">Forensics you can prove, from intake to court</h2>
+<p class="lede">{p} keeps the evidence, the tool and the run behind every result, so the work holds up when someone checks it.</p>
+<div class="actions"><a class="btn pill" href="#demo">See it work {icon("arrow", "arr")}</a></div>
 </div></section>
 
-<section class="band grey" id="capabilities" aria-labelledby="caps-h"><div class="wrap">
-<div class="center-head"><p class="kicker dark">Capabilities</p><h2 id="caps-h">What {p} does today, verified by tests that ran</h2>
-<p class="lede">Every statement here is tied to a line in our launch ledger. The site build fails if that line is not verified.</p></div>
-{caps}
-</div></section>
+<section class="band stories" aria-label="What {p} does for an investigation"><div class="wrap">{stories}</div></section>
 
 <section class="band dark demo" id="demo" aria-labelledby="demo-h"><div class="wrap">
 <div class="center-head"><p class="kicker">Live demo</p><h2 id="demo-h">Watch {p} work a case from start to finish</h2>
@@ -421,14 +414,14 @@ and findings come back with their basis. Every product frame is a real screen re
 <source src="assets/media/demo.webm" type="video/webm"><source src="assets/media/demo.mp4" type="video/mp4"></video>
 <button class="vid-toggle reel-toggle" type="button" aria-pressed="false" aria-label="Pause the demo film"><span class="i-pause">{icon("pause")}</span><span class="i-play">{icon("play")}</span></button>
 <span class="live-pill" aria-hidden="true"><i></i>Live product recording</span></div></div>
-<div class="tour" data-tour>
-<div class="tour-head"><h3>Take the interactive tour</h3><p>Step through the same session at your own pace.</p>
-<button class="btn line small tour-play" type="button" aria-pressed="false">{icon("play", "pl")}<span>Auto-play</span></button></div>
-<div class="tour-body"><ol class="tour-steps">{"".join(steps)}</ol>
-<div class="tour-view"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>ravnir.your-company.internal</span></div>
-<div class="frames">{"".join(frames)}</div></div></div>
 <p class="note">Screens and recording are from {p} running the same build as this release, on synthetic evidence generated by our test suite.</p>
 </div></div></section>
+
+<section class="band" id="platform" aria-labelledby="flow-h"><div class="wrap">
+<div class="center-head"><p class="kicker dark">Platform</p><h2 id="flow-h">One platform, from intake to signed export</h2>
+<p class="lede">Each step leaves a record you can show to someone who does not trust the software.</p></div>
+<div class="rings-wrap">{platform_svg()}</div>
+</div></section>
 
 <section class="stats" aria-label="Facts about {p}"><div class="wrap">
 <div><b data-count="37364">37,364</b><span>real Windows event records used to validate Sigma evaluation</span></div>
@@ -437,10 +430,16 @@ and findings come back with their basis. Every product frame is a real screen re
 <div><b>2</b><span>people needed to approve and verify every response task</span></div>
 </div></section>
 
+<section class="band grey" id="capabilities" aria-labelledby="caps-h"><div class="wrap">
+<div class="center-head"><p class="kicker dark">Capabilities</p><h2 id="caps-h">What {p} does today, verified by tests that ran</h2>
+<p class="lede">Every statement here is tied to a line in our launch ledger. The site build fails if that line is not verified.</p></div>
+{caps}
+</div></section>
+
 <section class="band dark" aria-labelledby="sec-h"><div class="wrap">
 <div class="center-head"><p class="kicker">Security</p><h2 id="sec-h">Built for evidence that may end up in court</h2>
 <p class="lede">The controls that protect a case are part of the product, not a setting you have to remember.</p></div>
-<div class="pillars">
+<div class="points">
 <div><span class="ico">{icon("vault")}</span><h3>Your evidence stays with you</h3><p>{p} runs on infrastructure you control. Licences are verified locally, and support bundles contain no evidence, names or hashes.</p></div>
 <div><span class="ico">{icon("shield")}</span><h3>Tools cannot reach out</h3><p>Analysis tools run without network access, on copies they cannot write back to. Malware samples are analysed statically and never executed.</p></div>
 <div><span class="ico">{icon("chain")}</span><h3>Changes leave a trace</h3><p>Actions are written to a hash-chained audit log. Response tasks need a second person to approve and verify them.</p></div>
@@ -455,21 +454,21 @@ and findings come back with their basis. Every product frame is a real screen re
 <div class="actions center"><a class="btn line" href="pricing.html">Compare all plans {icon("arrow", "arr")}</a></div>
 </div></section>
 
+<section class="band grey" aria-labelledby="new-h"><div class="wrap">
+<div class="row-head"><div><p class="kicker dark">What's new</p><h2 id="new-h">Recently shipped in {p}</h2></div><a class="btn line small" href="limits.html">What is still missing</a></div>
+<div class="newsgrid">{news}</div>
+</div></section>
+
 <section class="band" aria-labelledby="hon-h"><div class="wrap honest">
 <div><p class="kicker dark">Honest by design</p><h2 id="hon-h">We publish what it cannot do yet</h2>
 <p class="lede">{n_limits} capabilities are built only in part, verified only on limited data, or not built at all. They are listed with what is
 missing, and none of them is advertised anywhere else on this site.</p>
 <div class="actions"><a class="btn dark-btn" href="limits.html">See the current limits {icon("arrow", "arr")}</a></div></div>
-<div class="deploy">
+<div class="points stack">
 <div><span class="ico">{icon("server")}</span><h3>One installation per customer</h3><p>No shared cloud tenant. The API, runner, worker and console run next to your evidence store.</p></div>
 <div><span class="ico">{icon("users")}</span><h3>Your accounts</h3><p>Argon2id passwords, authenticator codes, deny-by-default roles and per-case membership.</p></div>
 <div><span class="ico">{icon("restore")}</span><h3>Tested recovery</h3><p>A scripted drill backs up, destroys, restores and re-verifies a deployment, evidence hashes included.</p></div>
 </div>
-</div></section>
-
-<section class="band grey" aria-labelledby="new-h"><div class="wrap">
-<div class="row-head"><div><p class="kicker dark">What's new</p><h2 id="new-h">Recently shipped in {p}</h2></div><a class="btn line small" href="limits.html">What is still missing</a></div>
-<div class="newsgrid">{news}</div>
 </div></section>
 
 <section class="cta"><div class="wrap"><h2>Try {p} free for 14 days</h2><p>On your own evidence, on your own infrastructure. No credit card.</p>

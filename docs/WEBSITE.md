@@ -12,18 +12,26 @@ Palette ("flare"): navy night `#050816` / `#0a1030` / `#111a44`, and one warm gr
 
 The home page, in order:
 
-1. **Entry intro** (3D, about 3.5 s): the mark flies in from depth and settles, the name rises letter by letter over a moving
-   perspective grid, then the overlay clears. `intro.js` runs before the first paint and plays it only for a visitor arriving from
-   outside the site: not when moving between our pages, reloading, going back, opening an anchor link, or with reduced motion. It
+1. **Entry intro**, on every page (3D, about 3.5 s): the mark flies in from depth and settles, the name rises letter by letter over a moving
+   perspective grid, then the overlay clears. `intro.js` runs before the first paint and plays it whenever the site is opened from
+   outside (a link, a search, a typed address, a reload), not when moving between our pages. Under reduced motion it is a still title card. It
    uses only `document.referrer` (the site sends a referrer to itself only, `Referrer-Policy: same-origin`) and the navigation type;
    nothing is stored. It can be skipped with the button, a click or Escape, and removes itself after 6 s whatever happens.
-2. **Hero** with a looping background video (`hero.mp4`/`.webm`, rendered procedurally, no stock footage) and a pause button.
-3. **Live demo**: a one-minute film that plays by itself while on screen, loops, and pauses off screen. It tilts up in 3D as it
+2. **Hero** with a looping background video and a pause button. The loop is rendered by `scripts/hero_video.py` (flowing ribbons in
+   the brand colours, no stock footage, no white): `python3 scripts/hero_video.py OUT` writes 480 frames, then
+   `ffmpeg -framerate 30 -i OUT/frames/%04d.png -vf scale=1600:900:flags=lanczos -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p
+   -movflags +faststart -an hero.mp4` and the same with `-c:v libvpx-vp9 -crf 50 -b:v 0 -row-mt 1` for `hero.webm`. CSS adds a slow
+   camera drift.
+3. A statement, then four stories (accent bar, heading, real screen that tilts in from 3D, short copy, one button). Each story
+   repeats only claims already verified elsewhere on the page.
+4. **Live demo**: a one-minute film that plays by itself while on screen, loops, and pauses off screen. It tilts up in 3D as it
    scrolls into view. Every product frame is a real screen recording; see "Demo film" below.
-4. Interactive tour (ten real screenshots, auto-advancing), platform rings, capability tabs with screenshots, figures, security,
-   pricing teaser, what's new, honest limits, call to action.
+5. Platform rings, figures, capabilities (one row per group that opens with a chevron), security, pricing teaser, what's new,
+   honest limits, call to action. Every section uses the same night navy; there are no light sections.
 
-Motion stops under `prefers-reduced-motion`: no intro, no autoplay (the film shows its controls), no tilt.
+There are no customer reviews or testimonials on the site: none will be published until real customers give them.
+
+Motion stops under `prefers-reduced-motion`: the intro is a still card, no autoplay (the film shows its controls), no tilt.
 
 ## Demo film
 
