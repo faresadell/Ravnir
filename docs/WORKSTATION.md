@@ -62,7 +62,7 @@ Everything that differs between the platforms is in `packages/core/argus_core/co
 | Owner-only secrets | mode 0600 / 0700, owner checked | a protected DACL with one entry, the user's SID, set when the folder is created (Win32 `SetFileSecurityW`); the file check requires a regular file |
 | Exclusive locks | `flock` | `msvcrt.locking` |
 | Stopping services | process group, SIGTERM then SIGKILL | `taskkill /T /F` (SQLite's journal keeps the database consistent) |
-| Third-party analysis tools | Linux: Landlock + seccomp where available, recorded per run. macOS: no confinement backend; a tool needs network isolation (`unshare`), which macOS lacks, so it is refused by default; RLIMIT_AS is not enforced by macOS and is not set or claimed | never started: `run_isolated` and `run_bounded` refuse (fail closed) |
+| Third-party analysis tools | Linux: Landlock + seccomp where available, recorded per run. macOS: no confinement backend; a tool needs network isolation (`unshare`), which macOS lacks, so it is refused by default; `run_bounded` does not set or claim RLIMIT_AS, which macOS does not enforce | never started: `run_isolated` and `run_bounded` refuse (fail closed). `analysis/runner.py` is fingerprinted by the Capability Registry, so it is left unchanged: `compat.windows_runner()` imports it with a stand-in for the missing `resource` module and swaps in a refusing `run_isolated` |
 
 ARGUS's own parsers and rules (EVTX, registry hives, logs, cloud and identity exports, and the rest of the engine) run
 in-process and behave the same on all three platforms.

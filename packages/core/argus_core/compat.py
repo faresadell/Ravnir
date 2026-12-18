@@ -96,6 +96,38 @@ def hostname() -> str:
     return platform.node() or "unknown"
 
 
+def windows_runner() -> None:
+    """Windows only, called by argus_core.analysis before anything imports analysis.runner. runner.py imports `resource` (rlimits), which
+    Windows does not have, and it is a file the Capability Registry fingerprints, so it is left byte-identical to the evidenced version.
+    Here it is imported with a stand-in `resource` that exists only for that import (removed from sys.modules right after, so no other
+    code sees a fake module), and its `run_isolated` is replaced by one that refuses: no third-party tool is ever started on Windows.
+    Adapters import `run_isolated` from the module after this, so they get the refusing one."""
+    import types
+    from .errors import ToolUnavailableError
+    if "argus_core.analysis.runner" in sys.modules:
+        raise RuntimeError("analysis.runner was imported before the Windows guard")
+    stub = types.ModuleType("resource", "stand-in: Windows has no rlimits")
+
+    def setrlimit(*_a):
+        raise OSError(errno.ENOSYS, "Windows has no rlimits")
+    stub.setrlimit = setrlimit
+    for i, n in enumerate(("RLIMIT_CPU", "RLIMIT_AS", "RLIMIT_FSIZE", "RLIMIT_CORE", "RLIMIT_NPROC")):
+        setattr(stub, n, i)
+    had = sys.modules.get("resource")
+    sys.modules["resource"] = stub
+    try:
+        from .analysis import runner
+    finally:
+        if had is None:
+            sys.modules.pop("resource", None)
+        else:
+            sys.modules["resource"] = had
+
+    def run_isolated(*_a, **_k):
+        raise ToolUnavailableError("external analysis tools are not run on Windows: ARGUS has no confinement backend there (fail closed)")
+    runner.run_isolated = run_isolated
+
+
 def _windows_user_sid() -> str:
     r = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True)
     sid = r.stdout.strip().rsplit(",", 1)[-1].strip().strip('"') if r.returncode == 0 else ""

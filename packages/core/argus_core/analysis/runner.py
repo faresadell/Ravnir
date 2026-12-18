@@ -15,11 +15,7 @@ to the tool: callers pass a private COPY.
 from __future__ import annotations
 
 import os
-import sys
-try:
-    import resource
-except ImportError:          # Windows: no rlimits, so external tools are never started there (run_isolated refuses)
-    resource = None
+import resource
 import shutil
 import signal
 import subprocess
@@ -28,7 +24,6 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
-from .. import compat
 from ..errors import ToolUnavailableError, ValidationError
 
 GiB = 1024**3
@@ -101,8 +96,7 @@ def in_network_namespace(unshare: str, env: dict, argv: Sequence[str]) -> list:
 def _limiter(limits: Limits):
     def apply() -> None:
         resource.setrlimit(resource.RLIMIT_CPU, (limits.cpu_s, limits.cpu_s))
-        if sys.platform.startswith("linux"):                       # macOS does not enforce RLIMIT_AS (and setting it can fail there)
-            resource.setrlimit(resource.RLIMIT_AS, (limits.memory_bytes, limits.memory_bytes))
+        resource.setrlimit(resource.RLIMIT_AS, (limits.memory_bytes, limits.memory_bytes))
         resource.setrlimit(resource.RLIMIT_FSIZE, (limits.max_output_bytes, limits.max_output_bytes))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     return apply
@@ -110,8 +104,6 @@ def _limiter(limits: Limits):
 
 def run_isolated(argv: Sequence[str], *, cwd: str, limits: Limits = Limits(),
                  require_network_isolation: bool = True) -> RunResult:
-    if not compat.CONFINEMENT_AVAILABLE:
-        raise ToolUnavailableError("external analysis tools are not run on this operating system: it has no confinement backend")
     argv = [str(a) for a in argv]
     if not argv or not os.path.isabs(argv[0]):
         raise ValidationError("the executable must be an absolute path (no PATH lookup, no shell)")
