@@ -178,6 +178,7 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   esxi_log: "VMware ESXi log",
   vim_viminfo: "Vim viminfo file",
   ftp_server_log: "FTP server log (vsftpd)",
+  postgresql_log: "PostgreSQL server log",
   windows_lnk: "Windows shortcut (LNK)",
   memory_image: "Memory image",
   sqlite_db: "SQLite database",

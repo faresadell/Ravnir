@@ -76,6 +76,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_esxi.py"
           python3 -I -m unittest discover -s tests/unit -p "test_viminfo.py"
           python3 -I -m unittest discover -s tests/unit -p "test_vsftpd.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_pglog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -324,6 +325,11 @@ jobs:
           echo "c24da8b269e77d0afd2813e45ad93e6f6c4fe4afa45038275e2b74630e04f41d  $RUNNER_TEMP/vsftpd.log" | sha256sum -c -
           ARGUS_VIMINFO_SAMPLES="$RUNNER_TEMP/vim" python3 -I -m unittest discover -s tests/unit -p "test_viminfo.py" -v
           ARGUS_VSFTPD_SAMPLE="$RUNNER_TEMP/vsftpd.log" python3 -I -m unittest discover -s tests/unit -p "test_vsftpd.py" -v
+      - name: Real PostgreSQL log (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own parser-test values, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/postgresql.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/postgresql.log
+          echo "5e08acd9c781e6307ceab082e8c339a3c5d096a85e7d8e43b81ccd5423888c70  $RUNNER_TEMP/postgresql.log" | sha256sum -c -
+          ARGUS_PGLOG_SAMPLE="$RUNNER_TEMP/postgresql.log" python3 -I -m unittest discover -s tests/unit -p "test_pglog.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM

@@ -256,6 +256,20 @@ class Linux(_td.Documents):
         self.assertEqual((esc["severity"], esc["basis"][0]["locator"]), ("high", "line 5"))
         self.assertIn("2026-01-01T00:00:00", repr([t["when_utc"] for t in rep["timeline"] if t["kind"] == "vim.command"]))
 
+    def test_postgresql_log(self):
+        log = ("".join(f"2026-06-01 10:01:0{i}.100 UTC [20{i}] postgres@postgres FATAL:  password authentication failed for user \"postgres\"\n" for i in range(5))
+               + "2026-06-01 10:02:00.100 UTC [300] postgres@postgres LOG:  connection authorized: user=postgres database=postgres\n"
+               + "2026-06-01 10:02:21.000 UTC [300] postgres@postgres LOG:  statement: COPY t FROM PROGRAM 'id';\n"
+               + "2026-06-01 10:02:30.000 UTC [300] postgres@postgres LOG:  statement: ALTER USER x WITH SUPERUSER PASSWORD 'TopSECRETpw';\n").encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "postgresql_log")
+        self.assertEqual(ts["e0.authlog"]["state"], "completed")
+        rules = sorted(f["rule"] for f in rep["findings"] if f["rule"])
+        self.assertEqual(rules, ["pg_auth_failures", "pg_login_after_failures", "pg_statement_privilege_change", "pg_statement_program_execution"])
+        self.assertTrue(all(f["explanation"]["catalogued"] for f in rep["findings"] if f["rule"]))
+        self.assertEqual(next(f for f in rep["findings"] if f["rule"] == "pg_statement_program_execution")["basis"][0]["locator"], "line 7")
+        self.assertNotIn("TopSECRETpw", repr(rep))
+
     def test_network_connections_snapshot(self):
         import json
 
