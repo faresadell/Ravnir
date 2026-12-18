@@ -66,7 +66,7 @@ ARGUS is **not launch-ready** until every row in sections 1–12 is V, D, or B w
 | Documents (PDF/qpdf, ExifTool) | V | `docagents.py`, `analysis/qpdf.py` | — |
 | Email (EML/MBOX) | I (synthetic fixtures) | `parsers/mailmsg.py`, `emailagents.py`, `docs/EMAIL_NETWORK_LOGS.md` | Real mail-store validation missing; PST/OST and `.msg` not supported; attachments hashed and identified, not extracted |
 | Cloud and identity logs (CloudTrail, GCP audit, Google Workspace, Okta, Entra sign-in and audit, Azure Activity, M365 UAL) | I (synthetic fixtures in each documented export shape) | `parsers/cloudlogs.py`, `cloudagents.py`, `docs/CLOUD_FORENSICS.md` | Offline exports only (no live API connectors: they need a credential vault); real-tenant export validation missing |
-| VPN, firewall, DNS, proxy logs (Zeek, BIND, Squid, netfilter, Cisco ASA, FortiGate, OpenVPN) | I (synthetic fixtures in each documented layout) | `parsers/netlogs.py`, `netlogagents.py`, `docs/EMAIL_NETWORK_LOGS.md` | Real device-export validation missing; other vendors (Palo Alto, Check Point, Windows DNS debug, W3C proxy) not supported |
+| VPN, firewall, DNS, proxy logs (Zeek, BIND, Squid, netfilter, Cisco ASA, FortiGate, OpenVPN, Windows Firewall) | I (synthetic fixtures in each documented layout; Windows Firewall also checked against plaso's real pfirewall sample) | `parsers/netlogs.py`, `netlogagents.py`, `docs/EMAIL_NETWORK_LOGS.md` | Real device-export validation missing; other vendors (Palo Alto, Check Point, Windows DNS debug, W3C proxy) not supported |
 
 ## 3. Investigation engine and agents
 

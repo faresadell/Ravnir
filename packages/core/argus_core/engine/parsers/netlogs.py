@@ -8,12 +8,14 @@ Sources (each recognised per LINE from its own documented layout, never from a f
   cisco_asa                          Cisco ASA syslog: deny/permit/built connection messages and AnyConnect/AAA authentication messages
   fortigate                          FortiGate key=value logs: type=traffic, type=utm subtype=webfilter, type=event subtype=vpn
   openvpn                            OpenVPN server log (authentication results per client address)
+  windows_firewall                   Windows Defender Firewall log (pfirewall.log: '#Software: Microsoft Windows Firewall' and a '#Fields:' header)
 
 Every event has a category: dns, proxy, firewall or vpn. Lines that match no supported layout are COUNTED, never interpreted. Times:
   epoch (Zeek, Squid)               UTC by definition                         time_zone 'utc'
   ISO-8601 with an offset, FortiGate tz=                                    'offset'
   any layout without a zone          kept as written, NOT placed on a UTC timeline    'none'
   BSD syslog 'Mon dd HH:MM:SS'       has no year either                       'none' and time None
+  Windows Firewall ('#Time Format: Local')  local clock as written              'none'
 `t` is a number of seconds used only to ORDER events of one log against each other (intervals, 'after'); it is never shown as a time.
 URLs are kept without their query strings. Nothing is resolved, looked up or contacted."""
 from __future__ import annotations
@@ -25,9 +27,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 MAX_LINES = 1_000_000
-SOURCES = ("zeek_dns", "zeek_http", "zeek_conn", "bind_query", "squid", "netfilter", "cisco_asa", "fortigate", "openvpn")
+SOURCES = ("zeek_dns", "zeek_http", "zeek_conn", "bind_query", "squid", "netfilter", "cisco_asa", "fortigate", "openvpn", "windows_firewall")
 CATEGORY = {"zeek_dns": "dns", "bind_query": "dns", "zeek_http": "proxy", "squid": "proxy", "zeek_conn": "firewall", "netfilter": "firewall",
-            "cisco_asa": "firewall", "fortigate": "firewall", "openvpn": "vpn"}
+            "cisco_asa": "firewall", "fortigate": "firewall", "openvpn": "vpn", "windows_firewall": "firewall"}
 _MON = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
 
 # ---- time ---------------------------------------------------------------------------------------------------------------------------------
@@ -307,6 +309,27 @@ def _openvpn(m, line: int, tm: dict) -> Optional[dict]:
 
 
 # ---- detection ------------------------------------------------------------------------------------------------------------------------------
+_WFW_ACT = {"DROP": "deny", "ALLOW": "allow", "OPEN": "allow", "OPEN-INBOUND": "allow"}   # CLOSE and INFO-EVENTS-LOST are not connections
+
+
+def _wfw(row: dict, line: int) -> Optional[dict]:
+    """One pfirewall.log record. INFO-EVENTS-LOST and other non-connection actions are ignored (None)."""
+    act = _WFW_ACT.get(row.get("action", "").upper())
+    d, t = row.get("date", ""), row.get("time", "")
+    if act is None or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) or not re.fullmatch(r"\d{2}:\d{2}:\d{2}", t):
+        return None
+    tm = _naive(d[:4], d[5:7], d[8:10], t[:2], t[3:5], t[6:8])
+    path = row.get("path", "").upper()
+    return _ev("windows_firewall", line, tm, src_ip=_ip(row.get("src-ip")), dst_ip=_ip(row.get("dst-ip")), proto=row.get("protocol", "").lower()[:8],
+               src_port=_int(row.get("src-port")), dst_port=_int(row.get("dst-port")), action=act,
+               detail={"RECEIVE": "in", "SEND": "out", "FORWARD": "forward"}.get(path, path.lower()[:16]))
+
+
+def _wfw_header(lines: list) -> bool:
+    return any(ln.startswith("#Software: Microsoft Windows Firewall") for ln in lines[:10]) and \
+        any(ln.startswith("#Fields:") and "src-ip" in ln and "dst-ip" in ln and "action" in ln for ln in lines[:10])
+
+
 def _line_kind(s: str) -> Optional[str]:
     if _SQUID.match(s):
         return "squid"
@@ -341,6 +364,8 @@ def detect(head: bytes) -> Optional[tuple]:
         if path in _ZEEK_FIELDS and all(f in fields for f in _ZEEK_FIELDS[path]):
             return "network_log", f"netlog_zeek_{path}", f"Zeek {path}.log TSV header (#path {path}, #fields)"
         return None
+    if _wfw_header(lines):
+        return "network_log", "netlog_windows_firewall", "Windows Firewall log header ('#Software: Microsoft Windows Firewall' and '#Fields:' with action/src-ip/dst-ip)"
     if text[:1] == "{":
         kinds = []
         for ln in lines[:20]:
@@ -374,6 +399,8 @@ def parse(data: bytes) -> dict:
     truncated = len(lines) > MAX_LINES
     events, unrec, ignored, by_source = [], 0, 0, {}
     zfields: Optional[list] = None
+    wfields: Optional[list] = None
+    wfw = _wfw_header(lines)
     zpath = ""
     sep = "\t"
     for n, ln in enumerate(lines[:MAX_LINES], 1):
@@ -385,12 +412,19 @@ def parse(data: bytes) -> dict:
                 sep = bytes(v, "ascii", "ignore").decode("unicode_escape") if v.startswith("\\x") else v
             elif ln.startswith("#path"):
                 zpath = ln.split(sep, 1)[1].strip() if sep in ln else ""
+            elif ln.startswith("#Fields:") and wfw:
+                wfields = ln[8:].split()
             elif ln.startswith("#fields"):
                 zfields = ln.split(sep)[1:]
             continue
         e = None
         recognised = False
-        if zfields is not None and zpath:
+        if wfields is not None:
+            v = ln.strip().split(" ")
+            if len(v) == len(wfields):
+                recognised = True
+                e = _wfw(dict(zip(wfields, v)), n)
+        elif zfields is not None and zpath:
             recognised = True
             if zpath in _ZEEK_FIELDS:
                 e = _zeek(zpath, dict(zip(zfields, ln.split(sep))), n)

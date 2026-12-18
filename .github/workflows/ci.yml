@@ -65,6 +65,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_webaccess.py"
           python3 -I -m unittest discover -s tests/unit -p "test_setupapi.py"
           python3 -I -m unittest discover -s tests/unit -p "test_usbdevices.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_winfirewall.py"
           python3 -I -m unittest discover -s tests/unit -p "test_rule_catalog.py"
           python3 -I -m unittest discover -s tests/unit -p "test_manager.py"
           python3 -I -m unittest discover -s tests/unit -p "test_mfa.py"
@@ -250,6 +251,11 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM
           echo "96dc1f1cc3c0b44ef9af72d1c18a8e6a4338c67988f303d05693ca4be6bf7eb9  $RUNNER_TEMP/SYSTEM" | sha256sum -c -
           ARGUS_SYSTEM_SAMPLE="$RUNNER_TEMP/SYSTEM" python3 -I -m unittest discover -s tests/unit -p "test_usbdevices.py" -v
+      - name: Real Windows Firewall log (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own parser-test values, never committed)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/windows_firewall.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/windows_firewall.log
+          echo "186f62517ea40367d77e1c7d4a8111271939123dd5592cb576f75c9241f25600  $RUNNER_TEMP/windows_firewall.log" | sha256sum -c -
+          ARGUS_WINFW_SAMPLE="$RUNNER_TEMP/windows_firewall.log" python3 -I -m unittest discover -s tests/unit -p "test_winfirewall.py" -v
       - name: Real-data and reference tests
         env:
           ARGUS_EVTX_DATASET: ${{ runner.temp }}/evtx

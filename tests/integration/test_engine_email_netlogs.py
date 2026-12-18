@@ -52,6 +52,18 @@ class EmailAndNetworkLogs(_td.Documents):
         self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("net.")])  # ASA and BSD syslog carry no zone: nothing is placed
         self.assertTrue(any("VPN concentrator" in r["text"] for r in rep["manager_review"]["recommendations"]))
 
+    def test_windows_firewall_log(self):
+        head = ("#Version: 1.5\n#Software: Microsoft Windows Firewall\n#Time Format: Local\n"
+                "#Fields: date time action protocol src-ip dst-ip src-port dst-port size tcpflags tcpsyn tcpack tcpwin icmptype icmpcode info path\n")
+        rows = [f"2026-10-10 10:00:{i:02d} DROP TCP 203.0.113.77 10.0.0.5 4{i:04d} {1000 + i} 52 S 1 0 64240 - - - RECEIVE" for i in range(25)]
+        rows.append("2026-10-10 10:01:00 ALLOW TCP 198.51.100.9 10.0.0.9 50000 3389 52 S 1 0 64240 - - - RECEIVE")
+        ts, rep = self._go((head + "\n".join(rows) + "\n").encode())
+        self.assertEqual(ts["e0.netlog"]["state"], "completed")
+        self.assertEqual(rules(rep), ["netlog_inbound_admin_allowed", "netlog_port_scan"])
+        f = {x["rule"]: x for x in rep["findings"] if x["rule"]}
+        self.assertIn("probed 25 ports on 10.0.0.5", f["netlog_port_scan"]["title"])
+        self.assertFalse([e for e in rep["timeline"] if e["kind"].startswith("net.")])  # local time without a zone: nothing is placed
+
     def test_proxy_beacon_fortigate_and_timeline(self):
         ts, rep = self._go(F.squid_beacon(), F.fortigate_vpn())
         self.assertEqual(rules(rep), ["netlog_beaconing", "netlog_large_outbound", "netlog_proxy_ip_host", "netlog_vpn_brute_force"])

@@ -66,6 +66,7 @@ no Received header. The source used is recorded on the event. A date with `-0000
 | Cisco ASA / FTD syslog | firewall, vpn | `%ASA-n-106023/106001/106015/106100/302013/302015` connections; `113004/113005/113015/113021/113039/716001/716039/722051` VPN and AAA authentication | no zone |
 | FortiGate | firewall, proxy, vpn | `date= time= devname=/devid=/logid= type=`: `traffic`, `utm`+`webfilter`, `event`+`vpn` | zone only when the log has `tz=` |
 | OpenVPN server log | vpn | `TIME IP:port message` with OpenVPN messages; authentication succeeded/failed, PAM plugin results | no zone |
+| Windows Defender Firewall (pfirewall.log) | firewall | `#Software: Microsoft Windows Firewall` and a `#Fields:` header; DROP = deny, ALLOW/OPEN/OPEN-INBOUND = allow; CLOSE and INFO-EVENTS-LOST recognised and ignored; path RECEIVE/SEND = in/out | local (`#Time Format: Local`): no zone |
 
 Recognition uses the content only. The classifier returns evidence type `network_log` with a signature naming the dominant layout, for
 example `netlog_cisco_asa`. The investigation family is `network_log`. A file may mix layouts: each line is recognised on its own.
