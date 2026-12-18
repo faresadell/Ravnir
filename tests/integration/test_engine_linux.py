@@ -330,6 +330,20 @@ class Linux(_td.Documents):
         self.assertEqual(sorted(e["kind"] for e in rep["timeline"]), ["bitbucket.credential_added", "bitbucket.permission_granted"])   # epoch ms, UTC
         self.assertNotIn("SeCrEtBbKey", repr(rep))
 
+    def test_gdrive_sync_log(self):
+        def e(t, msg, src="drive_request.py:311"):
+            return f"2026-03-03 {t},123 +0200 INFO pid=4242 6404:Worker-2      {src} {msg}\n"
+        log = (e("10:00:00", "Backup and Sync (build 3.38.7642.3857)", src="logging_config.py:298")
+               + e("10:01:00", "Drive request: InsertFile(parent_id='1', tags=Reason.CREATE_FILE(SyncType.UNKNOWN_SYNC_TYPE), name=u'notes.txt') - Write request - someone@example.com")
+               + e("10:02:00", "Drive request: InsertFile(parent_id='1', tags=Reason.CREATE_FILE(SyncType.UNKNOWN_SYNC_TYPE), name=u'mailbox.pst') - Write request - someone@example.com")).encode()
+        ts, rep = self._go(log)
+        self.assertEqual(ts["e0.classify"]["result"]["result"]["output"]["evidence_type"], "gdrive_sync_log")
+        self.assertEqual(ts["e0.authlog"]["state"], "completed")
+        f = sorted((x["rule"], x["basis"][0]["locator"]) for x in rep["findings"] if x["rule"])
+        self.assertEqual(f, [("gdrive_archive_upload", "line 3")])
+        self.assertTrue(all(x["explanation"]["catalogued"] for x in rep["findings"] if x["rule"]))
+        self.assertEqual(sorted(t["kind"] for t in rep["timeline"]), ["cloud.gdrive_upload", "cloud.gdrive_upload"])   # local time with its offset, as UTC
+
     def test_aws_elb_access_log(self):
         def alb(ip, target, req, status, actions="forward"):
             tgt = f"{target}:8080" if target else "-"

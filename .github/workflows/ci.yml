@@ -81,6 +81,7 @@ jobs:
           python3 -I -m unittest discover -s tests/unit -p "test_macnet.py"
           python3 -I -m unittest discover -s tests/unit -p "test_cri.py"
           python3 -I -m unittest discover -s tests/unit -p "test_bbaudit.py"
+          python3 -I -m unittest discover -s tests/unit -p "test_gdrive.py"
           python3 -I -m unittest discover -s tests/unit -p "test_awselb.py"
           python3 -I -m unittest discover -s tests/unit -p "test_atlassian.py"
           python3 -I -m unittest discover -s tests/unit -p "test_httperr.py"
@@ -397,6 +398,14 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/atlassian-bitbucket-audit.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/atlassian-bitbucket-audit.log
           echo "5ad2db74d092ff139e422d19aefe8248f2e77b869a807146161997c6a1973272  $RUNNER_TEMP/atlassian-bitbucket-audit.log" | sha256sum -c -
           ARGUS_BBAUDIT_SAMPLE="$RUNNER_TEMP/atlassian-bitbucket-audit.log" python3 -I -m unittest discover -s tests/unit -p "test_bbaudit.py" -v
+      - name: Real Google Drive client logs (plaso test data, Apache-2.0; checked against pinned sha256s and plaso's own parser-test values, never committed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/gdrive"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gdrive/sync_log.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/gdrive_synclog/sync_log.log
+          echo "a4cae0b93c699fdbab7f85b10cd1959bc4dd2f9bc744fca012513807691cb771  $RUNNER_TEMP/gdrive/sync_log.log" | sha256sum -c -
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gdrive/sync_log-osx.log" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/gdrive_synclog/sync_log-osx.log
+          echo "8d03a002fb1bd861f0599e0cb76196c175e4684c168db86cf7cd8bba384e43be  $RUNNER_TEMP/gdrive/sync_log-osx.log" | sha256sum -c -
+          ARGUS_GDRIVE_SAMPLES="$RUNNER_TEMP/gdrive" python3 -I -m unittest discover -s tests/unit -p "test_gdrive.py" -v
       - name: Real SYSTEM hive USB history (plaso test data, Apache-2.0; checked against its pinned sha256 and plaso's own USBStor test values, never committed)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SYSTEM" https://raw.githubusercontent.com/log2timeline/plaso/main/test_data/SYSTEM
