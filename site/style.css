@@ -835,3 +835,21 @@ html.has-intro body{overflow:hidden}
 @media (max-width:760px){.ico .r3d{width:6rem;height:6rem}}
 .r3d{-webkit-mask-image:radial-gradient(circle,#000 52%,transparent 71%);mask-image:radial-gradient(circle,#000 52%,transparent 71%);border-radius:0}
 @media (max-width:760px){.live-pill{display:none}}
+
+/* ---- Hero film card (directly under the hero actions) ---- */
+.adcard{width:100%}
+.hero-film{max-width:68rem;margin:3.2rem auto 0;text-align:left}
+.hero-film .adcard{border-radius:28px;box-shadow:0 60px 120px -50px rgba(229,38,92,.75),0 0 0 1px rgba(255,177,59,.28)}
+.hero-film .ad-play{left:1.8rem;right:auto;bottom:1.8rem;width:5.2rem;height:5.2rem}
+.hero-film .ad-play svg{width:2rem;height:2rem}
+.hero-film .ad-copy{left:8.4rem;right:1.8rem;bottom:2rem}
+.hero-film .ad-t{font-size:1.9rem}
+@media (max-width:760px){
+  .hero-film{margin-top:2.2rem}
+  .hero-film .adcard{border-radius:18px}
+  .hero-film .ad-play{left:1rem;bottom:1rem;width:3.6rem;height:3.6rem}
+  .hero-film .ad-play svg{width:1.4rem;height:1.4rem}
+  .hero-film .ad-copy{left:5.4rem;right:1rem;bottom:1.05rem}
+  .hero-film .ad-t{font-size:1.05rem}
+  .hero-film .ad-s{display:none}
+}

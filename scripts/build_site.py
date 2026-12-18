@@ -179,15 +179,6 @@ ART = {
 }
 
 
-ASK_ART = ('<svg viewBox="0 0 200 160" fill="none" stroke-linecap="round" stroke-linejoin="round">'
-           '<defs><linearGradient id="rv-ask" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC15A"/>'
-           '<stop offset=".5" stop-color="#FF6B35"/><stop offset="1" stop-color="#E5265C"/></linearGradient></defs>'
-           '<path d="M70 30h96a14 14 0 0 1 14 14v46a14 14 0 0 1-14 14h-50l-26 22v-22h-20a14 14 0 0 1-14-14V44a14 14 0 0 1 14-14Z" fill="url(#rv-ask)"/>'
-           '<path d="M34 56h78a12 12 0 0 1 12 12v40a12 12 0 0 1-12 12H62l-22 18v-18h-6a12 12 0 0 1-12-12V68a12 12 0 0 1 12-12Z" '
-           'fill="#0a1033" stroke="#fff" stroke-width="2.4"/>'
-           '<path d="M44 88v8M54 80v24M64 74v36M74 82v20M84 86v12M94 78v28M104 88v8" stroke="#fff" stroke-width="3"/>'
-           '<path d="M128 52h30M128 64h20M128 76h26" stroke="#1a0b05" stroke-width="3" opacity=".55"/></svg>')
-
 
 R3D = ROOT / "site" / "assets" / "media" / "3d"   # 3D renders (brand colours, no text); used in place of the line art when present
 
@@ -603,7 +594,6 @@ class Site:
         plans = self.prices()
         teaser = "".join(self.plan_card(x, compact=True) for x in plans)
         films = "".join(self.ad_card(f[0]) for f in FILMS)
-        ad_strip = self.ad_strip()
         news = "".join(f'<a class="news" href="{href}"><span class="ni"><img src="assets/media/{img}" alt="" loading="lazy" width="720" height="450"></span>'
                        f'<span class="nk">{e(kind)}</span><h3>{e(t)}</h3><p>{e(d)}</p><span class="more">Learn more {icon("arrow", "arr")}</span></a>'
                        for kind, t, d, img, href in NEWS)
@@ -618,6 +608,7 @@ class Site:
 to the signed report.</p>
 <div class="actions"><a class="btn flare" href="trial.html">Start 14-day free trial {icon("arrow", "arr")}</a>
 <a class="btn glass" href="demo.html">{icon("play", "pl")}Watch the live demo</a></div>
+<div class="hero-film" id="films">{films}</div>
 </div>
 </section>
 
@@ -629,15 +620,6 @@ to the signed report.</p>
 <p class="lede">{p} keeps the evidence, the tool and the run behind every result, so the work holds up when someone checks it.</p>
 <div class="actions"><a class="btn pill" href="#demo">See it work {icon("arrow", "arr")}</a></div>
 </div></section>
-
-<section class="band ads" id="films" aria-labelledby="ad-h"><div class="wrap">
-<div class="center-head"><p class="kicker">Watch</p><h2 id="ad-h">Thirty seconds. One case. Every step proven.</h2>
-<p class="lede">See how {p} takes evidence from intake to a signed report, on real screens.</p></div>
-<div class="adsolo">{films}</div>
-{ad_strip}
-</div></section>
-
-<section class="band" aria-label="Introducing Ask {p}"><div class="wrap">{self.ask_card()}</div></section>
 
 <section class="band stories" aria-label="What {p} does for an investigation"><div class="wrap">{stories}</div></section>
 
@@ -752,10 +734,6 @@ missing, and none of them is advertised anywhere else on this site.</p>
         return ('<p class="cmp-hint">Swipe the table sideways to see every plan.</p>' + f'<div class="cmp-wrap" tabindex="0" role="region" aria-labelledby="cmp-h"><table class="cmp"><thead><tr><th scope="col">'
                 f'<span class="sr">Feature</span></th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
 
-    AD_SCENES = [("ad-evidence.jpg", "Hashed the moment it arrives", 3.0), ("ad-detections.jpg", "Detections with the proof attached", 7.4),
-                 ("ad-findings.jpg", "Every finding shows its basis", 11.8), ("ad-incidents.jpg", "Two people approve every response", 16.2),
-                 ("ad-report.jpg", "Reports that prove their own integrity", 20.6)]
-
     def ad_card(self, name: str) -> str:
         """One film (scripts/promo_ad.py: real console screens on synthetic evidence), opened in the lightbox."""
         _, title, line = next(f for f in FILMS if f[0] == name)
@@ -765,12 +743,6 @@ missing, and none of them is advertised anywhere else on this site.</p>
                 f'<span class="ad-shade" aria-hidden="true"></span><span class="ad-copy"><span class="ad-t">{e(title)}</span>'
                 f'<span class="ad-s">{e(line)}</span></span><span class="ad-play" aria-hidden="true">{icon("play")}</span>'
                 f'<span class="sr">Play the film</span></button>')
-
-    def ad_strip(self) -> str:
-        thumbs = "".join(f'<li><button type="button" class="adthumb" data-film="ad" data-t="{t}" aria-haspopup="dialog"><img src="__UP__assets/media/{img}" '
-                         f'alt="" width="960" height="540" loading="lazy"><span>{e(h)}</span><span class="sr">: play from this scene</span></button></li>'
-                         for img, h, t in self.AD_SCENES)
-        return f'<ul class="adstrip" aria-label="Scenes from the first film">{thumbs}</ul>'
 
     def lightbox(self) -> str:
         p = e(self.cfg["product"])
@@ -797,15 +769,8 @@ titles were added.</p></div>
 <ol class="tour-steps">{steps}</ol>
 </div></section>
 <section class="cta"><div class="wrap"><h2>Try it on your own evidence</h2><p>Every feature free for 14 days, on your own infrastructure. No credit card.</p>
-<div class="actions center"><a class="btn white" href="trial.html">Start free trial {icon("arrow", "arr")}</a><a class="btn glass" href="index.html#films">Watch the 30-second film</a></div></div></section>
+<div class="actions center"><a class="btn white" href="trial.html">Start free trial {icon("arrow", "arr")}</a><a class="btn glass" href="index.html#films">Watch the film</a></div></div></section>
 </div>"""
-
-    def ask_card(self) -> str:
-        p = e(self.cfg["product"])
-        return (f'<article class="annc"><div class="annc-art" aria-hidden="true">{ASK_ART}</div><div class="annc-copy">'
-                f'<p class="annc-k">Introducing</p><h3>Ask {p}</h3><p>Questions about plans, the trial, security or what {p} can and cannot do yet. '
-                'Type or speak in your own language, and get answers drawn from what this site publishes.</p>'
-                f'<button type="button" class="btn flare" data-ask-open hidden>Ask a question {icon("arrow", "arr")}</button></div></article>')
 
     def head(self, title: str, lede: str = "", actions: str = "") -> str:
         """Inner-page title over the same moving background as the home page. __UP__ is replaced by page() with the path prefix."""

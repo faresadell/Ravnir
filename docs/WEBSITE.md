@@ -85,9 +85,9 @@ Every scene is a real tour screenshot of the console on synthetic evidence; only
 title restates a verified claim. To change a film, edit its entry in `ADS` (intro lines, scenes, poster scene) and run the script with
 its name. The site lists the films in `FILMS` in `scripts/build_site.py`.
 
-On the site the film is its own section on the home page (`#films`, "Videos" in the footer): one card with a play button, and a
-strip of scene stills. Each opens one `<dialog>` lightbox that loads that film (WebM where supported, else MP4)
-and starts at the scene picked. Ask Ravnir has its own announcement band below. The pricing page shows the film too. No banner sits above the header: the draft notice is on each legal page, and the launch offer is on the pricing page and the price cards. The live demo
+On the home page the film sits directly under the hero buttons (`#films`, "Videos" in the footer): one large card with the play
+button at its lower left. It opens one `<dialog>` lightbox that loads the film (WebM where supported, else MP4). There is no
+scene strip and no Ask Ravnir announcement band; the floating Ask button stays. The pricing page shows the film too. No banner sits above the header: the draft notice is on each legal page, and the launch offer is on the pricing page and the price cards. The live demo
 has its own page, `demo.html` ("Live demo" in the menu): the full demo recording and every tour step with its screenshot.
 
 Where `site/assets/media/3d/<name>.jpg` exists (vault, shield, chain, server, search, restore: 3D renders in the brand colours, no text, made with Higgsfield), the card shows it, blended into the card with a gentle float; otherwise icons on the cards and the capabilities list are illustrative 64x64 SVGs (`ART` in `scripts/build_site.py`): a white line drawing
