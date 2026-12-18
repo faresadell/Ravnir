@@ -17,7 +17,7 @@ The home page, in order:
    outside (a link, a search, a typed address, a reload), not when moving between our pages. Under reduced motion it is a still title card. It
    uses only `document.referrer` (the site sends a referrer to itself only, `Referrer-Policy: same-origin`) and the navigation type;
    nothing is stored. It can be skipped with the button, a click or Escape, and removes itself after 6 s whatever happens.
-2. **Hero** with a looping background video and a pause button. The loop is rendered by `scripts/hero_video.py` (flowing ribbons in
+2. **Hero** with a looping background video that starts on arrival and keeps playing (no pause button). The loop is rendered by `scripts/hero_video.py` (flowing ribbons in
    the brand colours, no stock footage, no white): `python3 scripts/hero_video.py OUT` writes 480 frames, then
    `ffmpeg -framerate 30 -i OUT/frames/%04d.png -vf scale=1600:900:flags=lanczos -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p
    -movflags +faststart -an hero.mp4` and the same with `-c:v libvpx-vp9 -crf 50 -b:v 0 -row-mt 1` for `hero.webm`. CSS adds a slow

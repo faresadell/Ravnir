@@ -390,7 +390,6 @@ the evidence, tool and run behind every result.</p>
 <div class="actions"><a class="btn flare" href="trial.html">Start 14-day free trial {icon("arrow", "arr")}</a>
 <a class="btn glass" href="#demo">{icon("play", "pl")}Watch the live demo</a></div>
 <ul class="assure"><li>{icon("check")}No credit card</li><li>{icon("check")}Runs on your infrastructure</li><li>{icon("check")}Evidence never leaves it</li></ul>
-<button class="vid-toggle" type="button" aria-pressed="false" aria-label="Pause background video"><span class="i-pause">{icon("pause")}</span><span class="i-play">{icon("play")}</span></button>
 </div>
 </section>
 

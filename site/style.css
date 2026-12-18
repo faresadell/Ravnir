@@ -437,15 +437,7 @@ details[open] .chev{transform:rotate(45deg)}
   .stats .wrap{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (max-width:760px){
-  html{font-size:16px}
-  .band{padding:4.5rem 0}
-  .hero-in{padding-top:5rem;padding-bottom:5rem}
-  .assure{gap:.4rem 1.2rem;font-size:.88rem}
-  .caps-list summary{font-size:1.1rem}
-  .caps-list .cap-items{padding-left:.3rem}
-  .points,.pillars,.newsgrid,.dl,.contact,.steps,.pnotes,.trial-incl,.honest{grid-template-columns:1fr}
-  .flow,.cap-items{grid-template-columns:1fr}
+@media (max-width:900px){
   .story{grid-template-columns:1fr;gap:1.2rem;padding:3rem 0}
   .story h2,.story p{margin-bottom:0}
   .story-copy .btn{margin-top:.8rem}
@@ -454,6 +446,18 @@ details[open] .chev{transform:rotate(45deg)}
   .story-copy{display:contents}
   .story-copy>*{order:1}
   .story-copy .btn{order:3;justify-self:start}
+  .story{max-width:44rem;margin:0 auto}
+}
+@media (max-width:760px){
+  html{font-size:16px}
+  .band{padding:4.5rem 0}
+  .hero-in{padding-top:5rem;padding-bottom:5rem}
+  .assure{gap:.4rem 1.2rem;font-size:.88rem}
+  .caps-list summary{font-size:1.1rem}
+  .caps-list .cap-items{padding-left:.3rem}
+  .points,.pillars,.newsgrid,.dl,.contact,.steps,.pnotes,.trial-incl,.honest{grid-template-columns:minmax(0,1fr)}
+  .trial-incl{padding:1.6rem 1.2rem}
+  .flow,.cap-items{grid-template-columns:1fr}
   .fgrid{grid-template-columns:1fr 1fr}
   .fbrand{grid-column:1/-1}
   .tour-steps{grid-template-columns:1fr}
@@ -466,7 +470,7 @@ details[open] .chev{transform:rotate(45deg)}
   .cap-copy{padding:1.5rem}
 }
 @media (prefers-reduced-motion:reduce){
-.reel,.tilt{transform:none!important;opacity:1!important;transition:none}.hero-video{animation:none}.live-pill i{animation:none}
+.reel,.tilt{transform:none!important;opacity:1!important;transition:none}.live-pill i{animation:none}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   .marquee ul{animation:none}
 }

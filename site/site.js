@@ -41,24 +41,21 @@
   addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
-  // Hero background video: honour reduced motion, and offer a pause button
+  // Hero background video: muted and decorative, it starts on arrival and keeps playing (browsers that block autoplay get a retry)
   const hv = $(".hero-video");
-  const vt = $(".vid-toggle");
   if (hv) {
-    if (reduce) hv.pause();
-    const sync = () => vt && (vt.setAttribute("aria-pressed", String(hv.paused)), vt.setAttribute("aria-label", hv.paused ? "Play background video" : "Pause background video"), vt.classList.toggle("paused", hv.paused));
-    vt && vt.addEventListener("click", () => (hv.paused ? hv.play() : hv.pause(), setTimeout(sync, 50)));
-    hv.addEventListener("play", sync);
-    hv.addEventListener("pause", sync);
-    sync();
+    const go = () => { const r = hv.play(); r && r.catch(() => {}); };
+    go();
+    hv.addEventListener("pause", () => !document.hidden && go());
+    document.addEventListener("visibilitychange", () => !document.hidden && go());
+    addEventListener("touchstart", go, { once: true, passive: true });
   }
 
   // Demo film: plays on its own while on screen, loops, pauses off screen; a button pauses it for good
   $$(".reel").forEach((pl) => {
     const v = $("video", pl), b = $(".reel-toggle", pl), stage = pl.closest(".stage");
     if (!v) return;
-    let held = reduce;
-    if (reduce) { v.removeAttribute("autoplay"); v.pause(); v.controls = true; }
+    let held = false;
     const sync = () => b && (b.setAttribute("aria-pressed", String(v.paused)), b.setAttribute("aria-label", v.paused ? "Play the demo film" : "Pause the demo film"), b.classList.toggle("paused", v.paused));
     b && b.addEventListener("click", () => { held = !v.paused; v.paused ? v.play() : v.pause(); });
     v.addEventListener("play", sync);
