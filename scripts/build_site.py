@@ -14,6 +14,7 @@ Without a release manifest the download page says plainly that there is no publi
 from __future__ import annotations
 
 import argparse
+import datetime
 import html
 import json
 import re
@@ -394,9 +395,34 @@ def check_release(cfg: dict, manifest) -> None:
 
 class Site:
     def __init__(self, cfg: dict, claims: list, rows: list, manifest=None, draft=True, public=None, reviews=None) -> None:
-        self.cfg, self.claims, self.rows, self.manifest, self.draft = cfg, claims, rows, manifest, draft
+        self.cfg, self.claims, self.rows, self.manifest, self.draft = dict(cfg), claims, rows, manifest, draft
+        self.offer_ends = self._offer_ends()
+        if self.offer_ends and datetime.date.today() > self.offer_ends:
+            self.cfg["launch_discount_percent"] = 0        # the offer is over at build time: list prices, no banner (the page also guards itself in the browser)
         self.public = public or {}
         self.review_data = reviews or []
+
+    def _offer_ends(self):
+        v = self.cfg.get("launch_offer_ends")
+        if not v:
+            return None
+        try:
+            return datetime.date.fromisoformat(v)
+        except (TypeError, ValueError):
+            raise SiteError("launch_offer_ends must be a date such as 2027-01-18") from None
+
+    def offer_banner(self) -> str:
+        """The launch-offer strip on the pricing page. The end date is fixed in site.json: it never restarts, so the countdown is honest.
+        site.js counts down from data-ends and, once the day has passed, hides the strip and shows the list prices."""
+        d = self.cfg.get("launch_discount_percent") or 0
+        if not d:
+            return ""
+        ends = self.offer_ends
+        when = f'Ends <time datetime="{ends.isoformat()}">{ends.day} {ends.strftime("%B %Y")}</time>' if ends else "For a limited time"
+        data = f' data-ends="{ends.isoformat()}"' if ends else ""
+        return (f'<div class="offer" data-offer{data} role="note"><span class="offer-pct" aria-hidden="true">{d}%</span>'
+                f'<div class="offer-text"><b>Launch offer: {d}% off your first year</b>'
+                f'<span>{when}<span class="offer-left" data-left></span>. Applies to every paid plan, monthly or annual.</span></div></div>')
 
     def known(self, key: str) -> str:
         """A site.json value the owner has filled in, or "" while it is still a [placeholder]. Placeholders are never published as
@@ -464,7 +490,7 @@ class Site:
 <li><a href="{up}download.html">Download</a></li><li><a href="{up}contact.html">Contact sales</a></li><li><a href="{f"mailto:{e(self.known('support_email'))}" if self.known('support_email') else f"{up}contact.html"}">Support</a></li></ul></div>
 <div><h2>Legal</h2><ul>{legal}<li><a href="{up}legal/licenses.html">Third-party licences</a></li></ul></div>
 </div>
-<div class="fine"><p>&copy; {e(self.known('company') or c['product'])}. Everything here is backed by tests that ran; the rest is on the
+<div class="fine"><p>&copy; {e(c['product'])}. Everything here is backed by tests that ran; the rest is on the
 <a href="{up}limits.html">current limits</a> page.</p><p>{self.privacy_line()}</p></div>
 </div></footer>
 </body>
@@ -827,9 +853,12 @@ missing, and none of them is advertised anywhere else on this site.</p>
             per = "per examiner" if "examiner" in x.get("unit", "") else ""
             keep = (f'<span class="save" data-m="Annual billing saves ${save} a year{(" " + per) if per else ""}" '
                     f'data-a="You save ${save} a year{(" " + per) if per else ""}">You save ${save} a year{(" " + per) if per else ""}</span>') if save > 0 else ""
-            price = (f'<div class="price">{was}<b data-m="${x["now"]["monthly"]}" data-a="${x["now"]["annual"]}">${x["now"]["annual"]}</b>'
+            price = (f'<div class="price">{was}<b data-m="${x["now"]["monthly"]}" data-a="${x["now"]["annual"]}" data-lm="${x["list"]["monthly"]}" data-la="${x["list"]["annual"]}">${x["now"]["annual"]}</b>'
                      f'<span class="unit">{unit}<span class="bill" data-m="billed monthly" data-a="billed annually">billed annually</span></span>{keep}</div>')
-            cta = f'<a class="btn flare" href="trial.html">Start free trial</a><a class="btn line" href="contact.html?plan={e(x["id"])}">Buy {e(x["name"])}</a>'
+            portal = self.portal() if self.cfg.get("online_checkout") else ""
+            buy = (f'<a class="btn line" href="{e(portal)}/portal/buy?plan={e(x["id"])}&amp;cycle=annual" data-buy="{e(x["id"])}">Subscribe to {e(x["name"])}</a>'
+                   if portal else f'<a class="btn line" href="contact.html?plan={e(x["id"])}">Buy {e(x["name"])}</a>')
+            cta = f'<a class="btn flare" href="trial.html">Start free trial</a>{buy}'
         badge = f'<span class="badge">{e(x["badge"])}</span>' if x.get("badge") else ""
         return (f'<div class="plan{" pop" if x.get("badge") else ""}">{badge}<h3>{e(x["name"])}</h3>'
                 f'<p class="pfor">{e(x["for_short"] if compact and x.get("for_short") else x["for"])}</p>{price}<div class="pcta">{cta}</div>{flist}</div>')
@@ -1038,15 +1067,14 @@ from examiners, and response tasks need approval and verification by a second pe
         return self.head("Plans that grow with your team", f"Simple plans for one examiner up to a whole DFIR team. {e(self.offer())}") + f"""
 <div class="page">
 <section class="band" aria-label="Plans"><div class="wrap">
-<div class="center-head">{self.billing_switch()}</div>
+{self.offer_banner()}<div class="center-head">{self.billing_switch()}</div>
 <div class="plans">{cards}</div></div></section>
 <section class="band" aria-labelledby="how-h"><div class="wrap">
 <div class="sec-head"><h2 id="how-h" class="flare-text">How buying works</h2></div>
 <div class="points">
-<div><span class="ico">{art("card")}</span><h3>How the launch offer works</h3><p>{f"Prices shown are {d}% below the list price, which is struck through. The discount applies to your first year; from the second year the list price applies." if d else "Prices shown are list prices."}</p></div>
+<div><span class="ico">{art("card")}</span><h3>How the launch offer works</h3><p>{f"Prices shown are {d}% below the list price, which is struck through. The discount applies to your first year; from the second year the list price applies." + (f" The offer ends on {self.offer_ends.day} {self.offer_ends.strftime('%B %Y')}: subscribe by then to keep it." if self.offer_ends else "") if d else "Prices shown are list prices."}</p></div>
 <div><span class="ico">{art("clock")}</span><h3>When the trial ends</h3><p>Your installation becomes read-only. Cases and evidence stay available to read, verify and export. Nothing is deleted.</p></div>
-<div><span class="ico">{art("doc")}</span><h3>Paying</h3><p>Prices are in US dollars per examiner, excluding tax. Administrators and the analysis runner take no seat. Online checkout is
-not open yet: choose Buy and we send you an invoice and a signed licence.</p></div>
+<div><span class="ico">{art("doc")}</span><h3>Paying</h3><p>Prices are in US dollars per examiner, excluding tax. Administrators and the analysis runner take no seat. {"Choose Subscribe, sign in to your portal and pay on Paddle's secure page. Your licence appears in the portal and arrives by email." if (self.cfg.get("online_checkout") and self.portal()) else "Online checkout is not open yet: choose Buy and we send you an invoice and a signed licence."}</p></div>
 </div></div></section>
 <section class="band" aria-labelledby="cmp-h"><div class="wrap">
 <div class="sec-head"><h2 id="cmp-h" class="flare-text">Compare plans</h2><p>Every plan includes the full investigation workflow. Higher plans add

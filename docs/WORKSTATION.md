@@ -1,5 +1,7 @@
 # Ravnir Workstation (Windows, macOS, Linux)
 
+[دليل البدء بالعربية](QUICKSTART_AR.md) is also included under docs in each archive.
+
 One examiner, one machine. The API, the analysis runner and the console run as the user's own processes and listen on `127.0.0.1` only.
 The console opens in the user's browser. There is no native window shell yet.
 

@@ -66,7 +66,7 @@ scripts/license_issue.py keygen --key-id vendor-2027 --out ~/argus-vendor/licens
 scripts/license_issue.py issue --key ~/argus-vendor/license-signing.pem --key-id vendor-2027 \
     --license-id L-0001 --customer "Example Corp" --plan team --days 365 > example-corp.lic
 scripts/license_issue.py trial --key ... --key-id vendor-2027 --license-id T-0001 --customer "Prospect Ltd" > trial.lic
-# customer: console -> Licence -> paste -> "Verify and install", or POST /v1/license {"document": "..."}
+# customer: console -> Licence -> "Choose licence file" (or drop it, or paste) -> "Verify and install", or POST /v1/license {"document": "..."}
 ```
 
 Billing (Stripe, Paddle) runs on the vendor side. It issues and renews these documents, so customer instances contain no billing code

@@ -1,8 +1,8 @@
 "use client";
-import { AdvisorAction, type Proposal } from "@/components/advisor-actions";
+import { AdviceView, VerifierCard } from "@/components/advice";
 import { ForensicHandoff } from "@/components/forensic-handoff";
 import { useState } from "react";
-import { Async, Card, Notice } from "@/components/ui";
+import { Async, Card } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import type { EngineRequest } from "@/lib/types";
 
@@ -96,36 +96,7 @@ export function directorOptions(form: HTMLFormElement) {
   };
 }
 
-type Issue = { item_id: string; check: string; message: string };
-type Verification = {
-  verdict: string;
-  checked: number;
-  problem_count: number;
-  warning_count: number;
-  problems: Issue[];
-  warnings: Issue[];
-};
-type Advice = {
-  hunts: Proposal[];
-  playbooks: Proposal[];
-  collections: Proposal[];
-  notes: string[];
-  iocs: { count: number; csv: string; truncated: boolean; skipped: unknown[] };
-};
-
-function download(csv: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "indicators.csv";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function Review({ req }: { req: EngineRequest }) {
-  const path = "/engine/requests/" + req.id;
-  const verification = useApi<Verification>(path + "/verification");
-  const advice = useApi<Advice>(path + "/advice");
   const [query, setQuery] = useState("");
   const records = [
     ...(req.result?.findings || []),
@@ -140,86 +111,8 @@ export function Review({ req }: { req: EngineRequest }) {
   return (
     <div className="stack">
       <ForensicHandoff req={req} />
-      <Card title="Verifier">
-        <Async q={verification}>
-          {(v) => (
-            <>
-              <Notice tone={v.verdict === "blocked" ? "danger" : "info"}>
-                {v.verdict === "blocked"
-                  ? "Report blocked"
-                  : "Verification passed"}{" "}
-                · {v.checked} findings checked · {v.problem_count} problems ·{" "}
-                {v.warning_count} warnings
-              </Notice>
-              {[...v.problems, ...v.warnings].map((i, n) => (
-                <p key={n}>
-                  {i.item_id} · {i.check} · {i.message}
-                </p>
-              ))}
-            </>
-          )}
-        </Async>
-      </Card>
-      <Card
-        title="Advisor"
-        hint="Proposed by fixed rules. No action runs automatically."
-      >
-        <Async q={advice}>
-          {(a) => (
-            <div className="stack-sm">
-              {(["hunts", "playbooks", "collections"] as const).map((k) => (
-                <div key={k}>
-                  <strong>
-                    {k} · {a[k].length}
-                  </strong>
-                  {a[k].map((p, i) => (
-                    <div
-                      key={p.library_id || p.playbook_id || p.profile_id || i}
-                      className="row-between"
-                    >
-                      <p>
-                        {p.title} ·{" "}
-                        <code>
-                          {p.library_id || p.profile_id || p.playbook_id}
-                        </code>{" "}
-                        {p.reason}
-                      </p>
-                      <AdvisorAction proposal={p} req={req} />
-                    </div>
-                  ))}
-                </div>
-              ))}
-              {a.notes.map((note, i) => (
-                <p key={i}>{note}</p>
-              ))}
-              {a.iocs.truncated && (
-                <Notice tone="warn">Indicator list truncated</Notice>
-              )}
-              {!!a.iocs.skipped.length && (
-                <Notice tone="warn">
-                  Some indicators could not be normalized.
-                </Notice>
-              )}
-              <button
-                className="btn"
-                disabled={!a.iocs.count}
-                onClick={() => download(a.iocs.csv)}
-              >
-                Download IOC CSV ({a.iocs.count})
-              </button>
-              {!!a.iocs.count && (
-                <AdvisorAction
-                  req={req}
-                  proposal={{
-                    title: "Import " + a.iocs.count + " recorded indicators",
-                    csv: a.iocs.csv,
-                  }}
-                />
-              )}
-            </div>
-          )}
-        </Async>
-      </Card>
+      <VerifierCard requestId={req.id}/>
+      <AdviceView req={req}/>
       <Card
         title="Search this investigation"
         hint="Local text search across findings, hypotheses and observations."

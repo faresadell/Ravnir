@@ -421,3 +421,143 @@ class Config(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaidLicences(Base):
+    """Billing issues the licence (vendor key); the portal only verifies, matches the account, stores and emails it."""
+
+    def setUp(self):
+        super().setUp()
+        self.vendor = Ed25519PrivateKey.generate()
+        self.keys = {"owner-2027": self.vendor.public_key()}
+        self.activate()
+        self.aid = self.store.account_by_email("ana@example.com")["id"]
+
+    def row(self, lid="P-sub_1-20270210-abcd1234", account=None, key=None, key_id="owner-2027", plan="professional", body=None):
+        payload = {"license_id": lid, "customer": "Acme DFIR", "plan": plan, "deployment": "self_hosted", "seats": 5,
+                   "issued_at": "2027-01-10T09:00:00+00:00", "not_before": "2027-01-10T09:00:00+00:00",
+                   "not_after": "2027-02-17T09:00:00+00:00"}
+        doc = licensing.sign(payload, key or self.vendor, key_id)
+        if body is None:
+            body = json.dumps({"data": {"custom_data": {"portal_account": account or self.aid}}})
+        return {"license_id": lid, "subscription_id": "sub_1", "plan": plan, "not_after": payload["not_after"], "issued_at": payload["issued_at"],
+                "document": json.dumps(doc), "body": body}
+
+    def test_import_matches_stores_once_and_serves_only_to_the_owner(self):
+        from argus_portal.paid import import_paid
+        sent = []
+        rep = import_paid(self.store, [self.row()], self.keys, lambda acc, lic: sent.append((acc["email"], lic["plan"])) or True)
+        self.assertEqual((rep.imported, rep.unmatched, rep.rejected), (["P-sub_1-20270210-abcd1234"], [], []))
+        self.assertEqual(sent, [("ana@example.com", "professional")])
+        self.assertIsNotNone(self.store.paid()[0]["emailed_at"])
+        again = import_paid(self.store, [self.row()], self.keys, lambda *_: sent.append("twice") or True)
+        self.assertEqual((again.imported, again.already, len(sent)), ([], 1, 1))     # idempotent: no second copy, no second email
+        page = self.c.get("/portal").text
+        self.assertIn("Professional", page)
+        self.assertIn("/portal/licence/P-sub_1-20270210-abcd1234", page)
+        doc = self.c.get("/portal/licence/P-sub_1-20270210-abcd1234")
+        self.assertEqual(doc.status_code, 200)
+        self.assertEqual(licensing.verify(json.loads(doc.text), self.keys).plan, "professional")
+        other = self.client()
+        self.activate(other, "bob@example.com")
+        self.assertEqual(other.get("/portal/licence/P-sub_1-20270210-abcd1234").status_code, 404)
+
+    def test_unknown_or_missing_account_is_not_stored(self):
+        from argus_portal.paid import import_paid
+        rep = import_paid(self.store, [self.row(account="acc_nobody"), self.row(lid="P-sub_2-x", body="{}")], self.keys)
+        self.assertEqual((rep.imported, len(rep.unmatched)), ([], 2))
+        self.assertEqual(self.store.paid(), [])
+
+    def test_forged_or_foreign_signature_and_trial_key_are_refused(self):
+        from argus_portal.paid import import_paid
+        stranger = Ed25519PrivateKey.generate()
+        rep = import_paid(self.store, [self.row(lid="P-forged-1", key=stranger)], self.keys)
+        self.assertEqual((rep.imported, len(rep.rejected)), ([], 1))
+        # The portal's own trial key cannot be made to deliver a paid plan, even if its public key were in the list.
+        keys = {**self.keys, "trial-test": self.key.public_key()}
+        rep = import_paid(self.store, [self.row(lid="P-trialkey-1", key=self.key, key_id="trial-test")], keys)
+        self.assertEqual((rep.imported, len(rep.rejected)), ([], 1))
+        # A row whose id does not match the signed document is refused.
+        bad = self.row(); bad["license_id"] = "P-other-1"
+        self.assertEqual(len(import_paid(self.store, [bad], self.keys).rejected), 1)
+        self.assertEqual(self.store.paid(), [])
+
+    def test_reads_the_real_billing_ledger_read_only(self):
+        sys.path[:0] = [str(ROOT / "services" / "billing")]
+        from argus_billing.store import Ledger
+        from argus_portal.paid import import_paid, read_ledger
+        path = os.path.join(self.tmp.name, "ledger.db")
+        led = Ledger(path)
+        r = self.row()
+        led.record(provider="paddle", event_id="evt_1", event_type="subscription.activated", occurred_at="2027-01-10T09:00:00Z",
+                   received_at="2027-01-10T09:00:00+00:00", body_sha256="0" * 64, body=r["body"].encode(), subscription_id="sub_1",
+                   outcome="issued", detail="x", licence={"license_id": r["license_id"], "customer": "Acme", "plan": "professional",
+                                                         "not_after": r["not_after"], "document": r["document"]})
+        led.close()
+        rows = read_ledger(path)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(import_paid(self.store, rows, self.keys).imported, [r["license_id"]])
+        with self.assertRaises(sqlite3.OperationalError):
+            db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            db.execute("DELETE FROM licences")
+
+
+class Checkout(Base):
+    PRICE = lambda n: "pri_" + n * 26
+    CFG = {"environment": "sandbox", "client_token": "test_" + "a1b2c3d4e5" * 3,
+           "prices": {p: {"monthly": "pri_" + (p[0] * 26), "annual": "pri_" + (p[0].upper().lower() + "9" * 25)} for p in ("individual", "professional", "team")},
+           "discounts": {"monthly": "dsc_" + "m" * 26, "annual": "dsc_" + "y" * 26}, "offer_ends": "2027-02-01"}
+
+    def setUp(self):
+        super().setUp()
+        from argus_portal import checkout as CK
+        self.CK = CK
+        self.p.checkout = CK.parse(self.CFG)
+        self.activate()
+
+    def test_buy_page_carries_account_price_and_discount_and_relaxes_csp_only_there(self):
+        r = self.c.get("/portal/buy?plan=professional&cycle=annual")
+        self.assertEqual(r.status_code, 200)
+        aid = self.store.account_by_email("ana@example.com")["id"]
+        for needle in (f'data-account="{aid}"', 'data-price="pri_p' + "9" * 25 + '"', 'data-discount="dsc_' + "y" * 26 + '"',
+                       'data-env="sandbox"', "cdn.paddle.com/paddle/v2/paddle.js", "/static/checkout.js"):
+            self.assertIn(needle, r.text)
+        self.assertIn("https://cdn.paddle.com", r.headers["content-security-policy"])
+        self.assertNotIn("X-Ravnir-Csp", r.headers)
+        self.assertNotIn("script-src 'self' https://cdn", self.c.get("/portal").headers["content-security-policy"])
+        self.assertNotIn("paddle", self.c.get("/portal").headers["content-security-policy"])
+        self.assertNotIn('id="qty"', r.text)
+        self.assertIn('id="qty"', self.c.get("/portal/buy?plan=team&cycle=monthly").text)       # examiners only for Team
+
+    def test_offer_over_means_no_discount_is_sent(self):
+        self.wall[0] = datetime(2027, 2, 2, 12, tzinfo=timezone.utc).timestamp()
+        r = self.c.get("/portal/buy?plan=individual&cycle=monthly")
+        self.assertIn('data-discount=""', r.text)
+
+    def test_unknown_plan_signed_out_and_unconfigured(self):
+        self.assertEqual(self.c.get("/portal/buy?plan=gold&cycle=annual").status_code, 400)
+        self.assertEqual(self.c.get("/portal/buy?plan=team&cycle=weekly").status_code, 400)
+        anon = self.client().get("/portal/buy?plan=team&cycle=annual")
+        self.assertEqual(anon.status_code, 303)
+        self.assertEqual(anon.headers["location"], "/login?next=%2Fportal%2Fbuy%3Fplan%3Dteam%26cycle%3Dannual")
+        self.p.checkout = None
+        self.assertEqual(self.c.get("/portal/buy?plan=team&cycle=annual").status_code, 503)
+
+    def test_login_returns_to_the_buy_page_but_never_to_another_address(self):
+        c = self.client()
+        page = c.get("/login?next=%2Fportal%2Fbuy%3Fplan%3Dteam%26cycle%3Dannual")
+        self.assertIn('name="next" value="/portal/buy?plan=team&amp;cycle=annual"', page.text)
+        r = c.post("/login", data={"email": "ana@example.com", "password": PW, "next": "/portal/buy?plan=team&cycle=annual"}, headers=ORIGIN)
+        self.assertEqual(r.headers["location"], "/portal/buy?plan=team&cycle=annual")
+        for evil in ("https://evil.example/", "//evil.example", "/admin", "/portal/buy?plan=team&cycle=annual&x=1"):
+            r = self.client().post("/login", data={"email": "ana@example.com", "password": PW, "next": evil}, headers=ORIGIN)
+            self.assertEqual(r.headers["location"], "/portal")
+
+    def test_settings_refuse_mismatched_or_secret_looking_values(self):
+        bad = [{**self.CFG, "environment": "production"},                                   # test_ token with production
+               {**self.CFG, "client_token": "pdl_live_apikey" + "x" * 30},                  # an API key is never accepted
+               {**self.CFG, "prices": {"individual": {"monthly": "pri_" + "a" * 26}}},
+               {**self.CFG, "discounts": {"monthly": "nope"}}, {**self.CFG, "offer_ends": "soon"}, {**self.CFG, "extra": 1}]
+        for cfg in bad:
+            with self.assertRaises(self.CK.CheckoutConfigError, msg=str(cfg)[:60]):
+                self.CK.parse(cfg)

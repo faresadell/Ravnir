@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Ban, CheckCircle2, CircleSlash, Clock, Layers, ListTree, XCircle } from "lucide-react";
 import { useCase } from "@/components/case-context";
+import { VerifierCard } from "@/components/advice";
 import { BehaviorView, hasBehavior } from "@/components/behavior";
 import { CorrelationView } from "@/components/correlation";
 import { BasisList, evidenceName, FindingsView } from "@/components/findings";
@@ -314,7 +315,7 @@ export default function InvestigationWorkspace() {
           { k: "timeline", label: "Timeline", n: r ? r.timeline.length + r.timeline_unplaced.length : undefined },
           ...(r && hasBehavior(r.observations, r.warnings) ? [{ k: "behavior" as Tab, label: "Detections & behaviour" }] : []),
           { k: "observations", label: "Observations", n: r?.observations.length },
-          { k: "review", label: "Verifier & Advisor" },
+          { k: "review", label: "Verifier & Advisor · Next steps" },
           { k: "issues", label: "Warnings & errors", n: r ? r.warnings.length + r.errors.length + cov.failed.length : undefined },
           { k: "report", label: "Report" },
         ];
@@ -400,6 +401,7 @@ export default function InvestigationWorkspace() {
             {tab === "observations" && <Observations req={req} />}
             {tab === "review" && (finished && r ? <Review req={req}/> : <p>Waiting for investigation results.</p>)}
             {tab === "issues" && <Issues req={req} />}
+            {tab === "issues" && finished && r && <VerifierCard requestId={req.id} />}
             {tab === "report" && <ReportView requestId={req.id} finished={finished && !!r} />}
             {taskId && <TaskDetail id={taskId} onClose={() => setTaskId(null)} />}
             {r && cov.failed.length === 0 && r.findings.length === 0 && tab === "tasks" && (

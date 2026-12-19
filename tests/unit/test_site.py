@@ -157,6 +157,28 @@ class Site(unittest.TestCase):
             with self.assertRaises(B.SiteError, msg=str(bad)):
                 B.Site(cfg(**bad), [], []).prices()
 
+    def test_launch_offer_banner_end_date_expiry_and_checkout_link(self):
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(launch_offer_ends="2099-01-18"), [], B.parse_ledger(LEDGER)).build(Path(d))
+            pricing = Path(d, "pricing.html").read_text()
+            self.assertIn('data-offer data-ends="2099-01-18"', pricing)
+            self.assertIn("40% off your first year", pricing)
+            self.assertIn("The offer ends on 18 January 2099", pricing)
+            self.assertIn("Online checkout is not open yet", pricing)          # no portal checkout configured: the page must not claim one
+            self.assertNotIn("data-buy=", pricing)
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(launch_offer_ends="2020-01-01"), [], B.parse_ledger(LEDGER)).build(Path(d))
+            pricing = Path(d, "pricing.html").read_text()
+            self.assertNotIn("data-offer", pricing)                           # an ended offer is never shown, prices are list prices
+            self.assertIn('data-m="$120" data-a="$100" data-lm="$120" data-la="$100">$100</b>', pricing)
+        with tempfile.TemporaryDirectory() as d:
+            B.Site(cfg(launch_offer_ends="2099-01-18", online_checkout=True, portal_url="https://portal.example.com"), [],
+                   B.parse_ledger(LEDGER)).build(Path(d))
+            pricing = Path(d, "pricing.html").read_text()
+            self.assertIn('href="https://portal.example.com/portal/buy?plan=team&amp;cycle=annual" data-buy="team"', pricing)
+        with self.assertRaises(B.SiteError):
+            B.Site(cfg(launch_offer_ends="soon"), [], [])
+
     def test_pricing_switch_comparison_and_film(self):
         with tempfile.TemporaryDirectory() as d:
             B.Site(cfg(), [], B.parse_ledger(LEDGER)).build(Path(d))
@@ -164,8 +186,8 @@ class Site(unittest.TestCase):
             trial = Path(d, "trial.html").read_text()
             # one accessible switch, annual on by default, monthly and annual figures for every priced plan
             self.assertEqual(pricing.count('role="switch" aria-checked="true" aria-label="Annual billing"'), 1)
-            self.assertIn('data-m="$71" data-a="$59">$59</b>', pricing)
-            self.assertIn("You save $144 a year", pricing)                 # (71 - 59) x 12, from site.json and the discount
+            self.assertIn('data-m="$72" data-a="$60" data-lm="$120" data-la="$100">$60</b>', pricing)
+            self.assertIn("You save $144 a year", pricing)                 # (72 - 60) x 12, from site.json and the discount
             # the comparison table is derived from the plan cards: every listed feature appears in it
             table = pricing[pricing.index('<table class="cmp"'):pricing.index("</table>")]
             for plan in ("individual", "professional", "team", "enterprise"):
@@ -236,7 +258,9 @@ class Site(unittest.TestCase):
             self.assertIn('href="mailto:sales@example.com"', Path(d, "contact.html").read_text())
             self.assertIn("data-plan", Path(d, "contact.html").read_text())
             self.assertIn('href="mailto:help@example.com"', Path(d, "security.html").read_text())
-            self.assertIn("&copy; Example Ltd.", Path(d, "index.html").read_text())
+            idx = Path(d, "index.html").read_text()
+            self.assertIn("&copy; Ravnir.", idx)                    # the footer shows the product name, not the seller
+            self.assertNotIn("Example Ltd", idx)
 
     def test_trial_page_uses_the_customer_portal_when_configured(self):
         with tempfile.TemporaryDirectory() as d:

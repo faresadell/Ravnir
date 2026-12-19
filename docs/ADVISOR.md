@@ -17,7 +17,7 @@ Every proposal carries `proposed_only: true`. The Advisor creates no hunt, incid
 - Keyword matching is coarse: a proposal is a lead, not a conclusion. The examiner decides the incident category.
 - Hunts see only what ARGUS recorded (see `hunting.COVERAGE_NOTES`).
 - There is no live threat-intelligence feed. Offline IOC sets are imported by the examiner.
-- Orchestrated specialist agents for these four roles are not built; this is the safe, proposal-only subset. No console dialog yet.
+- The console combines Next steps with Verifier & Advisor. It also shows verification on Warnings & errors. Review roles can run as read-only tasks. Confirmed operations use the existing case and collection APIs.
 
 Tests: `tests/unit/test_advisor.py` (8), `tests/api/test_api_director.py::test_advice_is_proposals_only_and_guarded`, `tests/security/test_authorization.py`.
 

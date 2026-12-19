@@ -14,7 +14,7 @@ Read this alongside [the full launch ledger](LAUNCH_PROGRAM.md), [the handoff](C
 | T8 / A8 · external tools | TShark frame references and SMB counts, Local PCAP 2.4 slices with hashes and frame map. Autopsy source list, attributed uploads and advisory CSV/body checks | Live dissector validation, PCAPNG slices, semantic import validation and legal review. No third-party binaries bundled |
 | T9 / A9 · guides | Dynamic agent pages, [Director](DIRECTOR.md) and [assistant and model setup](ASSISTANT.md) | Per-agent examples and operator review of the settings guide |
 | T10 · tests | See results below | Full reference runs and real-data validation, release attestation, tool drift and client installation checks from handoff |
-| T11 · commercial | Existing preview site, billing tests, workstation CI | Paddle checkout and entitlement delivery, hosted portal, SBOM, signing, release gates and production deployment |
+| T11 · commercial | Existing preview site, billing tests, workstation CI | Production Paddle configuration and validation of paid entitlement delivery, hosted portal, SBOM, signing, release gates and production deployment |
 | Console and website | Three.js operations room, rotatable activity graph and reduced-motion support, plan table, case search, bilingual website guidance | Full interactive visualization, ATT&CK matrix, accessibility and multilingual review, real customer reviews with consent |
 | Windows, macOS and Linux | Workstation build and smoke workflow. [Earlier branch run](https://github.com/faresadell/Ravnir/actions/runs/50458149369) | Verify each new commit. Unsigned bundles are previews. Endpoint builds, native confinement, signed updates and platform acceptance remain separate work |
 

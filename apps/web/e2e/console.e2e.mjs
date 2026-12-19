@@ -479,6 +479,8 @@ try {
       const sidecar=JSON.parse(readFileSync(await index.path(),"utf8"));
       expect(sidecar.slice_sha256===createHash("sha256").update(bytes).digest("hex") && sidecar.frames[0].original===2 && sidecar.frames[1].slice===2,"slice attribution");
       await page.getByRole("button", { name: /Download IOC CSV/ }).waitFor();
+      const advice = (await inPage(page, BASE+"/api/v1/engine/requests/"+invUrl.split("/").pop()+"/advice")).json;
+      expect(await page.getByRole("button",{name:/Download IOC CSV/}).isDisabled() === (advice.iocs.count===0),"IOC availability differs from recorded indicator count");
     });
 
     await step("findings: evidence references and analyst review", async () => {

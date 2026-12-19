@@ -17,6 +17,7 @@ There is no third-party auth or database service, so no customer data leaves the
 3. **The portal** (`/portal`) then shows three cards:
    - the downloads from the release manifest, each with its SHA-256;
    - *Start my 14-day trial*: one self-service trial per account, signed at once and also announced by email;
+   - once a subscription is paid, the paid licence (see *Paid licences* below) replaces the trial card, with a download button;
    - how to load the licence in the console (Administration → Licence).
 4. **Account** (`/account`): change the password (this signs out every other session).
 5. **Write a review** (`/portal/review`): a name to show, optional role and organisation, 1 to 5 stars, 20 to 600 characters, and a
@@ -122,7 +123,52 @@ download; admin: password + code → dashboard → disable/enable → trials →
 
 ## Not done yet
 
-- No billing link: a customer who pays still gets the paid licence from billing (docs/BILLING.md), not in the portal.
+- The portal never signs a paid licence and never talks to Paddle. Paid licences come from the billing ledger (see below).
+
+## Paid licences ("My licence")
+
+`python -m argus_portal import-licences --billing-db /path/billing.db --keys vendor_public_keys.txt` copies licences issued by the
+billing service into the customer's portal account and emails them once. Run it every few minutes from cron or a systemd timer on the
+host that can read the ledger (or on a copy of it). It is idempotent.
+
+- The ledger is opened **read-only**. The key file holds only **public** keys (`<key_id> <base64>`): the portal cannot sign anything.
+- Every document is verified before it is stored; a bad signature, a row whose id does not match the signed document, or a licence signed
+  by a `trial-` key is **rejected** and reported (exit code 1).
+- The customer is found from `custom_data.portal_account` of the Paddle checkout (the portal account id). A licence with no known account
+  is **not stored**; it is listed as *unmatched* so an operator assigns it knowingly (the document is still in the billing ledger).
+- The owner must make the checkout pass `custom_data: {"portal_account": "<account id>", "argus_customer": "<company>"}`. This is not built
+  yet: there is no checkout on the site, so until it is, paid licences are delivered by hand as before (`python -m argus_billing licence`).
+- The customer sees the newest valid licence on `/portal` with a download button and loads the file in the console (Licence, Choose licence file).
+- Tests: `tests/portal` `PaidLicences` (match, once only, owner-only download, unknown account, forged/foreign signature, trial key refused,
+  real billing ledger read read-only).
 - No self-service account deletion: the admin disables accounts, and deletion requests go through support (privacy notice).
 - Rate limits are per process.
 - Email templates are English only.
+
+## Checkout (Paddle) and the launch offer
+
+`/portal/buy?plan=individual|professional|team&cycle=monthly|annual` is the only page that talks to Paddle. It needs a signed-in, activated
+account, because the Paddle checkout carries `custom_data: {portal_account, argus_customer}`; Paddle copies it to the subscription, and
+billing uses it to issue the licence (docs/BILLING.md) and to find the account (`import-licences`, above).
+
+- Settings: `ARGUS_PORTAL_CHECKOUT` points to a JSON file of **public** values (`checkout.py`): `environment` (`sandbox`/`production`),
+  the client-side token (`test_…`/`live_…`; an API key is refused, and the token prefix must match the environment), the six `pri_` price ids,
+  optional `dsc_` discount ids for monthly and annual, and `offer_ends`. Without the file the page answers "Online purchase is not open yet".
+- The browser code is `static/checkout.js` (no inline script). It opens Paddle's overlay and never creates a licence. Team asks for 1 to 10
+  examiners (the quantity). The discount id is sent only until `offer_ends`.
+- After sign-in the visitor returns to the buy page; the return address must match one fixed pattern (no open redirect).
+- This page alone relaxes the CSP (`CHECKOUT_CSP`: scripts from `cdn.paddle.com`, frames from Paddle's checkout hosts, inline styles). Every other
+  page keeps `default-src 'none'`. **The exact hosts are not listed in Paddle's public docs that I could read. They are unverified until the
+  first sandbox checkout is opened from the real portal domain; if the overlay does not open, the browser console names the blocked host.**
+- `custom_data` is set in the browser, so a customer could put another account id in it. The only effect is that the licence they paid for
+  appears in that other account; no entitlement or price depends on it.
+- Live accounts: Paddle opens checkout only on approved domains. Submit the portal's domain under Paddle, Settings, Website approval, and
+  finish business verification before the first live sale. In sandbox every domain is accepted.
+- Tests: `tests/portal` `Checkout`.
+
+### Launch offer
+`site/site.json`: `launch_discount_percent` (40) and `launch_offer_ends` (a fixed date, never restarted). The pricing page shows the offer
+with the end date and a day count; after the date the page hides it and shows list prices, and the build drops the discount. In Paddle the
+discount is two **Discounts** (Catalog): monthly, restricted to the three monthly prices, recurring for 12 billing periods; annual, restricted to
+the three annual prices, recurring for 1 billing period; both with the same expiry date. List prices must be 60/50, 120/100 and 110/90 so that
+40% is exact to the cent and the site shows exactly what Paddle charges.

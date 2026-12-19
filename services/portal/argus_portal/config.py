@@ -12,6 +12,8 @@
   ARGUS_PORTAL_SMTP_HOST / _PORT / _USER  SMTP server (port 587 STARTTLS, or 465 implicit TLS)
   ARGUS_PORTAL_SMTP_PASSWORD_FILE         SMTP password or API key
   ARGUS_PORTAL_RELEASE_MANIFEST           optional JSON {"files": [{"name", "platform", "url" (https), "sha256"}]}
+  ARGUS_PORTAL_CHECKOUT                   optional JSON with the PUBLIC Paddle checkout settings (client-side token, price and discount ids;
+                                          see checkout.py). Without it /portal/buy answers "not open yet".
   ARGUS_PORTAL_TRUSTED_PROXIES            reverse proxy address(es) whose X-Forwarded-For is trusted (default 127.0.0.1)
   ARGUS_PORTAL_INSECURE_COOKIES=1         ONLY for http://localhost development: cookies without Secure"""
 from __future__ import annotations
@@ -71,6 +73,7 @@ def build(env=os.environ):
     from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
     from .app import Portal
+    from .checkout import CheckoutConfigError, load as load_checkout
     from .mail import OutboxMailer, SmtpMailer
     from .store import Store
     from .trials import TrialIssuer
@@ -106,6 +109,10 @@ def build(env=os.environ):
         raise PortalConfigError('ARGUS_PORTAL_MAIL must be "smtp" or "outbox:<directory>"')
     box = SecretBox.from_file(env["ARGUS_PORTAL_MFA_KEY_FILE"]) if env.get("ARGUS_PORTAL_MFA_KEY_FILE") else None
     files = load_manifest(env["ARGUS_PORTAL_RELEASE_MANIFEST"]) if env.get("ARGUS_PORTAL_RELEASE_MANIFEST") else []
+    try:
+        checkout = load_checkout(env["ARGUS_PORTAL_CHECKOUT"]) if env.get("ARGUS_PORTAL_CHECKOUT") else None
+    except CheckoutConfigError as ex:
+        raise PortalConfigError(str(ex)) from ex
     return Portal(store=Store(_req(env, "ARGUS_PORTAL_DB")), mailer=mailer, issuer=issuer, mfa_box=box, base_url=base,
                   site_url=env.get("ARGUS_PORTAL_SITE_URL", ""), sender=_req(env, "ARGUS_PORTAL_MAIL_FROM"), secure_cookies=not insecure,
-                  files=files)
+                  files=files, checkout=checkout)
