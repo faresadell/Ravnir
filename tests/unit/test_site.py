@@ -236,7 +236,9 @@ class Site(unittest.TestCase):
             self.assertIn('href="mailto:sales@example.com"', Path(d, "contact.html").read_text())
             self.assertIn("data-plan", Path(d, "contact.html").read_text())
             self.assertIn('href="mailto:help@example.com"', Path(d, "security.html").read_text())
-            self.assertIn("&copy; Example Ltd.", Path(d, "index.html").read_text())
+            idx = Path(d, "index.html").read_text()
+            self.assertIn("&copy; Ravnir.", idx)                    # the footer shows the product name, not the seller
+            self.assertNotIn("Example Ltd", idx)
 
     def test_trial_page_uses_the_customer_portal_when_configured(self):
         with tempfile.TemporaryDirectory() as d:

@@ -4,7 +4,7 @@
   "installCommand": "",
   "outputDirectory": "dist/site",
   "framework": null,
-  "cleanUrls": false,
+  "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
     {

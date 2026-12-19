@@ -462,7 +462,7 @@ class Site:
 <li><a href="{up}download.html">Download</a></li><li><a href="{up}contact.html">Contact sales</a></li><li><a href="{f"mailto:{e(self.known('support_email'))}" if self.known('support_email') else f"{up}contact.html"}">Support</a></li></ul></div>
 <div><h2>Legal</h2><ul>{legal}<li><a href="{up}legal/licenses.html">Third-party licences</a></li></ul></div>
 </div>
-<div class="fine"><p>&copy; {e(self.known('company') or c['product'])}. Everything here is backed by tests that ran; the rest is on the
+<div class="fine"><p>&copy; {e(c['product'])}. Everything here is backed by tests that ran; the rest is on the
 <a href="{up}limits.html">current limits</a> page.</p><p>{self.privacy_line()}</p></div>
 </div></footer>
 </body>
