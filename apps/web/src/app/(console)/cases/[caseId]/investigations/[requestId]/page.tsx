@@ -8,6 +8,7 @@ import { useCase } from "@/components/case-context";
 import { BehaviorView, hasBehavior } from "@/components/behavior";
 import { CorrelationView } from "@/components/correlation";
 import { BasisList, evidenceName, FindingsView } from "@/components/findings";
+import { TeamMap } from "@/components/team-map";
 import { Review } from "@/components/director";
 import { ReportView } from "@/components/report";
 import { TimelineView } from "@/components/timeline";
@@ -18,7 +19,7 @@ import { actor, capLabel, duration, evidenceTypeLabel, explainError, TASK_STATE_
 import { useMe } from "@/lib/session";
 import type { EngineRequest, EngineTask, InvestigationPlan, TaskSummary } from "@/lib/types";
 
-type Tab = "review" | "tasks" | "findings" | "correlation" | "timeline" | "behavior" | "observations" | "issues" | "report";
+type Tab = "team" | "review" | "tasks" | "findings" | "correlation" | "timeline" | "behavior" | "observations" | "issues" | "report";
 
 function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useApi<EngineTask>(`/engine/tasks/${id}`);
@@ -49,6 +50,10 @@ function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
               ]}
             />
             <div>
+              {t.capability.startsWith("review.") && t.result && <>
+                <div className="section-title">Recorded specialist output</div>
+                <pre className="small" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:320,overflow:"auto"}}>{JSON.stringify((t.result.result as { output?: unknown } | undefined)?.output,null,2)}</pre>
+              </>}
               <div className="section-title">Granted tools and permissions</div>
               <code className="small break">{JSON.stringify((t.spec as { grant?: unknown }).grant ?? {}, null, 0)}</code>
             </div>
@@ -303,6 +308,7 @@ export default function InvestigationWorkspace() {
         const r = req.result;
         const finished = !isActive(req.status);
         const tabs: { k: Tab; label: string; n?: number }[] = [
+          { k: "team", label: "Agent activity" },
           { k: "tasks", label: "Tasks", n: req.tasks.length },
           { k: "findings", label: "Findings", n: r?.findings.length },
           { k: "correlation", label: "Correlation", n: r?.correlations.length },
@@ -386,6 +392,7 @@ export default function InvestigationWorkspace() {
                 </button>
               ))}
             </div>
+            {tab === "team" && <TeamMap tasks={req.tasks} onPick={setTaskId}/>}
             {tab === "tasks" && <TaskGraph tasks={req.tasks} req={req} onPick={setTaskId} />}
             {tab === "findings" && <FindingsView req={req} evidence={evidence.data} caseId={caseId} />}
             {tab === "correlation" && (r ? <CorrelationView result={r} evidence={evidence.data} caseId={caseId} /> : <Empty title="Not finished yet" />)}

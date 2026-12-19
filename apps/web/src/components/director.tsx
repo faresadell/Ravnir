@@ -1,4 +1,5 @@
 "use client";
+import { AdvisorAction, type Proposal } from "@/components/advisor-actions";
 import { ForensicHandoff } from "@/components/forensic-handoff";
 import { useState } from "react";
 import { Async, Card, Notice } from "@/components/ui";
@@ -68,6 +69,11 @@ export function DirectorFields() {
               </label>
             ))}
           </div>
+          <label className="checkbox">
+            <input type="checkbox" name="team_review" defaultChecked />
+            Executive review · include six tasks for dispatch, proposals and
+            summary
+          </label>
           Plans exceeding the budget are refused in full.
         </fieldset>
       )}
@@ -83,6 +89,7 @@ export function directorOptions(form: HTMLFormElement) {
     if (data.get(key)) budget[key] = Number(data.get(key));
   return {
     budget,
+    team_review: data.has("team_review"),
     goal: data.get("goal") || undefined,
     objective: data.get("objective") || undefined,
   };
@@ -96,13 +103,6 @@ type Verification = {
   warning_count: number;
   problems: Issue[];
   warnings: Issue[];
-};
-type Proposal = {
-  title: string;
-  reason?: string;
-  library_id?: string;
-  profile_id?: string;
-  playbook_id?: string;
 };
 type Advice = {
   hunts: Proposal[];
@@ -172,13 +172,19 @@ export function Review({ req }: { req: EngineRequest }) {
                     {k} · {a[k].length}
                   </strong>
                   {a[k].map((p, i) => (
-                    <p key={i}>
-                      {p.title} ·{" "}
-                      <code>
-                        {p.library_id || p.profile_id || p.playbook_id}
-                      </code>{" "}
-                      {p.reason}
-                    </p>
+                    <div
+                      key={p.library_id || p.playbook_id || p.profile_id || i}
+                      className="row-between"
+                    >
+                      <p>
+                        {p.title} ·{" "}
+                        <code>
+                          {p.library_id || p.profile_id || p.playbook_id}
+                        </code>{" "}
+                        {p.reason}
+                      </p>
+                      <AdvisorAction proposal={p} req={req} />
+                    </div>
                   ))}
                 </div>
               ))}
@@ -200,6 +206,15 @@ export function Review({ req }: { req: EngineRequest }) {
               >
                 Download IOC CSV ({a.iocs.count})
               </button>
+              {!!a.iocs.count && (
+                <AdvisorAction
+                  req={req}
+                  proposal={{
+                    title: "Import " + a.iocs.count + " recorded indicators",
+                    csv: a.iocs.csv,
+                  }}
+                />
+              )}
             </div>
           )}
         </Async>

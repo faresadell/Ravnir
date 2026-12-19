@@ -7,8 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from support_api import ApiTestCase
-from scripts.synthetic_evidence import LOG
+from synthetic_evidence import LOG
 from argus_core.engine import assistant as A
 from argus_core.engine.runtime import EngineRunner
 from argus_api.local_chat import LocalChat

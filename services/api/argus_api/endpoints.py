@@ -910,7 +910,7 @@ def h_director_preview(c: Ctx):
 def h_director(c: Ctx):
     budget = c.body.budget.model_dump(exclude_none=True) if c.body.budget else None
     return S.EngineInvestigationOut.model_validate(c.svc.submit_director(c.principal, c.params["case_id"], list(c.body.evidence_ids), goal=c.body.goal,
-                                                                         objective=c.body.objective, budget=budget,
+                                                                         objective=c.body.objective, budget=budget, team_review=c.body.team_review,
                                                                          preserve_recovered=bool(c.body.preserve_recovered_files))).model_dump(mode="json")
 
 

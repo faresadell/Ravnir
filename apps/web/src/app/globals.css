@@ -461,3 +461,20 @@ time, code, .mono, .hash { unicode-bidi: isolate; direction: ltr; }
   .task-cube { animation: task-turn 5s linear infinite; }
 }
 @keyframes task-turn { to { transform: rotateX(-24deg) rotateY(395deg); } }
+
+.team-space {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+  background: radial-gradient(ellipse at center, var(--surface-3), var(--bg-sunken));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-block: 14px;
+}
+.team-space [role="button"] { cursor: pointer; }
+.team-space [role="button"]:focus-visible circle:first-of-type,
+.team-space [role="button"]:hover circle:first-of-type { stroke: var(--text); stroke-width: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .team-running { animation: team-beat 1.5s ease-in-out infinite; }
+}
+@keyframes team-beat { 50% { opacity: 0.5; transform: scale(1.45); } }

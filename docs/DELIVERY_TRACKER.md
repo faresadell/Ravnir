@@ -5,8 +5,8 @@ Read this alongside [the full launch ledger](LAUNCH_PROGRAM.md), [the handoff](C
 | Scope | Current delivery | Open verification and work |
 | --- | --- | --- |
 | T1 / A1 · intake and Director | Optional full triage after upload, manual scope and goals, budget refusal, read-only plan preview, eligible specialists, dependencies, task status and skip reasons | Upload and submission are separate requests. Closing the browser during intake can interrupt submission. Persistent background intake policy remains open |
-| T2 / A2–3 · review | Verifier explanations, Advisor proposals, offline IOC CSV, correlation run provenance | Buttons for hunt, incident, collection and IOC import via existing approvals. Old unsupported reports remain blocked |
-| T3 · executive and specialists | Rule planner, scheduler, existing agent registry, offline proposals | Executive delegation across cases, four specialist agents for intelligence, hunting, incident and endpoint proposals, independent review and evaluation. No unrestricted autonomous actions |
+| T2 / A2–3 · review | Verifier explanations, Advisor proposals, offline IOC CSV, correlation run provenance | Confirmed hunt creation tested. Verify incident, collection and IOC controls with full deployment profiles. Old unsupported reports remain blocked |
+| T3 · executive and specialists | Executive dispatch, four read-only review agents and executive summary inside a single request | Executive delegation across cases, independent review and evaluation. No unrestricted autonomous actions |
 | T4 / A4 · inventory | Runtime status, permissions, licence details when known, capability and agent links | Complete detection metadata, per-tool missing-state tests and documentation. Registry versions can differ from installed binary versions |
 | T5 / A5 · providers | Disabled by default. Local OpenAI-compatible loopback option, explicit per-call creator consent and audit | Live evaluation, admin settings, encrypted secret handling, provider governance and redaction for any future hosted adapters including xAI and Anthropic |
 | T6 / A6 · assistant | Cited search across recent results. Synthetic case, authorization and injection checks | Older requests, hunt results, coverage gaps, additional language and quality evaluation |
@@ -15,7 +15,7 @@ Read this alongside [the full launch ledger](LAUNCH_PROGRAM.md), [the handoff](C
 | T9 / A9 · guides | Dynamic agent pages, [Director](DIRECTOR.md) and [assistant and model setup](ASSISTANT.md) | Per-agent examples and limits, complete admin guide after settings land |
 | T10 · tests | See results below | Full reference runs and real-data validation, release attestation, tool drift and client installation checks from handoff |
 | T11 · commercial | Existing preview site, billing tests, workstation CI | Paddle checkout and entitlement delivery, hosted portal, SBOM, signing, release gates and production deployment |
-| Console and website | 3D activity indicator with reduced motion, plan table, case search, bilingual website guidance | Full interactive visualization, ATT&CK matrix, TOTP QR, accessibility and multilingual review, real customer reviews with consent |
+| Console and website | Rotatable activity graph and reduced-motion animation, plan table, case search, bilingual website guidance | Full interactive visualization, ATT&CK matrix, TOTP QR, accessibility and multilingual review, real customer reviews with consent |
 | Windows, macOS and Linux | Workstation build and smoke workflow. [Earlier branch run](https://github.com/faresadell/Ravnir/actions/runs/50458149369) | Verify each new commit. Unsigned bundles are previews. Endpoint builds, native confinement, signed updates and platform acceptance remain separate work |
 
 ## Additional engineering in FINAL_REPORT section 6b

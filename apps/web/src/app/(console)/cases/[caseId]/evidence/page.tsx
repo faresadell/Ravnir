@@ -60,7 +60,7 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
         abortRef.current = null;
         try {
           if (ev.state !== "available") throw new Error("Evidence is unavailable.");
-          const run = await api.post<EngineRequest>(`/cases/${caseId}/engine/director`, { evidence_ids: [ev.id], goal: "full_triage" });
+          const run = await api.post<EngineRequest>(`/cases/${caseId}/engine/director`, { evidence_ids: [ev.id], goal: "full_triage", team_review: true });
           evidence.reload();
           requests.reload();
           router.push(`/cases/${caseId}/investigations/${run.id}`);
@@ -137,7 +137,7 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
             <span className="help">If given, Ravnir refuses the upload unless the computed hash matches.</span>
           </div>
         </div>
-        <label className="checkbox"><input type="checkbox" checked={auto} disabled={progress !== null} onChange={e=>setAuto(e.target.checked)} />Start full triage after upload (rule-based Director)</label>
+        <label className="checkbox"><input type="checkbox" checked={auto} disabled={progress !== null} onChange={e=>setAuto(e.target.checked)} />Start full triage after upload with executive review (fixed rules)</label>
         {progress !== null && (
           <div className="stack-sm">
             <div className="row-between small">

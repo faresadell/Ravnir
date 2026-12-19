@@ -394,6 +394,12 @@ try {
       await page.reload();
       await page.getByText("completed").first().waitFor();
       await shot(page, "09-investigation");
+      await page.getByRole("tab", { name: "Agent activity" }).click();
+      await page.getByRole("group", { name: "Interactive investigation dependencies" }).waitFor();
+      await page.getByRole("button", { name: /Executive summary/ }).click();
+      await page.getByText("Recorded specialist output").waitFor();
+      await page.getByRole("dialog").getByText(/"counts"/).waitFor();
+      await page.keyboard.press("Escape");
       await page.getByRole("tab", { name: /Verifier & Advisor/ }).click();
       const verification = (await inPage(page, `${BASE}/api/v1/engine/requests/${invUrl.split("/").pop()}/verification`)).json;
       expect(verification.verdict === "passed", JSON.stringify(verification.problems));
@@ -457,6 +463,17 @@ try {
       const frame = page.frameLocator("iframe.report-frame");
       await frame.locator("body").getByText(/Synthetic SSH intrusion/).first().waitFor({ timeout: 10000 });
       await shot(page, "13-report");
+    });
+
+    await step("Advisor creates a draft hunt only after examiner confirmation", async () => {
+      await page.getByRole("tab", { name: /Verifier & Advisor/ }).click();
+      const url = BASE+"/api/v1/cases/"+caseUrl.split("/").pop()+"/hunts";
+      const before=(await inPage(page,url)).json.length;
+      await page.getByRole("button", {name:"Create hunt",exact:true}).first().click();
+      expect((await inPage(page,url)).json.length===before,"created hunt before confirmation");
+      await page.getByRole("button", {name:"Confirm · Create hunt"}).click();
+      await page.getByRole("link",{name:"Open new hunt"}).waitFor();
+      expect((await inPage(page,url)).json.length===before+1,"draft not recorded");
     });
 
     await step("case assistant retrieves cited records and refuses unsupported searches", async () => {

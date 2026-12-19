@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from support_api import ApiTestCase  # noqa: E402
 
 from argus_core.engine.runtime import EngineRunner  # noqa: E402
@@ -30,7 +31,7 @@ class DirectorApi(ApiTestCase):
         return self.call("POST", f"/v1/cases/{self.case}/engine/director", who, json={"evidence_ids": [self.ev], **body})
 
     def test_full_triage_verifies_multi_source_report(self):
-        from scripts.synthetic_evidence import LOG, PCAP
+        from synthetic_evidence import LOG, PCAP
         ids = []
         for name, data in (("synthetic-auth.log", LOG.encode()), ("synthetic-capture.pcap", PCAP)):
             r = self.call("POST", f"/v1/cases/{self.case}/evidence", "alice", data=data, headers=H, params={"filename": name})
@@ -60,6 +61,36 @@ class DirectorApi(ApiTestCase):
         self.assertEqual({t["node"] for t in actual["tasks"]}, {t["node"] for t in preview["tasks"]})
         self.assertEqual(actual["plan"]["director"]["budget"]["worst_case_serial_seconds"], preview["seconds"])
         self.assertEqual(preview["seconds"], sum(t["timeout_s"] * t["max_attempts"] for t in actual["tasks"]))
+
+    def test_executive_review_is_budgeted_and_read_only(self):
+        from synthetic_evidence import LOG
+        up = self.call("POST", f"/v1/cases/{self.case}/evidence", "alice", data=LOG.encode(), headers=H, params={"filename": "ssh.log"})
+        self.ev = up.json()["id"]
+        path = f"/v1/cases/{self.case}/engine/director/preview"
+        base = self.call("POST", path, "alice", json={"evidence_ids": [self.ev]}).json()
+        self.assertEqual(self.submit(team_review=True, budget={"max_tasks": len(base["tasks"])}).status_code, 422)
+        self.assertIn(self.submit(who="bob", team_review=True).status_code, (403, 404))
+        before = self.call("GET", "/v1/collections", "alice")
+        self.assertEqual(before.status_code, 200)
+        r = self.submit(team_review=True, budget={"max_tasks": 78})
+        self.assertEqual(r.status_code, 202, r.text)
+        req = r.json()
+        self.assertEqual(len(req["tasks"]), len(base["tasks"]) + 6)
+        self.runner().run_request(req["id"])
+        tasks = self.svc.repo.list_engine_tasks(req["id"])
+        self.assertFalse([(t["node"], t["error_code"], t["error_message"]) for t in tasks if t["state"] in ("failed", "timed_out")])
+        team = {t["node"]: t for t in tasks if t["node"].startswith("team.")}
+        self.assertEqual(team["team.brief"]["agent_id"], "executive.agent")
+        self.assertEqual(team["team.brief"]["state"], "completed")
+        for key in ("hunting", "endpoint", "incident"):
+            task = team["team." + key]
+            self.assertEqual(task["state"], "completed")
+            self.assertEqual(task["spec"]["grant"]["tools"], ["catalog." + key])
+            out = task["result"]["result"]
+            self.assertEqual(out["items"], [])
+            self.assertTrue(all(row["proposed_only"] for row in out["output"]["recommendations"]))
+        self.assertGreater(team["team.brief"]["result"]["result"]["output"]["counts"]["hunting"], 0)
+        self.assertEqual(self.call("GET", "/v1/collections", "alice").json(), before.json())
 
     def test_goals_are_listed(self):
         r = self.call("GET", "/v1/engine/director/goals", "alice")

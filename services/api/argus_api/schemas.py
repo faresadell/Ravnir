@@ -651,6 +651,7 @@ class DirectorBudgetIn(In):
 
 
 class DirectorIn(In):
+    team_review: bool = Field(default=False, description="Include executive dispatch and read-only specialist proposals in the budget")
     evidence_ids: list[str] = Field(min_length=1, max_length=3, description="Evidence of THIS case (1..3)")
     goal: Optional[str] = Field(default=None, max_length=40, description="A goal id from GET /v1/engine/director/goals. If absent, `objective` is mapped to one by keyword rules")
     objective: Optional[str] = Field(default=None, max_length=300, description="The goal in a sentence; mapped to a goal by deterministic keyword rules (no model)")

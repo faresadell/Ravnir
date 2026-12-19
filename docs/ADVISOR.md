@@ -20,3 +20,15 @@ Every proposal carries `proposed_only: true`. The Advisor creates no hunt, incid
 - Orchestrated specialist agents for these four roles are not built; this is the safe, proposal-only subset. No console dialog yet.
 
 Tests: `tests/unit/test_advisor.py` (8), `tests/api/test_api_director.py::test_advice_is_proposals_only_and_guarded`, `tests/security/test_authorization.py`.
+
+## Executive review in the request graph
+
+Opt in with `team_review: true` when previewing or submitting a Director request. The console enables this for automatic triage and offers a switch for custom plans. Six nodes count toward the ordinary task and runtime budgets.
+
+1. The executive coordinator inspects completed dependencies and assigns hunting and endpoint review for recorded items, incident review for findings and offline intelligence for indicators.
+2. Each assigned specialist can read only its own catalogue through a task-scoped grant. Recommendations use deterministic rules on the investigation's dependency results, before final correlation. The indicator agent checks normalization and produces a count, without reputation lookups.
+3. The executive summary counts proposals by role. A skipped, inapplicable dependency is allowed only at the new read-only review joins with no input references and a successful input. A failed analysis blocks dependent reviews. Actual cancellations and timeouts are not treated as conditional skips.
+
+Use **Agent activity** to rotate the graph, inspect individual assignments, state, grants and recorded output. The final **Verifier & Advisor** view recomputes proposals from the consolidated record, including correlations. Its suggestions may differ from the earlier reviews.
+
+**Create hunt** creates a definition only. **Open incident and apply playbook** asks the examiner to classify the incident. Creation and application are separate requests. If application fails, the existing incident is linked for recovery. **Request collection** requires an enrolled compatible device, the current profile and a reason. A profile without additional approval may start immediately after submission. **Import IOC set** imports the displayed CSV for offline use. All actions require explicit confirmation under the current user's ordinary service permissions.

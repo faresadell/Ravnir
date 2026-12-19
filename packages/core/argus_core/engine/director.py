@@ -101,7 +101,7 @@ def _budget(budget: Optional[Mapping[str, Any]]) -> dict:
 
 
 def direct(evidence_ids: list, *, agents: AgentRegistry, tools: ToolRegistry, goal: Optional[str] = None, objective: Optional[str] = None,
-           budget: Optional[Mapping[str, Any]] = None, preserve_recovered: bool = False) -> tuple:
+           budget: Optional[Mapping[str, Any]] = None, preserve_recovered: bool = False, team_review: bool = False) -> tuple:
     """(engine request dict, plan description). Raises ValidationError for an unknown goal, a bad budget or a plan that does not fit the budget."""
     if goal is not None and goal not in GOALS:
         raise ValidationError("unknown goal; known goals: " + ", ".join(GOALS))
@@ -133,6 +133,9 @@ def direct(evidence_ids: list, *, agents: AgentRegistry, tools: ToolRegistry, go
                     left_out[t["capability"]] = left_out.get(t["capability"], 0) + 1
                     changed = True
     kept = [t for t in tasks if t["node"] not in removed]
+    if team_review:
+        from .team import review_tasks
+        kept.extend(review_tasks(kept))
     if len(kept) > b["max_tasks"]:
         raise ValidationError(f"the plan for goal '{gid}' needs {len(kept)} tasks but the budget allows {b['max_tasks']}: "
                               f"investigate fewer evidence items or raise max_tasks (at most {MAX_TASKS_PER_REQUEST})")
@@ -156,7 +159,7 @@ def direct(evidence_ids: list, *, agents: AgentRegistry, tools: ToolRegistry, go
     keep_nodes = {t["node"] for t in kept}
     items = [{**i, "planned_capabilities": [c for c in i["planned_capabilities"] if keep_caps is None or c in keep_caps]} for i in full["evidence"]]
     out_req = {"tasks": kept, "evidence_ids": list(evidence_ids)}
-    plan = {"director": {"rule_based": True, "ai_assisted": False, "goal": gid, "goal_title": title, "selection": pick,
+    plan = {"director": {"team_review": team_review, "rule_based": True, "ai_assisted": False, "goal": gid, "goal_title": title, "selection": pick,
                          "left_out": [{"capability": c, "tasks": n, "reason": f"not needed by the goal '{title}'"} for c, n in sorted(left_out.items())],
                          "budget": {**b, "worst_case_serial_seconds": int(worst), "tasks": len(kept)}},
             "tasks": described, "evidence": items, "unplanned": full["unplanned"], "task_count": len(kept), "fls_slots": full["fls_slots"],

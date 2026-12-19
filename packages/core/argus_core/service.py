@@ -1143,17 +1143,17 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
 
     @requires(Permission.ENGINE_SUBMIT, "case", "case_id")
     def submit_director(self, principal: Principal, case_id: str, evidence_ids: list, goal: Optional[str] = None, objective: Optional[str] = None,
-                        budget: Optional[dict] = None, preserve_recovered: bool = False) -> dict:
+                        budget: Optional[dict] = None, preserve_recovered: bool = False, team_review: bool = False) -> dict:
         """The rule-based Director (engine/director.py): a goal (or a sentence mapped to one by keyword rules, no model) becomes a budgeted task graph for the
         evidence of THIS case and goes through the normal submission path (same validation, scope, grants and authorization). The audit entry records the goal,
         the task count and the budget; the examiner's sentence is not stored in it, only its length."""
         from .engine.director import direct
         agents, tools = self.engine_registries()
-        request, plan = direct(evidence_ids, agents=agents, tools=tools, goal=goal, objective=objective, budget=budget, preserve_recovered=preserve_recovered)
+        request, plan = direct(evidence_ids, agents=agents, tools=tools, goal=goal, objective=objective, budget=budget, preserve_recovered=preserve_recovered, team_review=team_review)
         rec = self.submit_engine_request(principal, case_id, request)
         d = plan["director"]
         self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "engine_director_planned", "engine_request", rec["id"],
-                                            {"goal": d["goal"], "selected_by": "examiner" if goal else "keyword_rule", "objective_chars": len(objective or ""),
+                                            {"goal": d["goal"], "team_review": team_review, "selected_by": "examiner" if goal else "keyword_rule", "objective_chars": len(objective or ""),
                                              "evidence": len(evidence_ids), "tasks": plan["task_count"], "budget": d["budget"],
                                              "left_out": [x["capability"] for x in d["left_out"]], "unplanned": [u["capability"] for u in plan["unplanned"]]}))
         return {**rec, "plan": plan}
@@ -1184,12 +1184,12 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
 
     @requires(Permission.ENGINE_SUBMIT, "case", "case_id")
     def preview_director(self, principal: Principal, case_id: str, evidence_ids: list, goal=None, objective=None,
-                         budget=None, preserve_recovered=False) -> dict:
+                         budget=None, preserve_recovered=False, team_review=False) -> dict:
         """Validate the candidate graph without creating a request or reserving a runner."""
         from .engine.director import direct
         agents, tools = self.engine_registries()
         request, plan = direct(evidence_ids, agents=agents, tools=tools, goal=goal, objective=objective,
-                               budget=budget, preserve_recovered=preserve_recovered)
+                               budget=budget, preserve_recovered=preserve_recovered, team_review=team_review)
         _, tasks = self._validated_engine_plan(principal, case_id, request, (agents, tools))
         director = plan["director"]
         rows = [{"node": t["node"], "capability": t["capability"], "depends_on": t["spec"]["depends_on"],
