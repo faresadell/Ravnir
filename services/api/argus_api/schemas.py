@@ -247,6 +247,11 @@ class EvidenceOut(Out):
     state: Literal["available", "quarantined"]
 
 
+class EvidenceUploadOut(EvidenceOut):
+    triage_status: Optional[Literal["submitted", "unavailable", "refused"]] = None
+    triage_request_id: Optional[str] = None
+
+
 class IntegrityOut(Out):
     evidence_id: str
     result: Literal["match", "mismatch", "missing", "error"]

@@ -92,6 +92,29 @@ class DirectorApi(ApiTestCase):
         self.assertGreater(team["team.brief"]["result"]["result"]["output"]["counts"]["hunting"], 0)
         self.assertEqual(self.call("GET", "/v1/collections", "alice").json(), before.json())
 
+    def test_upload_can_submit_one_scoped_executive_run(self):
+        from unittest.mock import patch
+        from argus_core.errors import ValidationError
+        url = f"/v1/cases/{self.case}/evidence"
+        def upload(mode="full", who="alice", **opts):
+            return self.call("POST", url, who, data=AUTH_LOG, headers=H, params={"filename": "auth.log", "triage": mode, **opts})
+        self.assertEqual(upload("other").status_code, 422)
+        self.assertIn(upload(who="bob").status_code, (403, 404))
+        self.assertEqual(len(self.call("GET", url, "alice").json()), 1)
+        self.assertEqual(self.svc.repo.list_engine_requests(self.case), [])
+        with patch.object(self.svc, "submit_director", side_effect=ValidationError("budget")):
+            saved = upload()
+            self.assertEqual(saved.status_code, 201)
+            self.assertEqual(saved.json()["triage_status"], "refused")
+            self.assertEqual(self.svc.repo.list_engine_requests(self.case), [])
+        ev = upload().json()
+        self.assertEqual(ev["triage_status"], "submitted")
+        rid = ev["triage_request_id"]
+        self.assertEqual([r["id"] for r in self.svc.repo.list_engine_requests(self.case)], [rid])
+        self.assertEqual(self.svc.repo.get_engine_request(rid)["params"]["scope"]["evidence_ids"], [ev["id"]])
+        self.assertEqual(self.runner().run_request(rid)["status"], "completed")
+        self.assertIn("team.brief", [t["node"] for t in self.svc.repo.list_engine_tasks(rid)])
+
     def test_goals_are_listed(self):
         r = self.call("GET", "/v1/engine/director/goals", "alice")
         self.assertEqual(r.status_code, 200, r.text)

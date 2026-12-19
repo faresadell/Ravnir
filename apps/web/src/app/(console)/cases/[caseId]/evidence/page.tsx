@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "rea
 import { FileUp, HardDrive, ShieldCheck, Upload, X } from "lucide-react";
 import { useCase } from "@/components/case-context";
 import { Async, Card, Empty, Hash, Notice, StatusBadge, Time, errText, useToast } from "@/components/ui";
-import { api, uploadEvidence, useApi } from "@/lib/api";
+import { uploadEvidence, useApi } from "@/lib/api";
 import { classifications } from "@/lib/engine";
 import { actor, bytes, evidenceTypeLabel } from "@/lib/format";
 import { useMe } from "@/lib/session";
@@ -16,7 +16,6 @@ import type { EngineRequest, Evidence } from "@/lib/types";
 function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => void }) {
   const { caseId, requests, evidence } = useCase();
   const router = useRouter();
-  const [planning, setPlanning] = useState(false);
   const [auto, setAuto] = useState(false);
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -55,10 +54,10 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
     if (!file || shaInvalid || invalidSource) return;
     setError(null);
     setProgress(0);
-    const up = uploadEvidence(caseId, file, { source_description: note || undefined, declared_sha256: sha || undefined }, setProgress);
+    const up = uploadEvidence(caseId, file, { triage: auto ? "full" : undefined, source_description: note || undefined, declared_sha256: sha || undefined }, setProgress);
     abortRef.current = up.abort;
     try {
-      const ev = (await up.promise) as Evidence;
+      const ev = (await up.promise) as Evidence & {triage_request_id?: string; triage_status?: string};
       toast("ok", `${ev.original_filename} ingested · SHA-256 ${ev.sha256.slice(0, 12)}…`);
       setFile(null);
       setSource("");
@@ -66,23 +65,18 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
       setExportType("");
       if (input.current) input.current.value = "";
       if (auto) {
-        setPlanning(true);
-        abortRef.current = null;
-        try {
-          if (ev.state !== "available") throw new Error("Evidence is unavailable.");
-          const run = await api.post<EngineRequest>(`/cases/${caseId}/engine/director`, { evidence_ids: [ev.id], goal: "full_triage", team_review: true });
+        if (ev.triage_status === "submitted" && ev.triage_request_id) {
           evidence.reload();
           requests.reload();
-          router.push(`/cases/${caseId}/investigations/${run.id}`);
-        } catch (err) {
+          router.push(`/cases/${caseId}/investigations/${ev.triage_request_id}`);
+        } else {
           onSaved();
-          setError("Evidence saved. Check Investigations before retrying analysis. " + errText(err));
+          setError("Evidence saved. Triage was not confirmed. Check Investigations before retrying analysis.");
         }
       } else onDone();
     } catch (err) {
-      setError(errText(err));
+      setError((auto ? "Check Evidence and Investigations before retrying. " : "") + errText(err));
     } finally {
-      setPlanning(false);
       setProgress(null);
       abortRef.current = null;
     }
@@ -152,7 +146,7 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
         {progress !== null && (
           <div className="stack-sm">
             <div className="row-between small">
-              <span>{planning ? "Starting triage…" : progress < 1 ? "Uploading…" : "Hashing and storing on the server…"}</span>
+              <span>{progress < 1 ? "Uploading…" : auto ? "Verifying evidence and submitting triage…" : "Hashing and storing on the server…"}</span>
               <span className="muted">{Math.round(progress * 100)}%</span>
             </div>
             <div className="progress">
@@ -166,7 +160,7 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
           <button className="btn btn-primary" disabled={!file || shaInvalid || invalidSource || progress !== null}>
             <ShieldCheck size={15} /> Ingest evidence
           </button>
-          {progress !== null && !planning && (
+          {progress !== null && progress < 1 && (
             <button type="button" className="btn" onClick={() => abortRef.current?.()}>
               Cancel upload
             </button>

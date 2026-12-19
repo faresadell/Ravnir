@@ -28,7 +28,7 @@ document review, memory review (needs an operator-installed Volatility 3), brows
 ## Console workflow
 
 On Evidence, select **Start full triage after upload** before ingesting a file. Keep the page open until the investigation opens.
-Upload and submission are separate requests. If submission fails, check the case history and select the saved item under Investigations.
+The server checks both ingest and submission access before accepting this upload. It acquires the evidence, then requests full triage with the executive review graph and a 78-task limit inside the same HTTP call. A runner must be available for execution. Submission is a separate database operation. If the process stops after intake or the response is lost, check Evidence and Investigations before retrying. A planning refusal preserves the acquisition. Select the saved item under Investigations to retry without uploading again.
 On Investigations, select one to three available items and enable **Use Director goals and budgets**. Choose a goal or enter an objective.
 A rejected plan queues nothing. Adjust the limits and submit again. Choose **Preview plan** to see the matched goal and keyword rule, eligible agents, task dependencies and effective limits.
 The preview endpoint POST /v1/cases/{case_id}/engine/director/preview accepts the same body as submission. It checks evidence
@@ -49,3 +49,9 @@ Use the existing workflows and approvals to act on proposals. Under Tools, open 
 Open **Tools & capabilities → Engine tools** and filter by runtime status, capability, tool or agent name. Read the availability detail for installed dependency information when supplied. The adapter version identifies the registered integration. The sandboxed analyzers tab shows the worker-reported version where known. An absent version cannot establish what binary is installed. The capability registry concerns prior validation.
 
 Open a specialist reference to inspect the live tool grants, runtime details, restrictions, timeout, capability schema and concurrency limit. A grant alone does not show that a tool ran. Use the investigation's task history to verify historical execution.
+
+## Operations room
+
+With executive review enabled, Agent activity opens on six stations. Forensics groups the analysis tasks. The Director groups dispatch and final review. The remaining stations track hunting, incident, endpoint and offline indicator review. These are rule-based assignments. No model call is made by opening the scene.
+
+Select a station to see the underlying agent IDs, attempts through task details and recorded outputs. Follow active task returns to automatic selection. Each station highlights running work first, then faults, pending work and completed tasks. Conditional skips stay separate from failures. The scene samples the same status as the task list, so short tasks may finish between polls. Movement is illustrative of activity, never a measure of bytes transferred. Orbit changes the viewing angle. Pause freezes animation only. The scene respects reduced motion and falls back to a list when WebGL2 is unavailable.

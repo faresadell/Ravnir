@@ -411,6 +411,32 @@ try {
       await shot(page, "09-investigation");
       await page.getByRole("tab", { name: "Agent activity" }).click();
       await page.getByRole("group", { name: "Interactive investigation dependencies" }).waitFor();
+      const room=page.getByRole("region",{name:"Investigation team"});
+      await room.locator(".ops-label").first().waitFor();
+      await page.locator(".ops:not([data-render=loading])").waitFor();
+      if(await room.getAttribute("data-render")==="3d"){
+        await room.getByLabel("Orbit team").fill("5");
+        await room.getByLabel("Pause animation").click();
+        await room.getByLabel("Resume animation").click();
+      }
+      await room.getByRole("button",{name:/Hunting/}).click();
+      await room.getByText(/team.hunting/).waitFor();
+      await room.getByRole("button",{name:"Follow active task"}).click();
+      if(SHOTS)await room.screenshot({path:path.join(SHOTS,"09-team.png")});
+      await page.setViewportSize({width:390,height:844});
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await room.getByRole("button",{name:/Endpoint/}).click();
+      await room.getByText(/team.endpoint/).waitFor();
+      expect(await room.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"team overflows narrow screen");
+      if(SHOTS)await room.screenshot({path:path.join(SHOTS,"09-team-mobile.png")});
+      await page.setViewportSize({width:1440,height:900});
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      if(await room.getAttribute("data-render")==="3d"){
+        await room.locator("canvas").evaluate(el=>el.dispatchEvent(new Event("webglcontextlost")));
+        await room.getByText(/3D unavailable/).waitFor();
+        await room.getByRole("button",{name:/Director/}).click();
+        await room.getByText(/team.dispatch/).waitFor();
+      }
       await page.getByRole("button", { name: /Executive summary/ }).click();
       await page.getByText("Recorded specialist output").waitFor();
       await page.getByRole("dialog").getByText(/"counts"/).waitFor();

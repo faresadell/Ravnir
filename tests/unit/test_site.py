@@ -259,6 +259,8 @@ class Site(unittest.TestCase):
             index = Path(d, "index.html").read_text()
             self.assertIn('<script src="intro.js"></script>', index)
             self.assertIn('class="intro-skip"', index)
+            self.assertNotIn("intro-floor", index)
+            self.assertNotIn("floor-run", Path(d, "style.css").read_text())
             self.assertIn("autoplay muted loop playsinline", index)      # the demo film plays on its own
             for other in ("pricing.html", "trial.html"):                  # a shared link to any page opens with it too
                 self.assertIn('<script src="intro.js"></script>', Path(d, other).read_text())

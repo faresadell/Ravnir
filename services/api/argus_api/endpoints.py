@@ -576,7 +576,20 @@ def h_evidence_upload(c: Ctx):
     q = c.query
     rec = c.svc.ingest(c.principal, c.params["case_id"], c.upload_path, original_filename=q.get("filename") or "unnamed",
                        source_description=q.get("source_description", ""), declared_sha256=q.get("declared_sha256"))
-    return _one(S.EvidenceOut, rec)
+    item = _one(S.EvidenceOut, rec)
+    if q.get("triage") != "full":
+        return item
+    # Preserve a successful acquisition even if the subsequent, independently authorized plan is refused.
+    item.update(triage_status="unavailable", triage_request_id=None)
+    if rec.state == "available":
+        from argus_core.errors import QueueFullError, QuotaExceededError
+        try:
+            run = c.svc.submit_director(c.principal, c.params["case_id"], [rec.id], goal="full_triage", team_review=True,
+                                        budget={"max_tasks": 78})
+            item.update(triage_status="submitted", triage_request_id=run["id"])
+        except (ValidationError, QueueFullError, QuotaExceededError, AuthorizationError):
+            item["triage_status"] = "refused"
+    return _one(S.EvidenceUploadOut, item)
 
 
 def h_evidence_list(c: Ctx):
@@ -1188,9 +1201,10 @@ ENDPOINTS: list[Endpoint] = [
     # evidence
     E("POST", "/v1/cases/{case_id}/evidence", "evidence_upload",
       "Ingest evidence: raw bytes as application/octet-stream (streamed, size-capped, hashed)", "evidence",
-      h_evidence_upload, upload=True, status=201, response=S.EvidenceOut, rate="sensitive",
+      h_evidence_upload, upload=True, status=201, response=S.EvidenceUploadOut, rate="sensitive",
       query=(("filename", "original file name (sanitised server-side)"), ("source_description", "free text"),
-             ("declared_sha256", "if present, the upload is rejected unless it matches")),
+             ("declared_sha256", "if present, the upload is rejected unless it matches"),
+             ("triage", "full submits executive triage for this upload only")),
       precheck=(P.EVIDENCE_INGEST, "case", "case_id")),
     E("GET", "/v1/cases/{case_id}/evidence", "evidence_list", "List evidence of a case", "evidence", h_evidence_list,
       response=S.EvidenceOut, is_list=True),

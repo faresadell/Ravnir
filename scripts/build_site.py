@@ -52,7 +52,7 @@ def intro_markup(product: str) -> str:
     layer = '<svg viewBox="0 0 32 32"><path class="l" d="M2 5h7.4L18.6 27H11.2Z"/><path class="r" d="M22.6 5H30l-8.2 19.6-3.7-8.8Z"/></svg>'
     face = LOGO.replace(' aria-hidden="true"', "")
     letters = "".join(f"<span>{e(ch)}</span>" for ch in product)
-    return (f'<div class="intro"><div class="intro-bg" aria-hidden="true"><div class="intro-floor"></div><div class="intro-glow"></div>'
+    return (f'<div class="intro"><div class="intro-bg" aria-hidden="true"><div class="intro-glow"></div>'
             f'<div class="intro-scene"><div class="intro-mark">{layer * INTRO_LAYERS}{face}</div>'
             f'<div class="intro-word">{letters}</div><p class="intro-tag">Digital forensics and incident response</p></div>'
             f'<div class="intro-sweep"></div></div>'

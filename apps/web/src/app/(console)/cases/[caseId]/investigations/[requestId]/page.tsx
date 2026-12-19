@@ -263,7 +263,7 @@ export default function InvestigationWorkspace() {
   const me = useMe();
   const toast = useToast();
   const q = useApi<EngineRequest>(`/engine/requests/${requestId}`, undefined, { poll: (d) => isActive(d?.status), intervalMs: 2000 });
-  const [tab, setTab] = useState<Tab>("tasks");
+  const [tab, setTab] = useState<Tab>("team");
   const [taskId, setTaskId] = useState<string | null>(null);
   const [plan, setPlan] = useState<InvestigationPlan | null>(null);
   const wasActive = useMemo(() => ({ v: false }), []);
@@ -284,7 +284,6 @@ export default function InvestigationWorkspace() {
       wasActive.v = false;
       requests.reload();
       toast(q.data.status === "completed" ? "ok" : "error", `Investigation ${q.data.status}`);
-      if (q.data.status === "completed" && (q.data.result?.findings.length || 0) > 0) setTab("findings");
     }
   }, [q.data, requests, toast, wasActive]);
 

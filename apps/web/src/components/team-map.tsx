@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { OperationsRoom } from "./operations-room";
 import { Card, StatusBadge } from "@/components/ui";
 import { taskDepths } from "@/lib/engine";
 import { capLabel } from "@/lib/format";
@@ -79,6 +80,7 @@ export function TeamMap({
   const byName = new Map(nodes.map((n) => [n.t.node, n]));
   return (
     <div className="stack">
+      {team.length>0 && <OperationsRoom tasks={tasks} onPick={onPick}/>}
       <Card
         title="Agent activity"
         hint="Rotate the dependency graph or select a task to trace its inputs. The graph uses recorded task states."
@@ -109,17 +111,6 @@ export function TeamMap({
           role="group"
           aria-label="Interactive investigation dependencies"
         >
-          <defs>
-            <pattern
-              id="team-dots"
-              width="20"
-              height="20"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle cx="10" cy="10" r="1" fill="var(--border-strong)" />
-            </pattern>
-          </defs>
-          <rect width="800" height="430" fill="url(#team-dots)" />
           {nodes.flatMap((b) =>
             b.t.depends_on.map((key) => {
               const a = byName.get(key);

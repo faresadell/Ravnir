@@ -123,7 +123,7 @@ rate limited per endpoint (`ARGUS_RATE_AGENT_PER_MIN`, default 600).
 | GET | `/v1/cases/{case_id}/members` | Bearer | List case members | - |
 | POST | `/v1/cases/{case_id}/members` | Bearer | Grant case access (creator or admin) | rate:sensitive |
 | DELETE | `/v1/cases/{case_id}/members/{subject_id}` | Bearer | Revoke case access (creator or admin) | rate:sensitive |
-| POST | `/v1/cases/{case_id}/evidence` | Bearer | Ingest evidence: raw bytes as application/octet-stream (streamed, size-capped, hashed) | rate:sensitive, pre-check before body, octet-stream upload |
+| POST | `/v1/cases/{case_id}/evidence` | Bearer | Ingest evidence as application/octet-stream. Optional triage=full requires ENGINE_SUBMIT and adds triage_status and triage_request_id to the 201 response. Check status separately from acquisition | rate:sensitive, pre-check before body, octet-stream upload |
 | GET | `/v1/cases/{case_id}/evidence` | Bearer | List evidence of a case | - |
 | GET | `/v1/evidence/{evidence_id}` | Bearer | Evidence metadata and hashes | - |
 | POST | `/v1/evidence/{evidence_id}/verify` | Bearer | Re-hash the stored evidence and record the result (quarantines on mismatch) | rate:sensitive |
