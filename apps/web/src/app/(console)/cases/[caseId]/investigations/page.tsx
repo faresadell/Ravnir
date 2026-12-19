@@ -1,6 +1,6 @@
 "use client";
 
-import { DirectorFields, directorOptions } from "@/components/director";
+import { DirectorFields, directorOptions, PlanPreview, type Preview } from "@/components/director";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -19,6 +19,7 @@ function Launch() {
   const router = useRouter();
   const toast = useToast();
   const [selected, setSelected] = useState<string[]>([]);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [direct, setDirect] = useState(false);
   const [preserve, setPreserve] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,11 +33,17 @@ function Launch() {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selected.length) return;
+    if (busy || !selected.length) return;
+    setPreview(null);
     setBusy(true);
     setError(null);
     try {
-      const inv = await api.post<EngineInvestigation>(`/cases/${caseId}/engine/${direct ? "director" : "investigations"}`, { ...(direct ? directorOptions(e.currentTarget) : {}), evidence_ids: selected, preserve_recovered_files: preserve });
+      const body = { ...(direct ? directorOptions(e.currentTarget) : {}), evidence_ids: selected, preserve_recovered_files: preserve };
+      if (direct && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "preview") {
+        setPreview(await api.post<Preview>(`/cases/${caseId}/engine/director/preview`, body));
+        return;
+      }
+      const inv = await api.post<EngineInvestigation>(`/cases/${caseId}/engine/${direct ? "director" : "investigations"}`, body);
       try {
         sessionStorage.setItem(`argus-plan-${inv.id}`, JSON.stringify(inv.plan));
       } catch {
@@ -64,7 +71,8 @@ function Launch() {
 
   return (
     <Card title="Start an investigation" hint={`Select 1–${MAX_ITEMS} items. Each is verified, classified by content and routed to the matching specialists; items are then correlated.`}>
-      <form onSubmit={submit} className="stack">
+      <form onSubmit={submit} onChange={() => { setPreview(null); setError(null); }}>
+        <fieldset className="stack" disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <div className="stack-sm">
           {items.map((e) => {
             const disabled = e.state !== "available" || (!selected.includes(e.id) && selected.length >= MAX_ITEMS);
@@ -86,13 +94,16 @@ function Launch() {
         <label className="checkbox"><input type="checkbox" checked={direct} onChange={e=>setDirect(e.target.checked)} />Use Director goals and budgets</label>
         {direct && <DirectorFields />}
         {usable.length === 0 && <Notice tone="warn">Every item of this case is quarantined; nothing can be analysed.</Notice>}
+        {preview && <PlanPreview plan={preview} />}
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="row">
+          {direct && <button type="submit" value="preview" className="btn" disabled={busy || !selected.length}>Preview plan</button>}
           <button className="btn btn-primary" disabled={busy || !selected.length}>
             {busy ? <span className="spinner" /> : <Play size={15} />} Run investigation
           </button>
           <span className="small faint">{selected.length}/{MAX_ITEMS} selected. Suspicious files are parsed, never executed.</span>
         </div>
+        </fieldset>
       </form>
     </Card>
   );

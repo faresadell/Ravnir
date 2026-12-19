@@ -43,6 +43,24 @@ class DirectorApi(ApiTestCase):
         self.assertGreater(check["checked"], 0)
         self.assertEqual(check["verdict"], "passed", check["problems"])
 
+    def test_preview_is_case_scoped_and_never_queues(self):
+        base = f"/v1/cases/{self.case}/engine"
+        path = base + "/director/preview"
+        body = {"evidence_ids": [self.ev], "objective": "Linux authentication", "budget": {"max_attempts": 3}}
+        r = self.call("POST", path, "alice", json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+        preview = r.json()
+        self.assertEqual(preview["goal"], "linux_triage")
+        self.assertTrue(preview["tasks"])
+        self.assertTrue(all(t["agents"] for t in preview["tasks"]))
+        self.assertEqual(self.call("POST", path, "alice", json=dict(body, budget={"max_tasks": 1})).status_code, 422)
+        self.assertIn(self.call("POST", path, "bob", json=body).status_code, (403, 404))
+        self.assertEqual(self.call("GET", base + "/requests", "alice").json(), [])
+        actual = self.submit(**{k: v for k, v in body.items() if k != "evidence_ids"}).json()
+        self.assertEqual({t["node"] for t in actual["tasks"]}, {t["node"] for t in preview["tasks"]})
+        self.assertEqual(actual["plan"]["director"]["budget"]["worst_case_serial_seconds"], preview["seconds"])
+        self.assertEqual(preview["seconds"], sum(t["timeout_s"] * t["max_attempts"] for t in actual["tasks"]))
+
     def test_goals_are_listed(self):
         r = self.call("GET", "/v1/engine/director/goals", "alice")
         self.assertEqual(r.status_code, 200, r.text)

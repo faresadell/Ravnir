@@ -139,13 +139,15 @@ def direct(evidence_ids: list, *, agents: AgentRegistry, tools: ToolRegistry, go
     worst = 0.0
     described: list = []
     for t in kept:
-        cap_t = max((c.timeout_s for a in agents.discover(t["capability"]) for c in [a.spec.capability(t["capability"])] if c), default=60.0)
+        specs = [a.spec.capability(t["capability"]) for a in agents.discover(t["capability"])]
+        cap_t = min(MAX_TASK_TIMEOUT_HARD_CAP_S, max((c.timeout_s for c in specs if c), default=60.0))
+        attempts = min(MAX_ATTEMPTS_HARD_CAP, max((c.max_attempts for c in specs if c), default=1))
         limit = min(cap_t, b["max_task_timeout_s"]) if b["max_task_timeout_s"] else cap_t
         if b["max_task_timeout_s"]:
             t["timeout_s"] = float(limit)
         if b["max_attempts"]:
             t["max_attempts"] = int(b["max_attempts"])
-        worst += limit * (b["max_attempts"] or 1)
+        worst += limit * min(attempts, b["max_attempts"] or attempts)
         described.append({"node": t["node"], "capability": t["capability"],
                           "why": "always runs: integrity and classification come first" if t["capability"] in BASE else f"needed by the goal '{title}'"})
     if b["max_total_runtime_s"] and worst > b["max_total_runtime_s"]:

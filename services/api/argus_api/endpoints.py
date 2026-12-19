@@ -901,6 +901,12 @@ def h_director_goals(c: Ctx):
     return [S.DirectorGoalOut.model_validate(g).model_dump(mode="json") for g in c.svc.director_goals(c.principal)]
 
 
+def h_director_preview(c: Ctx):
+    options = c.body.model_dump(exclude_none=True)
+    options["preserve_recovered"] = options.pop("preserve_recovered_files")
+    return _one(S.DirectorPreviewOut, c.svc.preview_director(c.principal, c.params["case_id"], **options))
+
+
 def h_director(c: Ctx):
     budget = c.body.budget.model_dump(exclude_none=True) if c.body.budget else None
     return S.EngineInvestigationOut.model_validate(c.svc.submit_director(c.principal, c.params["case_id"], list(c.body.evidence_ids), goal=c.body.goal,
@@ -910,6 +916,12 @@ def h_director(c: Ctx):
 
 def h_engine_verify(c: Ctx):
     return S.VerificationOut.model_validate(c.svc.engine_verify(c.principal, c.params["request_id"])).model_dump(mode="json")
+
+
+def h_case_assistant(c: Ctx):
+    from .local_chat import LocalChat, configured_model
+    result = c.svc.case_assistant(c.principal, c.params["case_id"], provider=LocalChat(configured_model()), **c.body.model_dump())
+    return S.AssistantOut.model_validate(result).model_dump(mode="json")
 
 
 def h_engine_advise(c: Ctx):
@@ -1277,6 +1289,13 @@ ENDPOINTS: list[Endpoint] = [
       precheck=(P.ENGINE_SUBMIT, "case", "case_id")),
     E("GET", "/v1/engine/director/goals", "director_goals", "Goals the rule-based Director can plan (no model is used)", "engine",
       h_director_goals, response=S.DirectorGoalOut, is_list=True),
+    E("POST", "/v1/cases/{case_id}/engine/assistant", "case_assistant",
+      "Search recent case results and optionally request a local goal suggestion", "engine",
+      h_case_assistant, body=S.AssistantIn, response=S.AssistantOut, rate="sensitive",
+      precheck=(P.ENGINE_READ, "case", "case_id")),
+    E("POST", "/v1/cases/{case_id}/engine/director/preview", "director_preview",
+      "Validate a Director plan without creating a request", "engine", h_director_preview, body=S.DirectorIn,
+      response=S.DirectorPreviewOut, rate="sensitive", precheck=(P.ENGINE_SUBMIT, "case", "case_id")),
     E("POST", "/v1/cases/{case_id}/engine/director", "director_submit",
       "State a goal (an id, or a sentence mapped to one by keyword rules) and submit the budgeted task graph the Director plans for it. Rule-based: no model, "
       "no tool is run here, and a plan that does not fit the budget is refused", "engine",

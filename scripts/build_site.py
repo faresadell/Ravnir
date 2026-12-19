@@ -165,7 +165,7 @@ PRODUCTS = {
              "Choose full triage on upload or set a goal and a task budget. The rule-based Director routes work to specialists. "
              "Review skipped checks separately from failures. The Verifier blocks reports with unsupported findings, and the Advisor "
              "suggests next steps for you to review. Analysis tools run without network access on copies "
-             "they cannot write back to.", "04-investigation.jpg")],
+             "they cannot write back to. Open Assistant inside the case to search recent results and follow each match to its source.", "04-investigation.jpg")],
         "features_title": "From detections to a signed report",
         "features": [
             ("Detections", "Know what matched and why",
@@ -640,9 +640,13 @@ class Site:
             (["hello", "hi", "hey", "good morning", "اهلا", "أهلا", "مرحبا", "السلام", "هاي", "ازيك", "صباح"],
              f"Hello. Ask me about {p}: pricing, the free trial, installation, how evidence is protected, or what it cannot do yet.",
              f"أهلًا بك. اسألني عن {p}: الأسعار، التجربة المجانية، التثبيت، حماية الأدلة، أو ما لا يستطيع فعله حتى الآن.", ""),
+            (["case assistant", "search case", "investigation assistant", "مساعد القضية", "مساعد التحقيق", "البحث في القضية"],
+             "In the console, open a case and choose Assistant. Search the latest ten requests for findings, observations, hypotheses, correlations and timeline events. Each match links to its investigation. Keep case details out of this public chat.",
+             "من الكونسول افتح القضية واختر Assistant. ابحث في آخر عشرة طلبات عن النتائج والملاحظات والفرضيات والروابط وأحداث الخط الزمني. كل نتيجة مرتبطة بالتحقيق الأصلي. لا تكتب تفاصيل القضية في محادثة الموقع العام.",
+             "investigation.html"),
             (["who are you", "assistant", "bot", "ai", "language", "languages", "مين انت", "مساعد", "ذكاء", "لغة", "لغات", "عربي"],
-             "I am the Ravnir site assistant. I answer from this website's verified text, in English and Arabic, typed or spoken. Your questions are not sent to us; spoken input uses your browser's speech service.",
-             "أنا مساعد موقع Ravnir. أجيب من النصوص الموثقة في هذا الموقع، بالعربية والإنجليزية، كتابةً أو صوتًا. أسئلتك لا تُرسل إلينا، والإدخال الصوتي يستخدم خدمة الكلام في متصفحك.", ""),
+             "I am the Ravnir site assistant. I answer from this website's verified text, in English and Arabic, typed or spoken. Keep case details out of this public chat. Voice input uses your browser's speech service.",
+             "أنا مساعد موقع Ravnir. أجيب من النصوص الموثقة في هذا الموقع، بالعربية والإنجليزية، كتابةً أو صوتًا. لا تشارك تفاصيل القضايا هنا. الإدخال الصوتي يستخدم خدمة الكلام في متصفحك.", ""),
         ]
         return {"product": p, "remote": bool(self.cfg.get("ask_remote")), "entries": [{"k": k, "en": en, "ar": ar, "link": link} for k, en, ar, link in E],
                 "fallback": {"en": f"I can only answer from this website. Try asking about pricing, the free trial, installation, evidence protection or the current limits, or contact us.",

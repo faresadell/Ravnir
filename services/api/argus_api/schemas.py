@@ -661,6 +661,24 @@ class DirectorIn(In):
 REQUEST_MODELS.append(DirectorIn)
 
 
+class PreviewTaskOut(Out):
+    node: str
+    capability: str
+    depends_on: list[str]
+    agents: list[str]
+    timeout_s: float
+    attempts: int
+
+
+class DirectorPreviewOut(Out):
+    goal: str
+    title: str
+    rule: str
+    seconds: float
+    tasks: list[PreviewTaskOut]
+    unavailable: list[str]
+
+
 class DirectorGoalOut(Out):
     id: str
     title: str
@@ -677,6 +695,42 @@ class DirectorProgressOut(Out):
     counts: dict[str, int]
     skipped: list[str]
     failed: list[dict[str, Any]]
+
+
+class AssistantIn(In):
+    view: Literal["all", "findings", "timeline", "observations", "correlations", "hypotheses"] = "all"
+    query: str = Field(default="", max_length=160)
+    consent_model: str = Field(default="", max_length=96)
+
+
+REQUEST_MODELS.append(AssistantIn)
+
+
+class AssistantHitOut(Out):
+    request_id: str
+    record_id: str
+    group: str
+    title: str
+    detail: str
+    severity: Optional[str]
+    agent: Optional[str]
+
+
+class GoalSuggestionOut(Out):
+    goal: str
+    title: str
+    request_id: str
+    record_id: str
+
+
+class AssistantOut(Out):
+    matches: int
+    runs: int
+    older_requests: bool
+    hits: list[AssistantHitOut]
+    local_model: str
+    model_status: Literal["off", "suggested", "unavailable"]
+    suggestion: Optional[GoalSuggestionOut]
 
 
 class AdviceOut(Out):

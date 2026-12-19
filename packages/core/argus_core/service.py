@@ -1163,10 +1163,9 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
         from .engine.director import progress
         return progress(self._engine_request_view(request_id))
 
-    @requires(Permission.ENGINE_SUBMIT, "case", "case_id")
-    def submit_engine_request(self, principal: Principal, case_id: str, request: dict) -> dict:
+    def _validated_engine_plan(self, principal, case_id, request, registries=None):
         from .engine.orchestrator import plan
-        agents, tools = self.engine_registries()
+        agents, tools = registries or self.engine_registries()
         try:
             params, tasks = plan(request, case_id=case_id, requester_permissions=self._engine_requester_permissions(principal), agents=agents, tools=tools)
         except ValidationError:
@@ -1181,6 +1180,28 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
                 self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "engine_request_rejected", "case", case_id,
                                                     {"reason": "evidence_not_in_case"}))
                 raise ValidationError("evidence not found in this case")
+        return params, tasks
+
+    @requires(Permission.ENGINE_SUBMIT, "case", "case_id")
+    def preview_director(self, principal: Principal, case_id: str, evidence_ids: list, goal=None, objective=None,
+                         budget=None, preserve_recovered=False) -> dict:
+        """Validate the candidate graph without creating a request or reserving a runner."""
+        from .engine.director import direct
+        agents, tools = self.engine_registries()
+        request, plan = direct(evidence_ids, agents=agents, tools=tools, goal=goal, objective=objective,
+                               budget=budget, preserve_recovered=preserve_recovered)
+        _, tasks = self._validated_engine_plan(principal, case_id, request, (agents, tools))
+        director = plan["director"]
+        rows = [{"node": t["node"], "capability": t["capability"], "depends_on": t["spec"]["depends_on"],
+                 "agents": [a.spec.id for a in agents.discover(t["capability"])],
+                 "timeout_s": t["timeout_s"], "attempts": t["max_attempts"]} for t in tasks]
+        return {"goal": director["goal"], "title": director["goal_title"], "rule": director["selection"]["rule"],
+                "seconds": sum(t["timeout_s"] * t["attempts"] for t in rows), "tasks": rows,
+                "unavailable": [u["capability"] for u in plan["unplanned"]]}
+
+    @requires(Permission.ENGINE_SUBMIT, "case", "case_id")
+    def submit_engine_request(self, principal: Principal, case_id: str, request: dict) -> dict:
+        params, tasks = self._validated_engine_plan(principal, case_id, request)
         rid = str(uuid.uuid4())
         self._anchor(self.repo.create_engine_request(request_id=rid, case_id=case_id, requested_by=principal.actor_id, at=self.clock(),
                                                      params=params, tasks=tasks, max_pending=self.max_pending_engine))
@@ -1200,6 +1221,31 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
     @requires(Permission.ENGINE_READ, "engine_request", "request_id")
     def get_engine_request(self, principal: Principal, request_id: str) -> dict:
         return self._engine_request_view(request_id)
+
+    @requires(Permission.ENGINE_READ, "case", "case_id")
+    def case_assistant(self, principal: Principal, case_id: str, *, view: str = "all", query: str = "", consent_model: str = "",
+                       provider=None) -> dict:
+        from .engine import assistant as A
+        if view not in A.VIEWS or not isinstance(query, str) or len(query) > 160 or not isinstance(consent_model, str):
+            raise ValidationError("invalid assistant search")
+        owner = self.repo.get_case(case_id).created_by == principal.actor_id
+        model = provider.model if owner and provider else ""
+        if consent_model:
+            if not owner:
+                self._deny(principal, Permission.ENGINE_READ, "case", case_id, "not_case_owner")
+            if model != consent_model:
+                raise ValidationError("local model disabled or changed, refresh the search")
+        out = A.retrieve(self.repo.list_engine_requests(case_id, A.WINDOW + 1), view, query)
+        out.update(local_model=model, suggestion=None, model_status="off")
+        if consent_model and out["hits"]:
+            self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "assistant_model_consent", "case", case_id,
+                                                {"provider": "loopback", "model": model, "records": len(out["hits"])}))
+            agents = {a["id"] for a in self.engine_list_agents(principal)}
+            out["suggestion"] = A.suggest(out["hits"], provider, agents)
+            out["model_status"] = "suggested" if out["suggestion"] else "unavailable"
+        self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "case_assistant_read", "case", case_id,
+                                            {"view": view, "matches": out["matches"], "model_status": out["model_status"]}))
+        return out
 
     @requires(Permission.ENGINE_READ, "case", "case_id")
     def list_engine_requests(self, principal: Principal, case_id: str, limit: int = 50) -> list:

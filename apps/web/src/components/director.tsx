@@ -1,4 +1,5 @@
 "use client";
+import { ForensicHandoff } from "@/components/forensic-handoff";
 import { useState } from "react";
 import { Async, Card, Notice } from "@/components/ui";
 import { useApi } from "@/lib/api";
@@ -137,6 +138,7 @@ export function Review({ req }: { req: EngineRequest }) {
     : [];
   return (
     <div className="stack">
+      <ForensicHandoff req={req} />
       <Card title="Verifier">
         <Async q={verification}>
           {(v) => (
@@ -225,5 +227,75 @@ export function Review({ req }: { req: EngineRequest }) {
         ))}
       </Card>
     </div>
+  );
+}
+
+export type Preview = {
+  title: string;
+  rule: string;
+  seconds: number;
+  unavailable: string[];
+  tasks: {
+    node: string;
+    capability: string;
+    agents: string[];
+    depends_on: string[];
+    timeout_s: number;
+    attempts: number;
+  }[];
+};
+
+export function PlanPreview({ plan }: { plan: Preview }) {
+  const specialists = new Set(plan.tasks.flatMap((t) => t.agents));
+  return (
+    <Card title={"Plan preview · " + plan.title} hint={plan.rule}>
+      <div className="stack-sm">
+        <strong>
+          {plan.tasks.length} tasks · {specialists.size} eligible specialists ·{" "}
+          {plan.seconds}s serial time limit
+        </strong>
+        <p className="small muted">
+          Nothing queued. Conditional tasks depend on the evidence type. The
+          runner assigns agents at execution time.
+        </p>
+        <div className="table-wrap">
+          <table className="table" aria-label="Planned specialist work">
+            <thead>
+              <tr>
+                <th>Task</th>
+                <th>Eligible specialists</th>
+                <th>Depends on</th>
+                <th>Limits</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.tasks.map((t) => (
+                <tr key={t.node}>
+                  <td>
+                    {t.capability}
+                    <div className="small muted">{t.node}</div>
+                  </td>
+                  <td>{t.agents.join(", ")}</td>
+                  <td>{t.depends_on.join(", ") || "—"}</td>
+                  <td>
+                    {t.attempts} × {t.timeout_s}s
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!!plan.unavailable.length && (
+          <details>
+            <summary>
+              Unavailable on this server ({plan.unavailable.length})
+            </summary>
+            {plan.unavailable.map((c) => (
+              <div key={c}>{c}</div>
+            ))}
+          </details>
+        )}
+      </div>
+    </Card>
   );
 }

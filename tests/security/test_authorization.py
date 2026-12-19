@@ -73,6 +73,7 @@ OPS = {
         p, t.case.id, {"tasks": [{"node": "d", "capability": "evidence.describe", "inputs": {"evidence_id": t.rec.id}}], "evidence_ids": [t.rec.id]})),
     "submit_investigation": (Permission.ENGINE_SUBMIT, lambda t, p: t.svc.submit_investigation(p, t.case.id, [t.rec.id])),
     "get_engine_request": (Permission.ENGINE_READ, lambda t, p: t.svc.get_engine_request(p, t.ereq["id"])),
+    "case_assistant": (Permission.ENGINE_READ, lambda t, p: t.svc.case_assistant(p, t.case.id)),
     "list_engine_requests": (Permission.ENGINE_READ, lambda t, p: t.svc.list_engine_requests(p, t.case.id)),
     "review_engine_finding": (Permission.FINDING_REVIEW, lambda t, p: t.svc.review_engine_finding(p, t.ereq["id"], "0" * 24, "confirmed")),
     "engine_finding_reviews": (Permission.ENGINE_READ, lambda t, p: t.svc.engine_finding_reviews(p, t.ereq["id"])),
@@ -81,6 +82,7 @@ OPS = {
     "engine_advise": (Permission.ENGINE_READ, lambda t, p: t.svc.engine_advise(p, t.ereq["id"])),
     "director_goals": (Permission.ENGINE_READ, lambda t, p: t.svc.director_goals(p)),
     "director_progress": (Permission.ENGINE_READ, lambda t, p: t.svc.director_progress(p, t.ereq["id"])),
+    "preview_director": (Permission.ENGINE_SUBMIT, lambda t, p: t.svc.preview_director(p, t.case.id, [t.rec.id])),
     "submit_director": (Permission.ENGINE_SUBMIT, lambda t, p: t.svc.submit_director(p, t.case.id, [t.rec.id], goal="full_triage")),
     "get_engine_task": (Permission.ENGINE_READ, lambda t, p: t.svc.get_engine_task(p, t.ereq["tasks"][0]["id"])),
     "engine_run_pending": (Permission.ENGINE_SUBMIT, lambda t, p: t.svc.engine_run_pending(p, 1)),
@@ -187,8 +189,8 @@ EXPECTED = {
                  "whoami", "request_graph", "graph_request_status", "list_graph_runs", "list_artifacts", "get_artifact",
                  "artifact_provenance", "graph_freshness", "get_memberships", "list_entities", "get_entity", "list_relationships", "get_relationship", "graph_timeline",
                  "engine_list_agents", "engine_list_tools", "engine_tool_status", "submit_engine_request", "submit_investigation", "get_engine_request",
-                 "director_goals", "director_progress", "submit_director", "engine_verify", "engine_advise",
-                 "list_engine_requests", "engine_report", "review_engine_finding", "engine_finding_reviews", "get_engine_task", "cancel_engine_request", "engine_run_pending", "engine_serve",
+                 "director_goals", "director_progress", "preview_director", "submit_director", "engine_verify", "engine_advise",
+                 "case_assistant", "list_engine_requests", "engine_report", "review_engine_finding", "engine_finding_reviews", "get_engine_task", "cancel_engine_request", "engine_run_pending", "engine_serve",
                  "list_case_states", "get_case_state", "update_case", "case_activity", "dashboard", "license_status",
                  "list_playbooks", "list_my_incidents", "list_case_incidents", "get_incident", "incident_timeline", "incident_report",
                  "create_incident", "update_incident", "apply_playbook", "add_incident_task", "add_lesson", "update_incident_task",
@@ -430,8 +432,8 @@ if __name__ == "__main__":
 # case-scoped one is still refused because a service account is never a case member (granting it access is refused).
 EXPECTED_SERVICE = {"cancel_engine_request", "change_password", "engine_finding_reviews", "engine_list_agents", "engine_list_tools",
                     "engine_report", "engine_run_pending", "engine_serve", "engine_tool_status", "get_engine_request", "get_engine_task",
-                    "license_status", "list_engine_requests", "logout", "mfa_activate", "mfa_disable", "mfa_enroll", "mfa_status",
-                    "submit_engine_request", "submit_investigation", "submit_director", "director_goals", "director_progress", "engine_verify", "engine_advise", "whoami"}
+                    "license_status", "case_assistant", "list_engine_requests", "logout", "mfa_activate", "mfa_disable", "mfa_enroll", "mfa_status",
+                    "submit_engine_request", "submit_investigation", "preview_director", "submit_director", "director_goals", "director_progress", "engine_verify", "engine_advise", "whoami"}
 
 
 class ServiceRole(AuthzBase):
@@ -459,6 +461,6 @@ class ServiceRole(AuthzBase):
 
     def test_no_case_work_even_with_engine_submit(self):
         for op in ("submit_engine_request", "submit_investigation", "cancel_engine_request", "get_engine_request", "get_engine_task",
-                   "list_engine_requests", "engine_report", "engine_finding_reviews"):
+                   "case_assistant", "list_engine_requests", "engine_report", "engine_finding_reviews"):
             with self.subTest(op=op), self.assertRaises(AuthorizationError):
                 OPS[op][1](self, self.svcacct)

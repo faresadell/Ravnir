@@ -21,12 +21,15 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [source, setSource] = useState("");
+  const [exportType, setExportType] = useState("");
   const [declared, setDeclared] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
 
+  const note = exportType ? `Autopsy ${exportType} export | ${source.trim()}` : source.trim();
+  const invalidSource = note.length > 1000 || (!!exportType && !source.trim());
   const sha = declared.trim().toLowerCase();
   const shaInvalid = sha !== "" && !/^[0-9a-f]{64}$/.test(sha);
 
@@ -39,10 +42,10 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!file || shaInvalid) return;
+    if (!file || shaInvalid || invalidSource) return;
     setError(null);
     setProgress(0);
-    const up = uploadEvidence(caseId, file, { source_description: source.trim() || undefined, declared_sha256: sha || undefined }, setProgress);
+    const up = uploadEvidence(caseId, file, { source_description: note || undefined, declared_sha256: sha || undefined }, setProgress);
     abortRef.current = up.abort;
     try {
       const ev = (await up.promise) as Evidence;
@@ -50,6 +53,7 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
       setFile(null);
       setSource("");
       setDeclared("");
+      setExportType("");
       if (input.current) input.current.value = "";
       if (auto) {
         setPlanning(true);
@@ -117,8 +121,15 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
         </div>
         <div className="grid grid-2">
           <div className="field">
-            <label htmlFor="ev-source">Source / acquisition note</label>
-            <input id="ev-source" className="input" value={source} maxLength={1000} onChange={(e) => setSource(e.target.value)} placeholder="e.g. srv01 /var/log/auth.log, imaged by J. Doe" />
+            <label htmlFor="ev-origin">Evidence origin</label>
+            <select id="ev-origin" className="input" disabled={progress !== null} value={exportType} onChange={e => setExportType(e.target.value)}>
+              <option value="">Standard upload</option>
+              <option value="CSV">Autopsy CSV export</option>
+              <option value="body file">Autopsy body file export</option>
+            </select>
+            {exportType && <p className="help">Stored as a new hashed evidence item. Enter the source case and export details. Rows are not imported as findings.</p>}
+            <label htmlFor="ev-source">Source / acquisition note{exportType && " (required)"}</label>
+            <input id="ev-source" required={!!exportType} className="input" value={source} maxLength={1000} onChange={(e) => setSource(e.target.value)} placeholder="e.g. srv01 /var/log/auth.log, imaged by J. Doe" />
           </div>
           <div className="field">
             <label htmlFor="ev-sha">Declared SHA-256 (optional)</label>
@@ -138,9 +149,10 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
             </div>
           </div>
         )}
+        {note.length > 1000 && <Notice tone="warn">Shorten the acquisition note by {note.length - 1000} characters.</Notice>}
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="row">
-          <button className="btn btn-primary" disabled={!file || shaInvalid || progress !== null}>
+          <button className="btn btn-primary" disabled={!file || shaInvalid || invalidSource || progress !== null}>
             <ShieldCheck size={15} /> Ingest evidence
           </button>
           {progress !== null && !planning && (

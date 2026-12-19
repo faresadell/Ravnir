@@ -30,7 +30,9 @@ document review, memory review (needs an operator-installed Volatility 3), brows
 On Evidence, select **Start full triage after upload** before ingesting a file. Keep the page open until the investigation opens.
 Upload and submission are separate requests. If submission fails, check the case history and select the saved item under Investigations.
 On Investigations, select one to three available items and enable **Use Director goals and budgets**. Choose a goal or enter an objective.
-A rejected plan queues nothing. Adjust the limits and submit again. The matched goal appears after submission in the same browser tab.
+A rejected plan queues nothing. Adjust the limits and submit again. Choose **Preview plan** to see the matched goal and keyword rule, eligible agents, task dependencies and effective limits.
+The preview endpoint POST /v1/cases/{case_id}/engine/director/preview accepts the same body as submission. It checks evidence
+scope and task grants without reserving a runner. Edits clear the preview. Submission replans against current availability.
 The task view polls the request and separates conditional skips from failures.
 
 On a finished investigation, **Verifier & Advisor** shows report checks, suggested actions and an offline indicator download.
@@ -38,6 +40,6 @@ Search matches text in the current result only. The first 30 matches include rec
 Use the existing workflows and approvals to act on proposals. Under Tools, open **Agent reference** to inspect a registered specialist.
 
 ## Open work
-- A read-only goal preview before submission and a case-wide assistant remain open.
+- See [Case assistant](ASSISTANT.md) for search limits and optional local goal suggestions.
 - The optional model layer (A5 to A7): suggestions would be validated by this same planner, and any narrative would be labelled AI-drafted.
 - Goal templates are rules, not learning. Adding a goal is a code change with a test.
