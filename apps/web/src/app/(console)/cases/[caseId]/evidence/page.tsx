@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import {inspectExport} from "@/lib/autopsy";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { FileUp, HardDrive, ShieldCheck, Upload, X } from "lucide-react";
 import { useCase } from "@/components/case-context";
 import { Async, Card, Empty, Hash, Notice, StatusBadge, Time, errText, useToast } from "@/components/ui";
@@ -22,6 +23,15 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
   const [file, setFile] = useState<File | null>(null);
   const [source, setSource] = useState("");
   const [exportType, setExportType] = useState("");
+  const [check, setCheck] = useState("");
+  useEffect(() => {
+    let current = true;
+    setCheck("");
+    if (file && exportType) void inspectExport(file, exportType).then(summary => {
+      if (current) setCheck(summary);
+    });
+    return () => { current = false; };
+  }, [file, exportType]);
   const [declared, setDeclared] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [over, setOver] = useState(false);
@@ -128,6 +138,7 @@ function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => v
               <option value="body file">Autopsy body file export</option>
             </select>
             {exportType && <p className="help">Stored as a new hashed evidence item. Enter the source case and export details. Rows are not imported as findings.</p>}
+            {file && exportType && <p role="status" className="help">{check || "Checking structure…"} Advisory only. Original bytes are preserved.</p>}
             <label htmlFor="ev-source">Source / acquisition note{exportType && " (required)"}</label>
             <input id="ev-source" required={!!exportType} className="input" value={source} maxLength={1000} onChange={(e) => setSource(e.target.value)} placeholder="e.g. srv01 /var/log/auth.log, imaged by J. Doe" />
           </div>

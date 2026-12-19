@@ -194,9 +194,9 @@ Each phase ends with tests that ran, docs, a ledger update and a push.
 | A4 | Tools catalogue page with icons, versions, licences, install state | web e2e; page shows only detected tools |
 | A5 | Local and hosted adapters with encrypted settings, per-call consent and audit. Mock tests only. See [Assistant](ASSISTANT.md). Full target is an LLM provider layer (none / xai / openai-compatible / anthropic), admin settings, encrypted key, per-case opt-in, audit | unit tests with a fake provider; security tests: no call without opt-in, no raw evidence sent, keys never returned by the API |
 | A6 | Recent and selected requests, coverage and hunt searches with citations. Target is an assistant panel grounded in case data, with citations; prompt-injection tests | evaluation set passes: every answer cites existing ids; injection strings in evidence do not change behaviour |
-| A7 | Partial goal suggestions, no execution. Target is a Director with LLM suggestions (validated by the planner) and AI-drafted narrative (labelled) | tests: invalid suggestions rejected; narrative stored as hypothesis with refs |
-| A8 | Partial JSON handoff and attributed uploads. Target includes TShark protocol summaries; "Open in Wireshark" export; Autopsy data-source export and report import | tests with synthetic PCAP and Autopsy-format exports; licence notes in LICENSE_MATRIX |
-| A9 | Dynamic specialist references at /tools/[agentId]. Remaining docs: one page per agent (what it does, tools, permissions, limits), user guide for Investigate and the assistant, admin guide for AI settings | docs reviewed; site claims only after the ledger rows are V |
+| A7 | Constrained review hypotheses stored with references. Link to fixed planner, no execution. Target is a Director with LLM suggestions (validated by the planner) and AI-drafted narrative (labelled) | tests: invalid suggestions rejected; narrative stored as hypothesis with refs |
+| A8 | JSON handoff, local classic PCAP slices, attributed uploads and text structure checks. Target includes TShark protocol summaries; "Open in Wireshark" export; Autopsy data-source export and report import | tests with synthetic PCAP and Autopsy-format exports; licence notes in LICENSE_MATRIX |
+| A9 | Dynamic specialist references at /tools/[agentId]. Runtime tool details, permissions, limits, Director and assistant guides including administration. Operator review pending | docs reviewed; site claims only after the ledger rows are V |
 
 ## 7. Decisions the owner must make
 

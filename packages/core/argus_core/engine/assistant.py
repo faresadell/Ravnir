@@ -77,6 +77,14 @@ def retrieve(requests, view, query, list_tasks=None):
     return dict(matches=count, runs=runs, older_requests=len(requests) > WINDOW, hits=hits)
 
 
+# A model selects review language, never supplies arbitrary text to the case or audit log.
+REVIEW = {
+    "corroborate": "Compare the cited record with an independent source before drawing a conclusion.",
+    "sequence": "Check the time and ordering against the case timeline, including events without a normalized timestamp.",
+    "coverage": "Check whether the relevant sources were collected and analysed before interpreting a missing result.",
+}
+
+
 def prompt(hits, agent_ids):
     # Project onto trusted categorical values only. Never serialize a result or the search phrase.
     rows = []
@@ -85,7 +93,8 @@ def prompt(hits, agent_ids):
         rows.append(dict(group=hit["group"], severity=level if level in ("critical", "high", "medium", "low") else "other",
                          specialist=hit["agent"] if hit["agent"] in agent_ids else "unknown"))
     return [{"role": "system", "content": "Choose one follow-up investigation goal and one supporting zero-based row index. "
-                 'Reply only with JSON {"goal":"goal_id","index":0}. Allowed goals: ' + ", ".join(GOALS)},
+                 'Reply only with JSON {"goal":"goal_id","index":0,"review":"corroborate"}. '
+                 "Select one review focus from corroborate, sequence or coverage. Allowed goals: " + ", ".join(GOALS)},
                 {"role": "user", "content": json.dumps(rows)}]
 
 
@@ -93,11 +102,15 @@ def suggest(hits, provider, agent_ids):
     messages = prompt(hits, agent_ids)
     try:
         result = json.loads(provider.complete(messages, max_tokens=64, temperature=0))
-        if not isinstance(result, dict) or set(result) != {"goal", "index"}:
+        if not isinstance(result, dict) or set(result) not in ({"goal", "index"}, {"goal", "index", "review"}):
             return None
         i, goal = result["index"], result["goal"]
         if type(i) is not int or not 0 <= i < len(hits) or goal not in GOALS:
             return None
-        return dict(goal=goal, title=GOALS[goal][0], request_id=hits[i]["request_id"], record_id=hits[i]["record_id"])
+        focus = result.get("review", "corroborate")
+        hit = hits[i]
+        narrative = f"{GOALS[goal][0]} may help assess this {hit['group'].replace('_', ' ')} record. {REVIEW[focus]}"
+        return dict(goal=goal, title=GOALS[goal][0], request_id=hit["request_id"], record_id=hit["record_id"],
+                    group=hit["group"], kind="ai_hypothesis", narrative=narrative)
     except (ValueError, TypeError, KeyError, IndexError, OSError, RecursionError):
         return None

@@ -21,7 +21,9 @@ type Answer = {
   provider: string;
   model: string;
   model_status: "off" | "suggested" | "unavailable";
-  suggestion: (Ref & { title: string; goal: string }) | null;
+  suggestion:
+    | (Ref & { title: string; goal: string; narrative: string; group: string })
+    | null;
 };
 const views = [
   ["all", "Investigation records"],
@@ -166,7 +168,7 @@ function SearchPanel({ caseId }: { caseId: string }) {
           {answer.model && answer.hits.length > 0 && (
             <Card
               title="Optional goal suggestion"
-              hint="One request only. Sends categories, severity bands and specialist IDs for up to 30 matching records. No evidence text, filenames or query. No actions run."
+              hint="One request only. Sends categories, severity bands and specialist IDs for up to 30 matching records. No evidence text, filenames or query. AI hypotheses and citations are saved in the case audit. No actions run."
             >
               {answer.provider !== "local" && (
                 <Notice tone="warn">
@@ -191,12 +193,13 @@ function SearchPanel({ caseId }: { caseId: string }) {
               )}
               {recommendation && (
                 <Notice tone="info">
-                  AI hypothesis · Consider {recommendation.title}. Review{" "}
+                  AI hypothesis · {recommendation.narrative} Review{" "}
                   <a
                     href={
                       "#hit-" +
                       answer.hits.findIndex(
                         (h) =>
+                          h.group === recommendation.group &&
                           h.record_id === recommendation.record_id &&
                           h.request_id === recommendation.request_id,
                       )
@@ -204,8 +207,15 @@ function SearchPanel({ caseId }: { caseId: string }) {
                   >
                     {recommendation.record_id}
                   </a>{" "}
-                  before choosing a goal in{" "}
-                  <Link href={base}>Investigations</Link>.
+                  then{" "}
+                  <Link
+                    href={
+                      base + "?goal=" + encodeURIComponent(recommendation.goal)
+                    }
+                  >
+                    review {recommendation.title} in the Director
+                  </Link>
+                  .
                 </Notice>
               )}
             </Card>

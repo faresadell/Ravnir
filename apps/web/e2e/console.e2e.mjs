@@ -49,7 +49,7 @@ function expect(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 async function shot(page, name) {
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, mask: [page.getByLabel("Recovery codes"), page.getByLabel("Authenticator key"), page.getByLabel("Authenticator setup QR code")] });
 }
 
 const launch = process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {};
@@ -368,7 +368,10 @@ try {
     });
 
     await step("launch an investigation over both items", async () => {
-      await page.goto(`${caseUrl}/investigations`);
+      await page.goto(`${caseUrl}/investigations?goal=network_review`);
+      await page.getByLabel("Investigation goal").waitFor();
+      expect((await page.getByLabel("Investigation goal").inputValue())==="network_review","linked goal was lost");
+      expect((await page.getByRole("button", {name:"Run investigation"}).isDisabled()),"link selected evidence");
       for (const f of ["synthetic-auth.log", "synthetic-capture.pcap"]) await page.getByRole("checkbox", { name: f }).check();
       await page.getByLabel("Use Director goals and budgets").check();
       await page.getByLabel("Investigation goal").selectOption("full_triage");
@@ -420,6 +423,28 @@ try {
       const manifest = JSON.parse(readFileSync(await handoff.path(), "utf8"));
       expect(manifest.source.filename === "synthetic-capture.pcap" && manifest.request_id === invUrl.split("/").pop(), "capture handoff scope");
       expect(/^[0-9a-f]{64}$/.test(manifest.source.sha256), "missing capture hash");
+      await page.getByText("Prepare a local Wireshark slice").click();
+      const copy = page.getByLabel("Local capture copy");
+      const numbers = page.getByLabel("Original frame numbers");
+      const prepare = page.getByRole("button", {name:"Verify and prepare slice"});
+      await copy.setInputFiles(path.join(EVIDENCE,"synthetic-auth.log"));
+      await numbers.fill("2");
+      await prepare.click();
+      await page.getByText(/SHA-256 mismatch/).waitFor();
+      const original = path.join(EVIDENCE,"synthetic-capture.pcap");
+      await copy.setInputFiles(original);
+      await numbers.fill("999");
+      await prepare.click();
+      await page.getByText(/Requested frame is absent/).waitFor();
+      await numbers.fill("3,2,2");
+      await prepare.click();
+      const [pcap] = await Promise.all([page.waitForEvent("download"),page.getByText("Download PCAP slice").click()]);
+      const bytes = readFileSync(await pcap.path());
+      const raw = readFileSync(original);
+      expect(bytes.equals(Buffer.concat([raw.subarray(0,24),raw.subarray(40+raw.readUInt32LE(32))])), "slice differs from original records");
+      const [index] = await Promise.all([page.waitForEvent("download"),page.getByText("Download slice manifest").click()]);
+      const sidecar=JSON.parse(readFileSync(await index.path(),"utf8"));
+      expect(sidecar.slice_sha256===createHash("sha256").update(bytes).digest("hex") && sidecar.frames[0].original===2 && sidecar.frames[1].slice===2,"slice attribution");
       await page.getByRole("button", { name: /Download IOC CSV/ }).waitFor();
     });
 
@@ -640,7 +665,10 @@ try {
       await page.getByRole("button", { name: "Add evidence" }).click();
       const buffer = Buffer.from("record,description\n1,synthetic export\n");
       await page.getByLabel("Evidence file").setInputFiles({ name: "autopsy.csv", mimeType: "text/csv", buffer });
+      await page.getByLabel("Evidence origin").selectOption("body file");
+      await page.getByText(/Unexpected body file structure at record 1/).waitFor();
       await page.getByLabel("Evidence origin").selectOption("CSV");
+      await page.getByText(/1 data row · 2 columns/).waitFor();
       const ingest = page.getByRole("button", { name: "Ingest evidence" });
       expect(await ingest.isDisabled(), "attribution required");
       await page.getByLabel(/Source \/ acquisition note/).fill("Fixture 01");
@@ -655,10 +683,21 @@ try {
       await page.goto(`${BASE}/tools`);
       await page.getByRole("link", { name: "Agent reference" }).first().click();
       await page.getByText("Granted permissions").waitFor();
+      await page.getByText("Authorized tools", {exact:true}).waitFor();
       await page.goto(`${BASE}/tools`);
       await page.getByRole("tab", { name: /Engine tools/ }).click();
       await page.getByRole("table").waitFor();
       await shot(page, "14-tools");
+      const registry = (await inPage(page, BASE+"/api/v1/engine/tools")).json;
+      const missing = registry.find(t=>["unavailable","missing_dependency","worker_unavailable"].includes(t.availability));
+      expect(missing, "test deployment needs a missing tool");
+      await page.getByLabel("Tool availability").selectOption(missing.availability);
+      await page.getByLabel("Search engine tools").fill(missing.id);
+      const row = page.getByRole("row").filter({has:page.getByText(missing.id,{exact:true})});
+      await row.getByText(missing.availability.replaceAll("_"," "),{exact:true}).waitFor();
+      expect(!(await row.getByText("available",{exact:true}).count()),"missing tool shown ready");
+      await page.getByLabel("Search engine tools").fill("absent-fixture-no-match");
+      await page.getByText("No tools match these filters.").waitFor();
     });
 
     await step("language picker: Arabic switches to RTL, French translates the navigation, English restores; light theme toggles", async () => {
@@ -723,11 +762,15 @@ try {
       await page.goto(`${BASE}/account`);
       await page.locator("#mfa-pw").fill(reviewerPw2);
       await page.getByRole("button", { name: "Set up an authenticator app" }).click();
+      const qr=page.getByRole("img",{name:"Authenticator setup QR code"});
+      await qr.waitFor();
+      expect(await qr.locator("path").count()>=2,"QR modules missing");
       const key = (await page.getByLabel("Authenticator key").textContent()).replace(/\s/g, "");
       expect(/^[A-Z2-7]{32}$/.test(key), "authenticator key format");
       await page.locator("#mfa-code").fill(totp(key));
       await page.getByRole("button", { name: "Turn on" }).click();
       const codes = (await page.getByLabel("Recovery codes").textContent()).trim().split("\n");
+      expect(await qr.count()===0,"enrollment secret still displayed");
       expect(codes.length === 10, `recovery codes: ${codes.length}`);
       await shot(page, "18-mfa-recovery-codes");
       await page.getByRole("button", { name: /I saved them/ }).click();

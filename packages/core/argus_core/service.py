@@ -1287,6 +1287,9 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
             client = adapter(config)
             out["suggestion"] = A.suggest(out["hits"], client, agents)
             metrics["usage"] = getattr(client, "usage", {})
+            if out["suggestion"]:
+                self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "assistant_hypothesis", "case", case_id,
+                                                    {**metrics, **out["suggestion"]}))
             out["model_status"] = "suggested" if out["suggestion"] else "unavailable"
         self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "case_assistant_read", "case", case_id,
                                             {**metrics, "view": view, "matches": out["matches"], "model_status": out["model_status"]}))

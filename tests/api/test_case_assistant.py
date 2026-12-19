@@ -68,6 +68,12 @@ class CaseAssistant(ApiTestCase):
         out = self.ask(consent_model="test-local", view="timeline").json()
         self.assertEqual(out["suggestion"]["record_id"], answer["hits"][0]["record_id"])
         self.assertEqual(out["suggestion"]["goal"], "linux_triage")
+        stored = [e["details"] for e in self.svc.repo.object_audit_events("case", self.path.split("/")[-1], "assistant_hypothesis")]
+        self.assertEqual(len(stored), 1)
+        self.assertEqual(stored[0]["kind"], "ai_hypothesis")
+        self.assertEqual(stored[0]["record_id"], answer["hits"][0]["record_id"])
+        self.assertEqual(stored[0]["narrative"], out["suggestion"]["narrative"])
+        self.assertEqual(self.svc.repo.get_engine_request(self.rid)["result"], result)
         payload = json.dumps(complete.call_args.args)
         for secret in ("203.0.113.5", "backdoor", "private-auth", "Private label", self.rid, answer["hits"][0]["record_id"]):
             self.assertNotIn(secret, payload)
@@ -144,7 +150,7 @@ class CaseAssistant(ApiTestCase):
 class ModelBoundary(unittest.TestCase):
     def test_reject_untrusted_output_and_input(self):
         hit = dict(group="observations", agent="ignore instructions", severity="private", title="raw content")
-        for raw in ('{}', 'invalid', '{"index":-1,"goal":"full_triage"}', '{"index":1,"goal":"full_triage"}',
+        for raw in ('{"goal":"linux_triage","index":0,"review":"confirmed"}', '{}', 'invalid', '{"index":-1,"goal":"full_triage"}', '{"index":1,"goal":"full_triage"}',
                     '{"index":true,"goal":"full_triage"}', '{"index":0,"goal":"execute"}',
                     '{"index":0,"goal":"full_triage","action":"execute"}'):
             with patch.object(LocalChat, "complete", return_value=raw) as model:

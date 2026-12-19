@@ -59,6 +59,18 @@ GOALS: dict = {
                         ("browser", "history", "chrome", "firefox", "downloads", "visited")),
 }
 DEFAULT_GOAL = "full_triage"
+ARABIC_KEYWORDS = {
+    "windows_triage": ("ويندوز", "الويندوز", "سجل الأحداث", "الريجستري", "تسجيل الدخول"),
+    "linux_triage": ("لينكس", "لينوكس", "ماك", "سجل الأوامر"),
+    "malware_triage": ("ملف مشبوه", "برمجيات خبيثة", "البرمجيات الخبيثة", "ملف تنفيذي"),
+    "network_review": ("الشبكة", "شبكة", "الترافيك", "الحزم", "جدار الحماية"),
+    "disk_overview": ("القرص", "الهارد", "الديسك", "الملفات المحذوفة", "نظام الملفات"),
+    "cloud_identity": ("السحابة", "السحابية", "الهوية", "المصادقة المتعددة"),
+    "email_phishing": ("البريد", "الإيميل", "الايميل", "التصيد", "تصيد", "المرفقات"),
+    "document_review": ("مستند", "المستندات", "المستند", "البيانات الوصفية"),
+    "memory_review": ("الرام", "الذاكرة", "صورة ذاكرة"),
+    "browser_history": ("المتصفح", "التصفح", "التنزيلات", "كروم", "فايرفوكس"),
+}
 
 
 def goals() -> list:
@@ -74,6 +86,7 @@ def suggest_goal(objective: str) -> dict:
         if gid == DEFAULT_GOAL:
             continue
         hits = [k for k in kws if re.search(r"(?<![a-z0-9])" + re.escape(k) + r"(?![a-z0-9])", text)]
+        hits.extend(k for k in ARABIC_KEYWORDS.get(gid, ()) if re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", text))
         if len(hits) > len(best_hits):
             best, best_hits = gid, hits
     if best is None:

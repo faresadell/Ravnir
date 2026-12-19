@@ -736,6 +736,9 @@ class AssistantHitOut(Out):
 
 
 class GoalSuggestionOut(Out):
+    group: str
+    kind: Literal["ai_hypothesis"]
+    narrative: str
     goal: str
     title: str
     request_id: str

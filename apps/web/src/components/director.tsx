@@ -14,9 +14,9 @@ const limits = [
   ["max_total_runtime_s", "Total serial seconds", 604800],
 ] as const;
 
-export function DirectorFields() {
+export function DirectorFields({initialGoal="full_triage"}:{initialGoal?:string}) {
   const goals = useApi<Goal[]>("/engine/director/goals");
-  const [goal, setGoal] = useState("full_triage");
+  const [goal, setGoal] = useState(initialGoal);
   return (
     <Async q={goals}>
       {(items) => (
@@ -30,6 +30,7 @@ export function DirectorFields() {
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
             >
+              {goal && !items.some(g=>g.id===goal) && <option value={goal} disabled>Unknown goal · select another</option>}
               {items.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title}

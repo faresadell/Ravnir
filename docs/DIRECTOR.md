@@ -8,7 +8,7 @@ Code: `packages/core/argus_core/engine/director.py`. Service: `submit_director`,
 
 ## What it does
 1. **Goal.** A goal id (`GET /v1/engine/director/goals`), or a sentence of at most 300 characters that fixed keyword rules map to one goal. The most keyword
-   hits win; ties go to the first goal in the table; no match means full triage, and the answer says "no keyword matched". Whole words only.
+   hits win; ties go to the first goal in the table; no match means full triage, and the answer says "no keyword matched". Whole words only. Arabic examples include افحص الشبكة for network review, راجع البريد for phishing, and افحص الذاكرة for memory review. Dialect, diacritics and spelling can affect matches. Check the planned goal before submission.
 2. **Plan.** It takes the full evidence-aware plan from `investigate.py` (so a capability with no usable agent or tool is still reported as unplanned) and keeps the
    capabilities the goal needs. Integrity, description and classification always stay. Any task that depended on a removed one is removed too.
 3. **Budget.** `max_tasks` (default 40, at most 78), `max_task_timeout_s`, `max_attempts`, `max_total_runtime_s` (worst-case serial time). A plan that does not
@@ -43,3 +43,9 @@ Use the existing workflows and approvals to act on proposals. Under Tools, open 
 - See [Case assistant](ASSISTANT.md) for search limits and optional local goal suggestions.
 - The optional model layer (A5 to A7): suggestions would be validated by this same planner, and any narrative would be labelled AI-drafted.
 - Goal templates are rules, not learning. Adding a goal is a code change with a test.
+
+## Checking the tools before a run
+
+Open **Tools & capabilities → Engine tools** and filter by runtime status, capability, tool or agent name. Read the availability detail for installed dependency information when supplied. The adapter version identifies the registered integration. The sandboxed analyzers tab shows the worker-reported version where known. An absent version cannot establish what binary is installed. The capability registry concerns prior validation.
+
+Open a specialist reference to inspect the live tool grants, runtime details, restrictions, timeout, capability schema and concurrency limit. A grant alone does not show that a tool ran. Use the investigation's task history to verify historical execution.

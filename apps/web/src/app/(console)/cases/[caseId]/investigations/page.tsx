@@ -2,7 +2,7 @@
 
 import { DirectorFields, directorOptions, PlanPreview, type Preview } from "@/components/director";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, FileSearch, Play } from "lucide-react";
 import { useCase } from "@/components/case-context";
@@ -14,13 +14,19 @@ import type { EngineInvestigation } from "@/lib/types";
 
 const MAX_ITEMS = 3; // enforced by the API (EngineInvestigationIn.evidence_ids: 1..3)
 
-function Launch() {
+function LaunchFromLink() {
+  const param = useSearchParams().get("goal") ?? "";
+  const goal = /^[a-z_]{1,64}$/.test(param) ? param : "";
+  return <Launch key={goal} goal={goal} />;
+}
+
+function Launch({ goal }: {goal: string}) {
   const { caseId, evidence, requests } = useCase();
   const router = useRouter();
   const toast = useToast();
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [direct, setDirect] = useState(false);
+  const [direct, setDirect] = useState(Boolean(goal));
   const [preserve, setPreserve] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +98,7 @@ function Launch() {
           Preserve recovered deleted-file content as new derived evidence items (custody and provenance recorded)
         </label>
         <label className="checkbox"><input type="checkbox" checked={direct} onChange={e=>setDirect(e.target.checked)} />Use Director goals and budgets</label>
-        {direct && <DirectorFields />}
+        {direct && <DirectorFields initialGoal={goal || "full_triage"} />}
         {usable.length === 0 && <Notice tone="warn">Every item of this case is quarantined; nothing can be analysed.</Notice>}
         {preview && <PlanPreview plan={preview} />}
         {error && <Notice tone="danger">{error}</Notice>}
@@ -158,7 +164,7 @@ export default function InvestigationsPage() {
           }
         </Async>
       </Card>
-      <Launch />
+      <LaunchFromLink />
     </div>
   );
 }
