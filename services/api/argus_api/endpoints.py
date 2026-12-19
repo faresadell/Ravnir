@@ -912,6 +912,10 @@ def h_engine_verify(c: Ctx):
     return S.VerificationOut.model_validate(c.svc.engine_verify(c.principal, c.params["request_id"])).model_dump(mode="json")
 
 
+def h_engine_advise(c: Ctx):
+    return S.AdviceOut.model_validate(c.svc.engine_advise(c.principal, c.params["request_id"])).model_dump(mode="json")
+
+
 def h_director_progress(c: Ctx):
     return S.DirectorProgressOut.model_validate(c.svc.director_progress(c.principal, c.params["request_id"])).model_dump(mode="json")
 
@@ -1281,6 +1285,9 @@ ENDPOINTS: list[Endpoint] = [
     E("GET", "/v1/engine/requests/{request_id}/verification", "engine_verify",
       "The Verifier's record for a finished request: every finding checked for evidence, hash, run, tool, rule and rating. A request with problems has no report", "engine",
       h_engine_verify, response=S.VerificationOut),
+    E("GET", "/v1/engine/requests/{request_id}/advice", "engine_advise",
+      "Proposed next steps from a finished request: hunts, playbooks, endpoint collection profiles and an offline IOC list. Proposals only; nothing is created or run", "engine",
+      h_engine_advise, response=S.AdviceOut),
     E("GET", "/v1/engine/requests/{request_id}/progress", "director_progress", "How far a request has got: counts per state, skipped branches, failures", "engine",
       h_director_progress, response=S.DirectorProgressOut),
     E("GET", "/v1/cases/{case_id}/engine/requests", "engine_requests", "Execution history of the case (newest first)", "engine",

@@ -679,6 +679,17 @@ class DirectorProgressOut(Out):
     failed: list[dict[str, Any]]
 
 
+class AdviceOut(Out):
+    request_id: str
+    label: str
+    ai_assisted: bool
+    hunts: list[dict[str, Any]]
+    playbooks: list[dict[str, Any]]
+    collections: list[dict[str, Any]]
+    iocs: dict[str, Any]
+    notes: list[str]
+
+
 class VerificationOut(Out):
     verdict: str
     checked: int

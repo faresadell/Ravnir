@@ -1291,6 +1291,21 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
                              reviews=self._engine_finding_history(request_id), ai_agents=tuple(a.spec.id for a in agents.all() if a.spec.ai_assisted))
         return rep["verification"]
 
+    @requires(Permission.ENGINE_READ, "engine_request", "request_id")
+    def engine_advise(self, principal: Principal, request_id: str) -> dict:
+        """The Advisor (engine/advisor.py): hunts, playbooks, endpoint collection profiles and an offline IOC list PROPOSED from a finished request's recorded
+        result. It creates and runs nothing; each proposal names the authorised endpoint that would act on it."""
+        from .engine import advisor as A
+        req = self.repo.get_engine_request(request_id)
+        if req["status"] not in ("completed", "partial", "failed") or not req.get("result"):
+            raise ValidationError("the request has not finished: there is nothing to advise on yet")
+        out = A.advise(request_id, req["result"], hunt_library=self.hunt_library_entries(), playbooks=self.playbooks(),
+                       collection_catalog=self.collection_catalog())
+        self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "engine_advice_read", "engine_request", request_id,
+                                            {"hunts": len(out["hunts"]), "playbooks": len(out["playbooks"]), "collections": len(out["collections"]),
+                                             "iocs": out["iocs"]["count"]}))
+        return out
+
     @requires(Permission.ENGINE_SUBMIT)
     def engine_run_pending(self, principal: Principal, max_requests: int = 1) -> list:
         """Runs up to `max_requests` queued requests in THIS process, then returns (bounded: never a daemon). Every request was authorised at

@@ -61,6 +61,19 @@ class DirectorApi(ApiTestCase):
         self.assertEqual(self.call("GET", f"/v1/engine/requests/{body['id']}/verification", "bob").status_code, 403)
         self.assertEqual(self.call("GET", f"/v1/engine/requests/{body['id']}/report", "alice").json()["verification"]["verdict"], "passed")
 
+    def test_advice_is_proposals_only_and_guarded(self):
+        body = self.submit(goal="linux_triage").json()
+        u = f"/v1/engine/requests/{body['id']}/advice"
+        self.assertEqual(self.call("GET", u, "alice").status_code, 422)                       # not finished yet
+        self.assertEqual(self.runner().run_request(body["id"])["status"], "completed")
+        r = self.call("GET", u, "alice")
+        self.assertEqual(r.status_code, 200, r.text)
+        j = r.json()
+        self.assertFalse(j["ai_assisted"])
+        self.assertTrue(all(p["proposed_only"] for k in ("hunts", "playbooks", "collections") for p in j[k]))
+        self.assertEqual(self.call("GET", u, "bob").status_code, 403)
+        self.assertEqual(self.call("GET", f"/v1/cases/{self.case}/hunts", "alice").json(), [])      # nothing was created
+
     def test_objective_is_mapped_by_rules(self):
         r = self.submit(objective="who used sudo over ssh?")
         self.assertEqual(r.status_code, 202, r.text)
