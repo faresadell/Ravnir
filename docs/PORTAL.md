@@ -17,6 +17,7 @@ There is no third-party auth or database service, so no customer data leaves the
 3. **The portal** (`/portal`) then shows three cards:
    - the downloads from the release manifest, each with its SHA-256;
    - *Start my 14-day trial*: one self-service trial per account, signed at once and also announced by email;
+   - once a subscription is paid, the paid licence (see *Paid licences* below) replaces the trial card, with a download button;
    - how to load the licence in the console (Administration → Licence).
 4. **Account** (`/account`): change the password (this signs out every other session).
 5. **Write a review** (`/portal/review`): a name to show, optional role and organisation, 1 to 5 stars, 20 to 600 characters, and a
@@ -122,7 +123,24 @@ download; admin: password + code → dashboard → disable/enable → trials →
 
 ## Not done yet
 
-- No billing link: a customer who pays still gets the paid licence from billing (docs/BILLING.md), not in the portal.
+- The portal never signs a paid licence and never talks to Paddle. Paid licences come from the billing ledger (see below).
+
+## Paid licences ("My licence")
+
+`python -m argus_portal import-licences --billing-db /path/billing.db --keys vendor_public_keys.txt` copies licences issued by the
+billing service into the customer's portal account and emails them once. Run it every few minutes from cron or a systemd timer on the
+host that can read the ledger (or on a copy of it). It is idempotent.
+
+- The ledger is opened **read-only**. The key file holds only **public** keys (`<key_id> <base64>`): the portal cannot sign anything.
+- Every document is verified before it is stored; a bad signature, a row whose id does not match the signed document, or a licence signed
+  by a `trial-` key is **rejected** and reported (exit code 1).
+- The customer is found from `custom_data.portal_account` of the Paddle checkout (the portal account id). A licence with no known account
+  is **not stored**; it is listed as *unmatched* so an operator assigns it knowingly (the document is still in the billing ledger).
+- The owner must make the checkout pass `custom_data: {"portal_account": "<account id>", "argus_customer": "<company>"}`. This is not built
+  yet: there is no checkout on the site, so until it is, paid licences are delivered by hand as before (`python -m argus_billing licence`).
+- The customer sees the newest valid licence on `/portal` with a download button and loads the file in the console (Licence, Choose licence file).
+- Tests: `tests/portal` `PaidLicences` (match, once only, owner-only download, unknown account, forged/foreign signature, trial key refused,
+  real billing ledger read read-only).
 - No self-service account deletion: the admin disables accounts, and deletion requests go through support (privacy notice).
 - Rate limits are per process.
 - Email templates are English only.

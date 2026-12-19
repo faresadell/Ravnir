@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BadgeCheck, FileKey2, Upload } from "lucide-react";
 import { Async, Card, Notice, PageHeader, Time, errText, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
@@ -32,6 +32,24 @@ function Install({ onDone }: { onDone: () => void }) {
   const [doc, setDoc] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
+  const [fileName, setFileName] = useState<string>();
+  const [drag, setDrag] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  // A licence document is a few KB of JSON. Anything larger is not one; refuse it before reading.
+  const MAX_BYTES = 256 * 1024;
+  async function load(f: File | undefined) {
+    if (!f) return;
+    setErr(undefined);
+    if (f.size > MAX_BYTES) { setErr("That file is too large to be a licence document."); return; }
+    try {
+      const text = await f.text();
+      JSON.parse(text);
+      setDoc(text);
+      setFileName(f.name);
+    } catch {
+      setErr("That file is not a licence document (it is not valid JSON). Download the licence file again from your account.");
+    }
+  }
   return (
     <form
       className="stack"
@@ -43,6 +61,7 @@ function Install({ onDone }: { onDone: () => void }) {
           await api.post("/license", { document: doc.trim() });
           toast("ok", "Licence verified and installed");
           setDoc("");
+          setFileName(undefined);
           onDone();
         } catch (x) {
           setErr(errText(x));
@@ -52,9 +71,23 @@ function Install({ onDone }: { onDone: () => void }) {
       }}
     >
       {err && <Notice tone="danger">{err}</Notice>}
+      <div
+        className="field"
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => { e.preventDefault(); setDrag(false); void load(e.dataTransfer.files[0]); }}
+        style={{ border: `2px dashed ${drag ? "var(--accent, #4f8cff)" : "var(--border, #2a3550)"}`, borderRadius: 8, padding: 16, textAlign: "center" }}
+      >
+        <input ref={picker} id="lic-file" type="file" accept=".json,.lic,.license,application/json" hidden
+          onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" className="btn" onClick={() => picker.current?.click()}><Upload size={14} /> Choose licence file</button>
+        <p className="muted small" style={{ margin: "8px 0 0" }}>
+          {fileName ? <>Loaded <code>{fileName}</code>. Check it below, then verify and install.</> : "or drop the file you downloaded from your account here"}
+        </p>
+      </div>
       <div className="field">
-        <label htmlFor="lic-doc">Signed licence document</label>
-        <textarea id="lic-doc" className="input" rows={8} spellCheck={false} value={doc} onChange={(e) => setDoc(e.target.value)}
+        <label htmlFor="lic-doc">Or paste the licence document</label>
+        <textarea id="lic-doc" className="input" rows={8} spellCheck={false} value={doc} onChange={(e) => { setDoc(e.target.value); setFileName(undefined); }}
           placeholder='{"format": "argus-license/1", ...}' style={{ fontFamily: "var(--font-mono, monospace)" }} />
         <small className="help">The server checks the vendor signature offline before recording anything. Nothing is sent to the internet.</small>
       </div>

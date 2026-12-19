@@ -125,15 +125,21 @@ def _date(iso: str | None) -> str:
 
 
 def portal(user: dict, csrf: str, trials: list, downloads: Iterable[dict], files: list, now_iso: str, msg: str = "",
-           contact_url: str = "") -> str:
+           contact_url: str = "", paid: list | None = None) -> str:
     active = [t for t in trials if t["not_after"] > now_iso]
+    live = [x for x in (paid or []) if x["not_after"] > now_iso]
     if files:
         dl = "".join(f'<li><a class="dlink" href="/portal/download/{e(f["name"])}"><b>{e(f["platform"])}</b><span>{e(f["name"])}</span>'
                      f'<code title="SHA-256">{e(f["sha256"][:16])}…</code></a></li>' for f in files)
         dl = f'<ul class="downloads">{dl}</ul><p class="muted">Check the SHA-256 shown on each file after downloading.</p>'
     else:
         dl = '<p class="muted">The first public build is being prepared. We will email you when it is ready to download.</p>'
-    if active:
+    if live:
+        x = live[0]
+        lic = (f'<p>Your <b>{e(x["plan"]).capitalize()}</b> licence <code>{e(x["license_id"])}</code> is valid until <b>{_date(x["not_after"])}</b>. '
+               'After each renewal your newest licence appears here, and we email it to you. Load the newest file in the app.</p>'
+               f'<a class="btn" href="/portal/licence/{e(x["license_id"])}">Download licence file</a>')
+    elif active:
         t = active[0]
         lic = (f'<p>Your trial licence <code>{e(t["license_id"])}</code> is valid until <b>{_date(t["not_after"])}</b>.</p>'
                f'<a class="btn" href="/portal/licence/{e(t["license_id"])}">Download licence file</a>')

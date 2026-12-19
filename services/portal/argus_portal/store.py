@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS trials (
   license_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), issued_at TEXT NOT NULL, not_after TEXT NOT NULL,
   issued_by TEXT NOT NULL, reason TEXT NOT NULL, document TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS paid_licences (
+  license_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), subscription_id TEXT NOT NULL, plan TEXT NOT NULL,
+  not_after TEXT NOT NULL, issued_at TEXT NOT NULL, imported_at TEXT NOT NULL, document TEXT NOT NULL, emailed_at TEXT);
 CREATE TABLE IF NOT EXISTS downloads (
   account_id TEXT NOT NULL REFERENCES accounts(id), file TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit (
@@ -196,6 +199,31 @@ class Store:
 
     def trial_document(self, license_id: str, account_id: str | None = None) -> str | None:
         q, args = "SELECT document FROM trials WHERE license_id=?", (license_id,)
+        if account_id:
+            q, args = q + " AND account_id=?", (license_id, account_id)
+        r = self._one(q, args)
+        return r[0] if r else None
+
+    # ---- paid licences: signed by the vendor key in the billing service, copied here so the customer can download them ----------------
+    def has_paid(self, license_id: str) -> bool:
+        return self._one("SELECT 1 FROM paid_licences WHERE license_id=?", (license_id,)) is not None
+
+    def add_paid(self, *, license_id, account_id, subscription_id, plan, not_after, issued_at, document) -> None:
+        self._db.execute("INSERT INTO paid_licences (license_id, account_id, subscription_id, plan, not_after, issued_at, imported_at, document) "
+                         "VALUES (?,?,?,?,?,?,?,?)", (license_id, account_id, subscription_id, plan, not_after, issued_at, iso(self.clock()), document))
+
+    def mark_paid_emailed(self, license_id: str) -> None:
+        self._db.execute("UPDATE paid_licences SET emailed_at=? WHERE license_id=?", (iso(self.clock()), license_id))
+
+    def paid(self, account_id: str | None = None) -> list:
+        cols = ("license_id", "account_id", "subscription_id", "plan", "not_after", "issued_at", "emailed_at")
+        q, args = f"SELECT {', '.join(cols)} FROM paid_licences", ()
+        if account_id:
+            q, args = q + " WHERE account_id=?", (account_id,)
+        return [dict(zip(cols, r)) for r in self._db.execute(q + " ORDER BY not_after DESC, rowid DESC", args)]
+
+    def paid_document(self, license_id: str, account_id: str | None = None) -> str | None:
+        q, args = "SELECT document FROM paid_licences WHERE license_id=?", (license_id,)
         if account_id:
             q, args = q + " AND account_id=?", (license_id, account_id)
         r = self._one(q, args)

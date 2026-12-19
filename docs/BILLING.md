@@ -83,8 +83,10 @@ python -m argus_billing licences [--subscription sub_...]
 python -m argus_billing licence P-sub_...                     # the signed document to send to the customer
 ```
 
-Delivering the licence to the customer (email or a customer portal) is not automated yet. An operator sends the document printed by
-`licence`. It contains no secret.
+Delivery to the customer: `python -m argus_portal import-licences` (docs/PORTAL.md, *Paid licences*) copies each issued licence into the
+customer's portal account, found from the checkout's `custom_data.portal_account`, and emails it. Billing is not changed by this: the
+portal reads the ledger read-only and holds only public keys. Without that custom data, or before the checkout exists, an operator
+sends the document printed by `licence` (it contains no secret).
 
 ## What the owner must do (not done here)
 

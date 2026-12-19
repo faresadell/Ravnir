@@ -355,7 +355,8 @@ def create_app(p: Portal) -> Starlette:
         a = sess["account"]
         msg = {"trial": "Your 14-day trial licence is ready. Download it below.", "welcome": "Your account is active. Welcome to Ravnir."}
         m = next((v for k, v in msg.items() if request.query_params.get(k)), "")
-        body = V.portal(a, sess["csrf"], S.trials(a["id"]), S.downloads(a["id"]), p.files, iso(S.clock()), m, p.site("contact.html"))
+        body = V.portal(a, sess["csrf"], S.trials(a["id"]), S.downloads(a["id"]), p.files, iso(S.clock()), m, p.site("contact.html"),
+                        paid=S.paid(a["id"]))
         return html(body, "My portal", request, user=a, csrf=sess["csrf"], wide=True)
 
     async def start_trial(request: Request):
@@ -383,7 +384,8 @@ def create_app(p: Portal) -> Starlette:
             return RedirectResponse("/login", status_code=303)
         lid = request.path_params["license_id"]
         acc = sess["account"]
-        doc = S.trial_document(lid, None if acc["role"] == "admin" else acc["id"])
+        owner = None if acc["role"] == "admin" else acc["id"]
+        doc = S.trial_document(lid, owner) or S.paid_document(lid, owner)
         if not doc:
             return Response("not found", status_code=404)
         return Response(doc, media_type="application/json",
