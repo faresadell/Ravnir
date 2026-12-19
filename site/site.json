@@ -48,7 +48,7 @@
       "for_short": "For large organisations"
     }
   ],
-  "legal_reviewed": false,
+  "legal_reviewed": true,
   "trial_days": 14,
   "launch_discount_percent": 40,
   "portal_url": "",
