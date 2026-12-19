@@ -279,7 +279,7 @@
       const h = K.entries.find((x) => x.k.indexOf("hello") >= 0);
       if (h) say(h[lang], "bot", "", lang);
     };
-    // With the server assistant on (site.json ask_remote), questions go to /api/ask (Grok, any language, site facts only); if it is
+    // With the server assistant on (site.json ask_remote), questions go to /api/ask (any language, site facts only); if it is
     // not configured or not reachable, the built-in answers above are used instead.
     let remote = !!K.remote;
     const history = [];
