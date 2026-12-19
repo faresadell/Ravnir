@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Ban, CheckCircle2, CircleSlash, Clock, Layers, ListTree, XCircle } from "lucide-react";
 import { useCase } from "@/components/case-context";
+import { AdviceView, VerifierCard } from "@/components/advice";
 import { BehaviorView, hasBehavior } from "@/components/behavior";
 import { CorrelationView } from "@/components/correlation";
 import { BasisList, evidenceName, FindingsView } from "@/components/findings";
@@ -17,7 +18,7 @@ import { actor, capLabel, duration, evidenceTypeLabel, explainError, TASK_STATE_
 import { useMe } from "@/lib/session";
 import type { EngineRequest, EngineTask, InvestigationPlan, TaskSummary } from "@/lib/types";
 
-type Tab = "tasks" | "findings" | "correlation" | "timeline" | "behavior" | "observations" | "issues" | "report";
+type Tab = "tasks" | "findings" | "correlation" | "timeline" | "behavior" | "observations" | "issues" | "advice" | "report";
 
 function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useApi<EngineTask>(`/engine/tasks/${id}`);
@@ -309,6 +310,7 @@ export default function InvestigationWorkspace() {
           ...(r && hasBehavior(r.observations, r.warnings) ? [{ k: "behavior" as Tab, label: "Detections & behaviour" }] : []),
           { k: "observations", label: "Observations", n: r?.observations.length },
           { k: "issues", label: "Warnings & errors", n: r ? r.warnings.length + r.errors.length + cov.failed.length : undefined },
+          ...(finished && r ? [{ k: "advice" as Tab, label: "Next steps" }] : []),
           { k: "report", label: "Report" },
         ];
         return (
@@ -390,6 +392,8 @@ export default function InvestigationWorkspace() {
             {tab === "behavior" && r && <BehaviorView observations={r.observations} findings={r.findings} evidence={evidence.data} caseId={caseId} warnings={r.warnings} />}
             {tab === "observations" && <Observations req={req} />}
             {tab === "issues" && <Issues req={req} />}
+            {tab === "issues" && finished && r && <VerifierCard requestId={req.id} />}
+            {tab === "advice" && r && <AdviceView requestId={req.id} />}
             {tab === "report" && <ReportView requestId={req.id} finished={finished && !!r} />}
             {taskId && <TaskDetail id={taskId} onClose={() => setTaskId(null)} />}
             {r && cov.failed.length === 0 && r.findings.length === 0 && tab === "tasks" && (
