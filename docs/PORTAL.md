@@ -174,4 +174,4 @@ the three annual prices, recurring for 1 billing period; both with the same expi
 40% is exact to the cent and the site shows exactly what Paddle charges.
 
 
-The live checkout settings (price and discount ids, offer end 2027-02-01) are in `deploy/paddle/checkout.live.json`; only the public `live_` client-side token is still to be filled in.
+The live checkout settings (price and discount ids, offer end 2027-02-01) are in `deploy/paddle/checkout.live.json`, including the public `live_` client-side token.

@@ -1,6 +1,6 @@
 {
   "environment": "production",
-  "client_token": "live_REPLACE_WITH_YOUR_PUBLIC_CLIENT_SIDE_TOKEN",
+  "client_token": "live_bfaac4e9ac0ccd0809cb7694cf8",
   "prices": {
     "individual": {"monthly": "pri_01ma704d0f1kvz21aj6knbqycj", "annual": "pri_01ma706sk4fft9mgmfc1hce1k5"},
     "professional": {"monthly": "pri_01ma70ak3bv23phpdyk4j072p5", "annual": "pri_01ma70bgn0vg23587t3jw51mzg"},

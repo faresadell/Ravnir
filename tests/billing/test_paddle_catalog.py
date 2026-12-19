@@ -29,12 +29,16 @@ class PaddleCatalog(unittest.TestCase):
             for cycle, pid in by.items():
                 self.assertEqual(self.pm[pid]["plan"], plan)
 
-    def test_placeholder_token_is_refused_and_a_real_shaped_one_parses(self):
-        with self.assertRaises(checkout.CheckoutConfigError):
-            checkout.parse(self.co)
-        c = checkout.parse({**self.co, "client_token": "live_" + "a" * 27})
+    def test_checkout_file_parses_with_the_public_live_token(self):
+        c = checkout.parse(self.co)
+        self.assertEqual(c.environment, "production")
+        self.assertTrue(c.client_token.startswith("live_"))
         self.assertEqual(c.discount_id("annual", date(2027, 1, 31)), self.co["discounts"]["annual"])
         self.assertIsNone(c.discount_id("annual", date(2027, 2, 2)))
+
+    def test_a_sandbox_token_is_refused_with_the_production_environment(self):
+        with self.assertRaises(checkout.CheckoutConfigError):
+            checkout.parse({**self.co, "client_token": "test_" + "a" * 27})
 
     def test_no_secret_shaped_values(self):
         text = (D / "price-map.live.json").read_text() + (D / "checkout.live.json").read_text()
