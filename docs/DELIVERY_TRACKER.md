@@ -30,7 +30,14 @@ Read this alongside [the full launch ledger](LAUNCH_PROGRAM.md), [the handoff](C
 
 Keep private keys outside the repository. Owner-controlled items in CODEX_HANDOFF section 3 and FINAL_REPORT section 6a remain tracked there. They include legal and seller verification, branding and optional ad changes, support mailbox testing, optional website AI credentials, provider and plan decisions, real customer reviews, certificate provisioning, Paddle, hosting, TLS, SMTP and licensing keys. Site changes here are source changes only.
 
-## Local checks on this revision
+## Integration checks
+
+- The consolidated console passed 49 Chromium steps. These cover server-side triage, team navigation, a narrow viewport, reduced motion, context-loss fallback, verifier, proposals, capture slices, intake and local TOTP QR. A synthetic loopback provider received exactly three calls for one approved review, returning two cited hypotheses. No quality claim for live inference.
+- Focused assistant, Director, verifier and access checks passed 96 tests and 551 subtests. Two real runner tests exercised synthetic Suricata and forwarded Wazuh records and existing fast-log inputs. The portal, billing, website and platform regression run passed 79 tests. Node ran six interop tests.
+- Windows x64, macOS Intel and Apple Silicon, and Linux x64 passed launcher and compatibility checks in [the eb4ad43 build](https://github.com/faresadell/Ravnir/actions/runs/50482295852). Confirm the artifact commit before use. That revision predates the model review batch and merged portal changes.
+- The portal supports Paddle checkout and paid licence delivery in source. Production billing remains off pending configuration. The launch offer date follows site/site.json.
+
+## Earlier diagnostic checks
 
 - Production console build and draft site build completed. The focused Python run passed 170 tests and 547 subtests. Nine integration checks skipped because qpdf or TSK were unavailable. This run included the authorization matrix, API roles, synthetic evidence, preview, assistant, portal and site.
 - Local provider tests used a fake model and mocked HTTP. The packet tests used synthetic field rows. The UI handoff test used a synthetic capture. No production evidence or external inference was used.
