@@ -471,14 +471,14 @@ class Site:
 
     def privacy_line(self) -> str:
         if self.cfg.get("ask_remote"):
-            return "No cookies and no tracking. Questions typed into the assistant are answered by xAI Grok; nothing else is sent."
+            return "No cookies and no tracking. The assistant sends your question to our AI service to answer it; nothing else is sent."
         return "No cookies, no tracking and no third-party requests. The site assistant answers without sending your questions anywhere."
 
     def ask_markup(self) -> str:
         """The floating 'Ask Ravnir' button and its chat panel. site.js runs it; without JavaScript the button stays hidden."""
         p = e(self.cfg["product"])
         mark = LOGO
-        note = ("Answers come from this website's facts, written by our assistant service with xAI Grok. Do not type case details or "
+        note = ("Answers come from this website's facts, written by our AI service. Do not type case details or "
                 "personal data. Voice input uses your browser's speech service." if self.cfg.get("ask_remote") else
                 "Answers come only from this website. Your questions are not sent to us. Voice input uses your browser's speech service.")
         return (f'<button class="ask-btn" type="button" aria-expanded="false" aria-controls="ask" hidden><span class="mk">{mark}</span>'
