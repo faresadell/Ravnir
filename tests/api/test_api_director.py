@@ -1,0 +1,72 @@
+"""Rule-based Director over REAL HTTP (uvicorn, real password sessions): goals, goal submission, budget refusal, progress, authorization.
+Execution is done by the runner, as in deployment."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from support_api import ApiTestCase  # noqa: E402
+
+from argus_core.engine.runtime import EngineRunner  # noqa: E402
+
+H = {"Content-Type": "application/octet-stream"}
+AUTH_LOG = (b"2025-11-28T10:00:01+00:00 web1 sshd[11]: Failed password for root from 203.0.113.7 port 4000 ssh2\n"
+            b"2025-11-28T10:00:05+00:00 web1 sshd[11]: Accepted password for deploy from 203.0.113.7 port 4001 ssh2\n")
+
+
+class DirectorApi(ApiTestCase):
+    def setUp(self):
+        r = self.call("POST", "/v1/cases", "alice", json={"name": "D", "description": ""})
+        self.case = r.json()["id"]
+        up = self.call("POST", f"/v1/cases/{self.case}/evidence", "alice", data=AUTH_LOG, headers=H, params={"filename": "auth.log"})
+        self.assertEqual(up.status_code, 201, up.text)
+        self.ev = up.json()["id"]
+
+    def runner(self):
+        return EngineRunner(self.svc.repo, *self.svc.engine_registries(), self.svc.engine_services(), owner="api-test-runner",
+                            clock=self.svc.clock, retry_backoff_s=0.01)
+
+    def submit(self, who="alice", **body):
+        return self.call("POST", f"/v1/cases/{self.case}/engine/director", who, json={"evidence_ids": [self.ev], **body})
+
+    def test_goals_are_listed(self):
+        r = self.call("GET", "/v1/engine/director/goals", "alice")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("full_triage", {g["id"] for g in r.json()})
+
+    def test_goal_submission_progress_and_audit_over_http(self):
+        r = self.submit(goal="linux_triage", budget={"max_tasks": 20})
+        self.assertEqual(r.status_code, 202, r.text)
+        body = r.json()
+        d = body["plan"]["director"]
+        self.assertEqual((d["goal"], d["rule_based"], d["ai_assisted"]), ("linux_triage", True, False))
+        self.assertIn("linux.artifacts.analyze", {t["capability"] for t in body["tasks"]})
+        self.assertNotIn("windows.artifacts.analyze", {t["capability"] for t in body["tasks"]})
+        before = self.call("GET", f"/v1/engine/requests/{body['id']}/progress", "alice").json()
+        self.assertEqual((before["total"], before["completed"]), (len(body["tasks"]), 0))
+        self.assertEqual(self.runner().run_request(body["id"])["status"], "completed")
+        p = self.call("GET", f"/v1/engine/requests/{body['id']}/progress", "alice")
+        self.assertEqual(p.status_code, 200, p.text)
+        self.assertEqual((p.json()["percent"], p.json()["failed"]), (100, []))
+        self.assertGreaterEqual(p.json()["completed"], 3)
+        self.assertEqual(self.call("GET", f"/v1/engine/requests/{body['id']}/progress", "bob").status_code, 403)
+
+    def test_objective_is_mapped_by_rules(self):
+        r = self.submit(objective="who used sudo over ssh?")
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(r.json()["plan"]["director"]["goal"], "linux_triage")
+
+    def test_budget_and_validation_errors_are_refused(self):
+        self.assertEqual(self.submit(goal="full_triage", budget={"max_tasks": 3}).status_code, 422)
+        self.assertEqual(self.submit(goal="no_such_goal").status_code, 422)
+        self.assertEqual(self.submit(goal="linux_triage", budget={"max_tasks": 0}).status_code, 422)
+        self.assertEqual(self.submit(goal="linux_triage", budget={"bogus": 1}).status_code, 422)
+        self.assertEqual(self.call("POST", f"/v1/cases/{self.case}/engine/director", "alice", json={"evidence_ids": []}).status_code, 422)
+
+    def test_another_user_cannot_use_the_case_and_anonymous_is_refused(self):
+        self.assertIn(self.submit(who="bob", goal="linux_triage").status_code, (403, 404))
+        self.assertEqual(self.call("GET", "/v1/engine/director/goals").status_code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()

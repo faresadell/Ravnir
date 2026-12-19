@@ -897,6 +897,21 @@ def h_engine_submit(c: Ctx):
     return S.EngineRequestOut.model_validate(c.svc.submit_engine_request(c.principal, c.params["case_id"], req)).model_dump(mode="json")
 
 
+def h_director_goals(c: Ctx):
+    return [S.DirectorGoalOut.model_validate(g).model_dump(mode="json") for g in c.svc.director_goals(c.principal)]
+
+
+def h_director(c: Ctx):
+    budget = c.body.budget.model_dump(exclude_none=True) if c.body.budget else None
+    return S.EngineInvestigationOut.model_validate(c.svc.submit_director(c.principal, c.params["case_id"], list(c.body.evidence_ids), goal=c.body.goal,
+                                                                         objective=c.body.objective, budget=budget,
+                                                                         preserve_recovered=bool(c.body.preserve_recovered_files))).model_dump(mode="json")
+
+
+def h_director_progress(c: Ctx):
+    return S.DirectorProgressOut.model_validate(c.svc.director_progress(c.principal, c.params["request_id"])).model_dump(mode="json")
+
+
 def h_engine_investigate(c: Ctx):
     return S.EngineInvestigationOut.model_validate(c.svc.submit_investigation(c.principal, c.params["case_id"], list(c.body.evidence_ids), preserve_recovered=bool(c.body.preserve_recovered_files))).model_dump(mode="json")
 
@@ -1252,6 +1267,15 @@ ENDPOINTS: list[Endpoint] = [
       "partition pipeline as the type warrants) and records it like any request; execution happens in the engine runner", "engine",
       h_engine_investigate, body=S.EngineInvestigationIn, status=202, response=S.EngineInvestigationOut, rate="sensitive",
       precheck=(P.ENGINE_SUBMIT, "case", "case_id")),
+    E("GET", "/v1/engine/director/goals", "director_goals", "Goals the rule-based Director can plan (no model is used)", "engine",
+      h_director_goals, response=S.DirectorGoalOut, is_list=True),
+    E("POST", "/v1/cases/{case_id}/engine/director", "director_submit",
+      "State a goal (an id, or a sentence mapped to one by keyword rules) and submit the budgeted task graph the Director plans for it. Rule-based: no model, "
+      "no tool is run here, and a plan that does not fit the budget is refused", "engine",
+      h_director, body=S.DirectorIn, status=202, response=S.EngineInvestigationOut, rate="sensitive",
+      precheck=(P.ENGINE_SUBMIT, "case", "case_id")),
+    E("GET", "/v1/engine/requests/{request_id}/progress", "director_progress", "How far a request has got: counts per state, skipped branches, failures", "engine",
+      h_director_progress, response=S.DirectorProgressOut),
     E("GET", "/v1/cases/{case_id}/engine/requests", "engine_requests", "Execution history of the case (newest first)", "engine",
       h_engine_requests, response=S.EngineRequestListItemOut, is_list=True, query=(("limit", "1-200, default 50"),)),
     E("GET", "/v1/engine/requests/{request_id}/report", "engine_report", "Investigation report of a finished request (json, html, pdf, or its placed timeline as Timesketch JSONL), built only from recorded results", "engine",

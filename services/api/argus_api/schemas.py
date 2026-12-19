@@ -643,6 +643,42 @@ class EngineInvestigationIn(In):
 REQUEST_MODELS.append(EngineInvestigationIn)
 
 
+class DirectorBudgetIn(In):
+    max_tasks: Optional[int] = Field(default=None, ge=1, le=78, description="Most tasks the plan may contain (default 40); a larger plan is refused, never truncated")
+    max_task_timeout_s: Optional[float] = Field(default=None, gt=0, le=3600, description="Cap on each task's run time in seconds")
+    max_attempts: Optional[int] = Field(default=None, ge=1, le=3, description="Attempts per task")
+    max_total_runtime_s: Optional[float] = Field(default=None, gt=0, le=604800, description="Refuse a plan whose worst-case serial run time exceeds this")
+
+
+class DirectorIn(In):
+    evidence_ids: list[str] = Field(min_length=1, max_length=3, description="Evidence of THIS case (1..3)")
+    goal: Optional[str] = Field(default=None, max_length=40, description="A goal id from GET /v1/engine/director/goals. If absent, `objective` is mapped to one by keyword rules")
+    objective: Optional[str] = Field(default=None, max_length=300, description="The goal in a sentence; mapped to a goal by deterministic keyword rules (no model)")
+    budget: Optional[DirectorBudgetIn] = None
+    preserve_recovered_files: bool = Field(default=False, description="Same opt-in as for an investigation")
+
+
+REQUEST_MODELS.append(DirectorIn)
+
+
+class DirectorGoalOut(Out):
+    id: str
+    title: str
+    description: str
+    capabilities: Optional[list[str]] = None
+
+
+class DirectorProgressOut(Out):
+    request_id: Optional[str] = None
+    status: Optional[str] = None
+    total: int
+    completed: int
+    percent: int
+    counts: dict[str, int]
+    skipped: list[str]
+    failed: list[dict[str, Any]]
+
+
 class EngineFindingReviewIn(In):
     decision: str = Field(pattern="^(confirmed|false_positive|needs_more_analysis)$", description="confirmed | false_positive | needs_more_analysis")
     comment: str = Field(default="", max_length=1000)
