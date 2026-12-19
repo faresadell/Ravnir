@@ -13,8 +13,8 @@
       "for": "One examiner on a workstation or a small server",
       "for_short": "For one examiner",
       "price": {
-        "monthly": 59,
-        "annual": 49
+        "monthly": 60,
+        "annual": 50
       },
       "unit": "per month"
     },
@@ -24,8 +24,8 @@
       "for": "One examiner who also needs endpoint collection, cloud logs and the API",
       "for_short": "Endpoints, cloud logs and API",
       "price": {
-        "monthly": 119,
-        "annual": 99
+        "monthly": 120,
+        "annual": 100
       },
       "unit": "per month",
       "badge": "Most popular"
@@ -36,8 +36,8 @@
       "for": "A DFIR team sharing cases, up to 10 examiners",
       "for_short": "For DFIR teams",
       "price": {
-        "monthly": 107,
-        "annual": 89
+        "monthly": 110,
+        "annual": 90
       },
       "unit": "per examiner per month"
     },
@@ -52,5 +52,7 @@
   "trial_days": 14,
   "launch_discount_percent": 40,
   "portal_url": "",
-  "ask_remote": true
+  "ask_remote": true,
+  "launch_offer_ends": "2027-01-18",
+  "online_checkout": false
 }

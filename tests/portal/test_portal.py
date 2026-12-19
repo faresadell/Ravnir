@@ -500,3 +500,64 @@ class PaidLicences(Base):
         with self.assertRaises(sqlite3.OperationalError):
             db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
             db.execute("DELETE FROM licences")
+
+
+class Checkout(Base):
+    PRICE = lambda n: "pri_" + n * 26
+    CFG = {"environment": "sandbox", "client_token": "test_" + "a1b2c3d4e5" * 3,
+           "prices": {p: {"monthly": "pri_" + (p[0] * 26), "annual": "pri_" + (p[0].upper().lower() + "9" * 25)} for p in ("individual", "professional", "team")},
+           "discounts": {"monthly": "dsc_" + "m" * 26, "annual": "dsc_" + "y" * 26}, "offer_ends": "2027-02-01"}
+
+    def setUp(self):
+        super().setUp()
+        from argus_portal import checkout as CK
+        self.CK = CK
+        self.p.checkout = CK.parse(self.CFG)
+        self.activate()
+
+    def test_buy_page_carries_account_price_and_discount_and_relaxes_csp_only_there(self):
+        r = self.c.get("/portal/buy?plan=professional&cycle=annual")
+        self.assertEqual(r.status_code, 200)
+        aid = self.store.account_by_email("ana@example.com")["id"]
+        for needle in (f'data-account="{aid}"', 'data-price="pri_p' + "9" * 25 + '"', 'data-discount="dsc_' + "y" * 26 + '"',
+                       'data-env="sandbox"', "cdn.paddle.com/paddle/v2/paddle.js", "/static/checkout.js"):
+            self.assertIn(needle, r.text)
+        self.assertIn("https://cdn.paddle.com", r.headers["content-security-policy"])
+        self.assertNotIn("X-Ravnir-Csp", r.headers)
+        self.assertNotIn("script-src 'self' https://cdn", self.c.get("/portal").headers["content-security-policy"])
+        self.assertNotIn("paddle", self.c.get("/portal").headers["content-security-policy"])
+        self.assertNotIn('id="qty"', r.text)
+        self.assertIn('id="qty"', self.c.get("/portal/buy?plan=team&cycle=monthly").text)       # examiners only for Team
+
+    def test_offer_over_means_no_discount_is_sent(self):
+        self.wall[0] = datetime(2027, 2, 2, 12, tzinfo=timezone.utc).timestamp()
+        r = self.c.get("/portal/buy?plan=individual&cycle=monthly")
+        self.assertIn('data-discount=""', r.text)
+
+    def test_unknown_plan_signed_out_and_unconfigured(self):
+        self.assertEqual(self.c.get("/portal/buy?plan=gold&cycle=annual").status_code, 400)
+        self.assertEqual(self.c.get("/portal/buy?plan=team&cycle=weekly").status_code, 400)
+        anon = self.client().get("/portal/buy?plan=team&cycle=annual")
+        self.assertEqual(anon.status_code, 303)
+        self.assertEqual(anon.headers["location"], "/login?next=%2Fportal%2Fbuy%3Fplan%3Dteam%26cycle%3Dannual")
+        self.p.checkout = None
+        self.assertEqual(self.c.get("/portal/buy?plan=team&cycle=annual").status_code, 503)
+
+    def test_login_returns_to_the_buy_page_but_never_to_another_address(self):
+        c = self.client()
+        page = c.get("/login?next=%2Fportal%2Fbuy%3Fplan%3Dteam%26cycle%3Dannual")
+        self.assertIn('name="next" value="/portal/buy?plan=team&amp;cycle=annual"', page.text)
+        r = c.post("/login", data={"email": "ana@example.com", "password": PW, "next": "/portal/buy?plan=team&cycle=annual"}, headers=ORIGIN)
+        self.assertEqual(r.headers["location"], "/portal/buy?plan=team&cycle=annual")
+        for evil in ("https://evil.example/", "//evil.example", "/admin", "/portal/buy?plan=team&cycle=annual&x=1"):
+            r = self.client().post("/login", data={"email": "ana@example.com", "password": PW, "next": evil}, headers=ORIGIN)
+            self.assertEqual(r.headers["location"], "/portal")
+
+    def test_settings_refuse_mismatched_or_secret_looking_values(self):
+        bad = [{**self.CFG, "environment": "production"},                                   # test_ token with production
+               {**self.CFG, "client_token": "pdl_live_apikey" + "x" * 30},                  # an API key is never accepted
+               {**self.CFG, "prices": {"individual": {"monthly": "pri_" + "a" * 26}}},
+               {**self.CFG, "discounts": {"monthly": "nope"}}, {**self.CFG, "offer_ends": "soon"}, {**self.CFG, "extra": 1}]
+        for cfg in bad:
+            with self.assertRaises(self.CK.CheckoutConfigError, msg=str(cfg)[:60]):
+                self.CK.parse(cfg)

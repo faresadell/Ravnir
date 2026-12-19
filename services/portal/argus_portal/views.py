@@ -89,11 +89,11 @@ def check_email(email: str) -> str:
 <p class="muted">Nothing after a few minutes? Check spam, or <a href="/resend">send the link again</a>.</p></section>"""
 
 
-def login(error: str = "", info: str = "", email: str = "", otp: bool = False, csrf: str = "") -> str:
+def login(error: str = "", info: str = "", email: str = "", otp: bool = False, csrf: str = "", nxt: str = "") -> str:
     msg = (notice(error, "error") if error else "") + (notice(info, "ok") if info else "")
     otp_field = field("otp", "Authenticator code", auto="one-time-code", extra=' inputmode="numeric" maxlength="6"',
                       hint="Admins: the 6-digit code from your authenticator app.") if otp else ""
-    return f"""<form class="card" method="post" action="/login" novalidate>{csrf_field(csrf)}<h1>Sign in</h1>{msg}
+    return f"""<form class="card" method="post" action="/login" novalidate>{csrf_field(csrf)}{f'<input type="hidden" name="next" value="{e(nxt)}">' if nxt else ""}<h1>Sign in</h1>{msg}
 {field("email", "Email", type_="email", value=email, auto="email")}
 {field("password", "Password", type_="password", auto="current-password")}{otp_field}
 <button class="btn" type="submit">Sign in</button>
@@ -290,3 +290,44 @@ def admin_reviews(rows: list, csrf: str, msg: str = "") -> str:
              f'<tbody>{body}</tbody></table></div>') if rows else '<p class="muted">No reviews yet.</p>'
     return (f'<h1>Reviews</h1>{admin_nav("/admin/reviews")}{notice(msg, "ok") if msg else ""}<p class="muted">Published reviews are served at '
             f'<code>/reviews.json</code>; <code>scripts/pull_reviews.py</code> copies them into the website.</p>{table}')
+
+
+# ---- subscribe (Paddle checkout) -----------------------------------------------------------------------------------------------------
+PLAN_NAMES = {"individual": "Individual", "professional": "Professional", "team": "Team"}
+LIST_PRICE = {"individual": {"monthly": 60, "annual": 50}, "professional": {"monthly": 120, "annual": 100}, "team": {"monthly": 110, "annual": 90}}
+
+
+def buy_unavailable(contact_url: str) -> str:
+    return (f'<h1>Online purchase is not open yet</h1><p class="lede">Subscriptions are being set up. '
+            f'<a href="{e(contact_url or "/portal")}">Contact us</a> and we will send you a licence.</p>'
+            '<p><a class="btn" href="/portal">Back to my portal</a></p>')
+
+
+def buy_choose() -> str:
+    return ('<h1>Choose a plan</h1><p class="lede">Pick a plan on our website, or here:</p><ul class="plain">'
+            + "".join(f'<li>{e(n)}: <a href="/portal/buy?plan={k}&amp;cycle=annual">annual</a> · '
+                      f'<a href="/portal/buy?plan={k}&amp;cycle=monthly">monthly</a></li>' for k, n in PLAN_NAMES.items()) + "</ul>")
+
+
+def buy_page(user: dict, plan: str, cycle: str, price_id: str, discount_id: str | None, ck, base_url: str) -> str:
+    """All values reach the script as data attributes (the CSP forbids inline script). Nothing here is secret."""
+    per = "per examiner " if plan == "team" else ""
+    qty = (f'<label class="field" for="qty"><span>Number of examiners (1 to 10)</span>'
+           f'<input id="qty" type="number" min="1" max="10" value="1" inputmode="numeric"></label>') if plan == "team" else ""
+    attrs = (f'data-env="{e(ck.environment)}" data-token="{e(ck.client_token)}" data-price="{e(price_id)}" '
+             f'data-discount="{e(discount_id or "")}" data-account="{e(user["id"])}" data-email="{e(user["email"])}" '
+             f'data-company="{e(user["company"])}" data-plan="{e(plan)}" data-cycle="{e(cycle)}" data-success="{e(base_url)}/portal?paid=1"')
+    shown = LIST_PRICE[plan][cycle]
+    off = ('<p class="notice ok" role="status">The launch offer is applied at checkout.</p>' if discount_id else "")
+    return f"""<h1>Subscribe to Ravnir {e(PLAN_NAMES[plan])}</h1>
+<p class="lede">{e(cycle.capitalize())} billing. List price ${shown} {per}per month{', billed yearly' if cycle == 'annual' else ''}.</p>{off}
+<div id="checkout" class="card" {attrs}>
+{qty}
+<p class="muted">You pay on Paddle's secure page. Paddle is the seller of record and sends your receipt. Your licence arrives in this portal
+and by email after the payment. Nothing about your cases is sent to us or to Paddle.</p>
+<button class="btn" id="pay" type="button">Continue to payment</button>
+<p class="alt"><a href="/portal">Back to my portal</a></p>
+<p class="notice error" id="pay-error" role="alert" hidden>Payment could not be opened. Reload the page, or contact us.</p>
+</div>
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+<script src="/static/checkout.js"></script>"""

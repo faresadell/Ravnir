@@ -969,3 +969,27 @@ main,.band.pillars3,.band.statement,.band.stories,.band.eco{border-top:0}
   .ov-head{text-align:left;margin-bottom:3rem}
   .journey .story h3{margin:0}
 }
+
+/* ---- launch offer strip and plan cards (pricing page) ---- */
+.offer{position:relative;display:flex;align-items:center;gap:1.1rem;max-width:44rem;margin:0 auto 1.6rem;padding:1rem 1.4rem;border-radius:16px;
+  background:linear-gradient(180deg,#151c52,#0b1236) padding-box,var(--flare) border-box;border:1.5px solid transparent;color:#fff;
+  box-shadow:0 24px 60px -34px rgba(255,107,53,.7);overflow:hidden}
+.offer::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,177,59,.16) 50%,transparent 65%);
+  transform:translateX(-120%);animation:offer-sheen 5.5s ease 1.2s 2 both;pointer-events:none}
+.offer[hidden]{display:none}
+.offer-pct{flex:none;display:grid;place-items:center;width:3.6rem;height:3.6rem;border-radius:50%;background:var(--flare);color:#1a0b05;
+  font-weight:850;font-size:1.15rem;letter-spacing:-.02em;animation:pulse 2.6s ease-out 3}
+.offer-text{display:flex;flex-direction:column;gap:.2rem;line-height:1.35}
+.offer-text b{font-size:1.08rem}
+.offer-text span{color:var(--on-night-2);font-size:.92rem}
+.offer-left{font-weight:700;color:var(--amber)}
+@keyframes offer-sheen{to{transform:translateX(120%)}}
+@keyframes plan-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+html.js .plans .plan{animation:plan-in .6s ease both}
+html.js .plans .plan:nth-child(2){animation-delay:.08s}
+html.js .plans .plan:nth-child(3){animation-delay:.16s}
+html.js .plans .plan:nth-child(4){animation-delay:.24s}
+html.js .plans .plan:nth-child(5){animation-delay:.32s}
+.plan .price s{text-decoration-thickness:2px;text-decoration-color:rgba(255,107,53,.8)}
+@media (max-width:640px){.offer{flex-direction:column;text-align:center;padding:1.1rem}}
+@media (prefers-reduced-motion:reduce){.offer::after,.offer-pct,html.js .plans .plan{animation:none}}

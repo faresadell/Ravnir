@@ -179,6 +179,38 @@
     btn.addEventListener("click", () => apply(btn.getAttribute("aria-checked") !== "true"));
   });
 
+  // Subscribe links follow the billing switch (they open the portal's buy page for the chosen cycle)
+  $$("[data-billing] button").forEach((b) => b.addEventListener("click", () => {
+    const annual = b.getAttribute("aria-checked") === "true";
+    $$("a[data-buy]").forEach((a) => {
+      const u = new URL(a.href);
+      u.searchParams.set("cycle", annual ? "annual" : "monthly");
+      a.href = u.toString();
+    });
+  }));
+
+  // Launch offer: count down to the fixed end date from site.json. Once the day has passed, hide the offer and show the list prices.
+  $$("[data-offer][data-ends]").forEach((box) => {
+    const end = new Date(box.dataset.ends + "T23:59:59Z").getTime();
+    const left = $("[data-left]", box);
+    const tick = () => {
+      const ms = end - Date.now();
+      if (ms <= 0) {
+        box.hidden = true;
+        $$(".price b[data-lm][data-la]").forEach((b) => { b.dataset.m = b.dataset.lm; b.dataset.a = b.dataset.la; });
+        const sw = $("[data-billing] button");
+        const annual = !!sw && sw.getAttribute("aria-checked") === "true";
+        $$("[data-m][data-a]").forEach((el) => (el.textContent = annual ? el.dataset.a : el.dataset.m));
+        $$(".price s, .price .save").forEach((el) => (el.hidden = true));
+        return true;
+      }
+      const days = Math.ceil(ms / 864e5);
+      if (left) left.textContent = " (" + days + " day" + (days === 1 ? "" : "s") + " left)";
+      return false;
+    };
+    if (!tick()) { const t = setInterval(() => { if (tick()) clearInterval(t); }, 3600e3); }
+  });
+
   // Films open in one lightbox; a scene thumbnail starts its film at that scene
   const lb = $("#ad-box");
   if (lb && typeof lb.showModal === "function") {

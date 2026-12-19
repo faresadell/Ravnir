@@ -144,3 +144,31 @@ host that can read the ledger (or on a copy of it). It is idempotent.
 - No self-service account deletion: the admin disables accounts, and deletion requests go through support (privacy notice).
 - Rate limits are per process.
 - Email templates are English only.
+
+## Checkout (Paddle) and the launch offer
+
+`/portal/buy?plan=individual|professional|team&cycle=monthly|annual` is the only page that talks to Paddle. It needs a signed-in, activated
+account, because the Paddle checkout carries `custom_data: {portal_account, argus_customer}`; Paddle copies it to the subscription, and
+billing uses it to issue the licence (docs/BILLING.md) and to find the account (`import-licences`, above).
+
+- Settings: `ARGUS_PORTAL_CHECKOUT` points to a JSON file of **public** values (`checkout.py`): `environment` (`sandbox`/`production`),
+  the client-side token (`test_…`/`live_…`; an API key is refused, and the token prefix must match the environment), the six `pri_` price ids,
+  optional `dsc_` discount ids for monthly and annual, and `offer_ends`. Without the file the page answers "Online purchase is not open yet".
+- The browser code is `static/checkout.js` (no inline script). It opens Paddle's overlay and never creates a licence. Team asks for 1 to 10
+  examiners (the quantity). The discount id is sent only until `offer_ends`.
+- After sign-in the visitor returns to the buy page; the return address must match one fixed pattern (no open redirect).
+- This page alone relaxes the CSP (`CHECKOUT_CSP`: scripts from `cdn.paddle.com`, frames from Paddle's checkout hosts, inline styles). Every other
+  page keeps `default-src 'none'`. **The exact hosts are not listed in Paddle's public docs that I could read. They are unverified until the
+  first sandbox checkout is opened from the real portal domain; if the overlay does not open, the browser console names the blocked host.**
+- `custom_data` is set in the browser, so a customer could put another account id in it. The only effect is that the licence they paid for
+  appears in that other account; no entitlement or price depends on it.
+- Live accounts: Paddle opens checkout only on approved domains. Submit the portal's domain under Paddle, Settings, Website approval, and
+  finish business verification before the first live sale. In sandbox every domain is accepted.
+- Tests: `tests/portal` `Checkout`.
+
+### Launch offer
+`site/site.json`: `launch_discount_percent` (40) and `launch_offer_ends` (a fixed date, never restarted). The pricing page shows the offer
+with the end date and a day count; after the date the page hides it and shows list prices, and the build drops the discount. In Paddle the
+discount is two **Discounts** (Catalog): monthly, restricted to the three monthly prices, recurring for 12 billing periods; annual, restricted to
+the three annual prices, recurring for 1 billing period; both with the same expiry date. List prices must be 60/50, 120/100 and 110/90 so that
+40% is exact to the cent and the site shows exactly what Paddle charges.

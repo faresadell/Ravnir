@@ -16,9 +16,9 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from argus_core import mfa
 from argus_core.errors import ValidationError
@@ -34,13 +34,22 @@ from starlette.staticfiles import StaticFiles
 
 from . import views as V
 from .mail import build_message
+from . import checkout as CK
 from .store import Store, iso
 
 log = logging.getLogger("argus.portal")
 STATIC = Path(__file__).with_name("static")
 EMAIL = re.compile(r"^[^@\s<>\"']{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
+# After signing in, only the buy page may be the destination: a fixed path and a plain query, never an arbitrary URL (no open redirect).
+NEXT_OK = re.compile(r"^/portal/buy\?plan=[a-z]{1,16}&cycle=[a-z]{1,16}$")
 MAX_FORM = 16 * 1024
 VERIFY_TTL, RESET_TTL = timedelta(hours=24), timedelta(hours=1)
+# Only the buy page loads anything from Paddle, and only what Paddle.js needs. Every other page keeps the strict policy above.
+# (Verified against Paddle's own sandbox before the first real sale: see docs/PORTAL.md, "Checkout".)
+CHECKOUT_CSP = ("default-src 'none'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: https://*.paddle.com; font-src https://*.paddle.com; "
+                "frame-src https://buy.paddle.com https://sandbox-buy.paddle.com; "
+                "connect-src 'self' https://*.paddle.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 SESSION_TTL, ADMIN_SESSION_TTL = timedelta(hours=12), timedelta(hours=8)
 
 
@@ -77,6 +86,7 @@ class Portal:
     sender_name: str = "Ravnir"
     secure_cookies: bool = True
     files: list = field(default_factory=list)
+    checkout: object | None = None           # checkout.Checkout, or None while Paddle is not set up
     hasher: Argon2idHasher = field(default_factory=Argon2idHasher)
     policy: PasswordPolicy = field(default_factory=PasswordPolicy)
     limiter: Limiter = field(default_factory=Limiter)
@@ -259,10 +269,12 @@ def create_app(p: Portal) -> Starlette:
             q = request.query_params
             info = ("Your password is changed. Sign in with the new one." if q.get("reset") else
                     "Your account is active. Sign in." if q.get("activated") else "")
-            return html(V.login(info=info), "Sign in", request)
+            nx = q.get("next", "")
+            return html(V.login(info=info, nxt=nx if NEXT_OK.match(nx) else ""), "Sign in", request)
         if not same_origin(request):
             return Response("cross-origin form refused", status_code=403)
         f = await _form(request)
+        nxt = f.get("next", "") if NEXT_OK.match(f.get("next", "")) else ""
         email, pw, otp = _norm_email(f.get("email", "")), f.get("password", ""), (f.get("otp") or "").strip()
         if not p.limiter.hit("login-ip", _ip(request), 30, 900) or not p.limiter.hit("login-email", email, 10, 900):
             return html(V.login("Too many attempts. Wait 15 minutes and try again.", email=email), "Sign in", request, status=429)
@@ -292,7 +304,7 @@ def create_app(p: Portal) -> Starlette:
                 S.audit(email, "sign_in_failed", acc["id"], "second factor", _ip(request))
                 return html(V.login("Sign-in failed. Check the code and try again.", email=email, otp=True), "Sign in", request,
                             status=401)
-        return start_session(acc, request, "/admin" if acc["role"] == "admin" else "/portal")
+        return start_session(acc, request, "/admin" if acc["role"] == "admin" else (nxt or "/portal"))
 
     async def logout(request: Request):
         sess = current(request)
@@ -358,6 +370,28 @@ def create_app(p: Portal) -> Starlette:
         body = V.portal(a, sess["csrf"], S.trials(a["id"]), S.downloads(a["id"]), p.files, iso(S.clock()), m, p.site("contact.html"),
                         paid=S.paid(a["id"]))
         return html(body, "My portal", request, user=a, csrf=sess["csrf"], wide=True)
+
+    async def buy(request: Request):
+        """The purchase page: signed in, so the Paddle checkout carries this account's id and the licence can come back to it."""
+        sess = need_user(request)
+        if not sess:
+            qs = f"plan={request.query_params.get('plan', '')[:16]}&cycle={request.query_params.get('cycle', 'annual')[:16]}"
+            dest = f"/portal/buy?{qs}"
+            return RedirectResponse(f"/login?next={quote(dest, safe='')}" if NEXT_OK.match(dest) else "/login", status_code=303)
+        a, ck = sess["account"], p.checkout
+        if ck is None:
+            return html(V.buy_unavailable(p.site("contact.html")), "Buy", request, user=a, csrf=sess["csrf"], status=503)
+        plan, cycle = request.query_params.get("plan", ""), request.query_params.get("cycle", "annual")
+        price = ck.price_id(plan, cycle) if cycle in CK.CYCLES else None
+        if plan not in CK.PLANS or not price:
+            return html(V.buy_choose(), "Choose a plan", request, user=a, csrf=sess["csrf"], status=400)
+        today = datetime.fromtimestamp(p.wall(), timezone.utc).date()
+        disc = ck.discount_id(cycle, today)
+        S.audit(a["email"], "buy_opened", a["id"], f"{plan} {cycle}", _ip(request))
+        body = V.buy_page(a, plan, cycle, price, disc, ck, p.base_url)
+        resp = html(body, "Subscribe", request, user=a, csrf=sess["csrf"], wide=True)
+        resp.headers["X-Ravnir-Csp"] = "checkout"        # headers() relaxes the policy for this one page, see CHECKOUT_CSP
+        return resp
 
     async def start_trial(request: Request):
         sess = need_user(request)
@@ -592,7 +626,7 @@ def create_app(p: Portal) -> Starlette:
         Route("/resend", resend, methods=["GET", "POST"]), Route("/login", login, methods=["GET", "POST"]),
         Route("/logout", logout, methods=["POST"]), Route("/forgot", forgot, methods=["GET", "POST"]),
         Route("/reset", reset, methods=["GET", "POST"]),
-        Route("/portal", portal), Route("/portal/trial", start_trial, methods=["POST"]),
+        Route("/portal", portal), Route("/portal/buy", buy), Route("/portal/trial", start_trial, methods=["POST"]),
         Route("/portal/licence/{license_id}", licence_file), Route("/portal/download/{name}", download),
         Route("/account", account), Route("/account/password", change_password, methods=["POST"]),
         Route("/admin", admin_home), Route("/admin/accounts", admin_accounts), Route("/admin/accounts/{account_id}", admin_account),
@@ -608,8 +642,12 @@ def create_app(p: Portal) -> Starlette:
     async def headers(request: Request, call_next):
         resp = await call_next(request)
         h = resp.headers
-        h["Content-Security-Policy"] = ("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; "
-                                        "frame-ancestors 'none'")
+        if h.get("X-Ravnir-Csp") == "checkout":
+            del h["X-Ravnir-Csp"]
+            h["Content-Security-Policy"] = CHECKOUT_CSP
+        else:
+            h["Content-Security-Policy"] = ("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; "
+                                            "frame-ancestors 'none'")
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "same-origin"

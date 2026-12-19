@@ -110,3 +110,22 @@ sends the document printed by `licence` (it contains no secret).
 - configuration rules: encrypted key, owner-only files, wrong passphrase.
 
 No test contacts Paddle.
+
+## Price map for the Paddle catalog (list prices)
+
+`ARGUS_BILLING_PRICE_MAP` is a JSON file from price id to plan. Replace the ids with the ones in your Paddle catalog (sandbox and live
+have different ids, so keep one file for each). Team is billed per examiner: the quantity of the price becomes the seat count.
+
+```json
+{
+  "pri_INDIVIDUAL_MONTHLY": {"plan": "individual", "seats": 1},
+  "pri_INDIVIDUAL_ANNUAL":  {"plan": "individual", "seats": 1},
+  "pri_PROFESSIONAL_MONTHLY": {"plan": "professional", "seats": 1},
+  "pri_PROFESSIONAL_ANNUAL":  {"plan": "professional", "seats": 1},
+  "pri_TEAM_MONTHLY": {"plan": "team", "seats_per_unit": 1},
+  "pri_TEAM_ANNUAL":  {"plan": "team", "seats_per_unit": 1}
+}
+```
+
+Catalog as configured on 2026-12-19 (USD, tax excluded): Individual 60 monthly / 600 annual; Professional 120 / 1200; Team 110 / 1080
+per examiner, quantity 1 to 10. Each launch discount (40%) is applied by Paddle at checkout; licences do not depend on it.
