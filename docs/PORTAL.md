@@ -172,3 +172,6 @@ with the end date and a day count; after the date the page hides it and shows li
 discount is two **Discounts** (Catalog): monthly, restricted to the three monthly prices, recurring for 12 billing periods; annual, restricted to
 the three annual prices, recurring for 1 billing period; both with the same expiry date. List prices must be 60/50, 120/100 and 110/90 so that
 40% is exact to the cent and the site shows exactly what Paddle charges.
+
+
+The live checkout settings (price and discount ids, offer end 2027-02-01) are in `deploy/paddle/checkout.live.json`; only the public `live_` client-side token is still to be filled in.
