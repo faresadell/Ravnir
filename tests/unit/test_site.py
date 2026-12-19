@@ -23,6 +23,8 @@ LEDGER = """## 1. Things
 def cfg(**kw):
     c = json.loads((ROOT / "site" / "site.json").read_text())
     c["legal_reviewed"] = False        # tests start from the unreviewed state; the real flag lives in site.json
+    c.update(company="[Company legal name]", contact_email="[sales@your-domain]", support_email="[support@your-domain]",
+             jurisdiction="[Governing law jurisdiction]")   # tests start from the unset state; real values live in site.json
     c.update(kw)
     return c
 
