@@ -18,12 +18,15 @@ type Answer = {
   matches: number;
   runs: number;
   older_requests: boolean;
-  local_model: string;
+  provider: string;
+  model: string;
   model_status: "off" | "suggested" | "unavailable";
   suggestion: (Ref & { title: string; goal: string }) | null;
 };
 const views = [
-  ["all", "All records"],
+  ["all", "Investigation records"],
+  ["hunts", "Case hunts"],
+  ["gaps", "Coverage gaps"],
   ["findings", "What was found?"],
   ["timeline", "What happened and when?"],
   ["correlations", "What is connected?"],
@@ -38,6 +41,8 @@ export default function AssistantPage() {
 function SearchPanel({ caseId }: { caseId: string }) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState("all");
+  const { requests } = useCase();
+  const [requestId, setRequestId] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,7 +56,9 @@ function SearchPanel({ caseId }: { caseId: string }) {
         await api.post<Answer>("/cases/" + caseId + "/engine/assistant", {
           view,
           query,
+          request_id: view === "hunts" ? "" : requestId.trim(),
           consent_model,
+          ...(consent_model ? { consent_provider: answer?.provider } : {}),
         }),
       );
     } catch (e) {
@@ -66,7 +73,7 @@ function SearchPanel({ caseId }: { caseId: string }) {
     <div className="stack">
       <Card
         title="Case assistant"
-        hint="Search recorded results from the latest 10 requests. Search works without a model."
+        hint="Search the latest 10 requests, one investigation by ID, or case hunts. No model required."
       >
         <form
           className="stack"
@@ -92,6 +99,30 @@ function SearchPanel({ caseId }: { caseId: string }) {
               </button>
             ))}
           </div>
+          {view !== "hunts" && (
+            <label>
+              Investigation ID
+              <input
+                className="input"
+                list="assistant-runs"
+                value={requestId}
+                disabled={busy}
+                maxLength={128}
+                placeholder="Latest 10 requests"
+                onChange={(e) => {
+                  setRequestId(e.target.value);
+                  setAnswer(null);
+                }}
+              />
+              <datalist id="assistant-runs">
+                {requests.data?.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.status}
+                  </option>
+                ))}
+              </datalist>
+            </label>
+          )}
           <label>
             Text or record ID
             <input
@@ -119,8 +150,11 @@ function SearchPanel({ caseId }: { caseId: string }) {
       {answer && (
         <>
           <div role="status">
-            {answer.matches} matches across {answer.runs} investigations ·
-            showing {answer.hits.length} excerpts
+            {answer.matches} matches{" "}
+            {view === "hunts"
+              ? "in case hunts"
+              : `across ${answer.runs} investigations`}{" "}
+            · showing {answer.hits.length} excerpts
             {answer.older_requests ? " · older requests excluded" : ""}
           </div>
           {!answer.hits.length && (
@@ -129,18 +163,25 @@ function SearchPanel({ caseId }: { caseId: string }) {
               investigation coverage.
             </Notice>
           )}
-          {answer.local_model && answer.hits.length > 0 && (
+          {answer.model && answer.hits.length > 0 && (
             <Card
               title="Optional goal suggestion"
-              hint="One request only. Sends record categories, severity levels and specialist IDs to a model on this server. No actions run."
+              hint="One request only. Sends categories, severity bands and specialist IDs for up to 30 matching records. No evidence text, filenames or query. No actions run."
             >
+              {answer.provider !== "local" && (
+                <Notice tone="warn">
+                  External service · {answer.provider}. These categories will
+                  leave your server. Check the case sharing policy before
+                  allowing.
+                </Notice>
+              )}
               <button
                 className="btn"
                 disabled={busy}
-                onClick={() => void search(answer.local_model)}
+                onClick={() => void search(answer.model)}
               >
                 <Sparkles size={16} />
-                Allow once · {answer.local_model}
+                Allow once · {answer.provider} / {answer.model}
               </button>
               {answer.model_status === "unavailable" && (
                 <Notice tone="warn">
@@ -185,9 +226,15 @@ function SearchPanel({ caseId }: { caseId: string }) {
                 </p>
                 <div className="row small">
                   <code className="break">{hit.record_id}</code>
-                  <Link href={base + "/" + hit.request_id}>
-                    Open investigation {hit.request_id.slice(0, 8)} →
-                  </Link>
+                  {hit.group === "hunts" ? (
+                    <Link href={"/hunts/" + encodeURIComponent(hit.record_id)}>
+                      Open hunt →
+                    </Link>
+                  ) : (
+                    <Link href={base + "/" + hit.request_id}>
+                      Open investigation {hit.request_id.slice(0, 8)} →
+                    </Link>
+                  )}
                 </div>
               </Card>
             </section>

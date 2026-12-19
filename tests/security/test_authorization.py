@@ -105,6 +105,8 @@ OPS = {
     "decide_incident_task": (Permission.INCIDENT_APPROVE, lambda t, p: t.svc.decide_incident_task(p, t.itask, "approve")),
     "license_status": (Permission.SELF_SERVICE, lambda t, p: t.svc.license_status(p)),
     "install_license": (Permission.LICENSE_MANAGE, lambda t, p: t.svc.install_license(p, "{}")),
+    "ai_settings": (Permission.AI_MANAGE, lambda t, p: t.svc.ai_settings(p)),
+    "configure_ai": (Permission.AI_MANAGE, lambda t, p: t.svc.configure_ai(p, "none")),
     "support_bundle": (Permission.SUPPORT_BUNDLE, lambda t, p: t.svc.support_bundle(p)),
     "export_case": (Permission.CASE_EXPORT, lambda t, p: t.svc.export_case(p, t.case.id)),
     "set_user_role": (Permission.USER_MANAGE, lambda t, p: t.svc.set_user_role(p, "u-other", "examiner")),
@@ -206,7 +208,7 @@ EXPECTED = {
               "retention_overview", "legal_hold", "set_legal_hold", "request_disposal", "list_disposals", "get_disposal", "decide_disposal",
               "execute_disposal", "collection_profiles", "create_enrollment_token", "list_enrollment_tokens", "revoke_enrollment_token",
               "list_endpoints", "get_endpoint", "revoke_endpoint", "mfa_status", "mfa_enroll", "mfa_activate", "mfa_disable", "admin_mfa_reset",
-              "link_external_identity", "list_external_identities", "unlink_external_identity", "support_bundle"},
+              "link_external_identity", "list_external_identities", "unlink_external_identity", "support_bundle", "ai_settings", "configure_ai"},
     "norole": set(),
 }
 

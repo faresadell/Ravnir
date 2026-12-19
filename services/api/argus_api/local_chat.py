@@ -1,34 +1,76 @@
-"""Optional API-side adapter for an operator-provisioned local model."""
+"""Explicit provider destinations. No URL input, proxy, redirect handling, retries or raw errors."""
 import http.client
 import json
-import os
-import re
 
-
-def configured_model():
-    model = os.environ.get("RAVNIR_LOCAL_CHAT_MODEL", "")
-    return model if re.fullmatch(r"[a-zA-Z0-9_.:-]{1,96}", model) else ""
+DESTINATIONS = {
+    "openai": ("api.openai.com", "/v1/chat/completions"),
+    "xai": ("api.x.ai", "/v1/chat/completions"),
+    "anthropic": ("api.anthropic.com", "/v1/messages"),
+}
 
 
 class LocalChat:
-    """OpenAI-compatible local endpoint. No proxy, redirects, credentials or caller-defined hosts."""
+    provider = "local"
+
     def __init__(self, model):
         self.model = model
 
+    def connect(self):
+        return http.client.HTTPConnection("127.0.0.1", 8080, timeout=8), "/v1/chat/completions"
+
+    def headers(self):
+        return {"Content-Type": "application/json"}
+
     def complete(self, messages, max_tokens, temperature):
-        conn = http.client.HTTPConnection("127.0.0.1", 8080, timeout=8)
+        self.usage = {}
+        conn, path = self.connect()
         try:
-            payload = json.dumps(dict(model=self.model, messages=messages, max_tokens=max_tokens,
-                                      temperature=temperature, stream=False))
-            conn.request("POST", "/v1/chat/completions", body=payload, headers={"Content-Type": "application/json"})
+            data = dict(model=self.model, messages=messages, max_tokens=max_tokens, temperature=temperature, stream=False)
+            if self.provider == "anthropic":
+                data["system"] = messages[0]["content"]
+                data["messages"] = messages[1:]
+            conn.request("POST", path, body=json.dumps(data), headers=self.headers())
             res = conn.getresponse()
             if res.status != 200:
-                raise ValueError("local model unavailable")
+                raise ValueError("model unavailable")
             raw = res.read(16385)
             if len(raw) > 16384:
                 raise ValueError("oversized model response")
-            return json.loads(raw)["choices"][0]["message"]["content"]
-        except http.client.HTTPException as error:
-            raise ValueError("invalid model response") from error
+            result = json.loads(raw)
+            usage = result.get("usage") if isinstance(result, dict) else None
+            if isinstance(usage, dict):
+                for target, alt in (("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens")):
+                    value = usage.get(target, usage.get(alt))
+                    if type(value) is int and 0 <= value <= 100_000_000:
+                        self.usage[target] = value
+            if self.provider == "anthropic":
+                return result["content"][0]["text"]
+            return result["choices"][0]["message"]["content"]
+        except (http.client.HTTPException, OSError, KeyError, TypeError, IndexError, ValueError, RecursionError):
+            raise ValueError("model response unavailable") from None
         finally:
             conn.close()
+
+
+class HostedChat(LocalChat):
+    def __init__(self, config):
+        self.model = config.model
+        self.provider = config.provider
+        self._key = config.key
+
+    def connect(self):
+        host, path = DESTINATIONS[self.provider]
+        return http.client.HTTPSConnection(host, timeout=12), path
+
+    def headers(self):
+        if self.provider == "anthropic":
+            return {**super().headers(), "x-api-key": self._key, "anthropic-version": "2023-06-01"}
+        return {**super().headers(), "Authorization": "Bearer " + self._key}
+
+
+def adapter(config):
+    if config.provider == "none":
+        return None
+    if config.provider == "local":
+        return LocalChat(config.model)
+    return HostedChat(config)

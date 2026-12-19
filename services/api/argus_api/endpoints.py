@@ -413,6 +413,15 @@ def h_user_reset(c: Ctx):
 
 
 # ---- cases ---------------------------------------------------------------------------------------------------------------
+def h_ai_settings(c: Ctx):
+    return _one(S.AiSettingsOut, c.svc.ai_settings(c.principal))
+
+
+def h_configure_ai(c: Ctx):
+    return _one(S.AiSettingsOut, c.svc.configure_ai(c.principal, c.body.provider, c.body.model,
+                                                   c.body.api_key.get_secret_value() if c.body.api_key else ""))
+
+
 def h_license(c: Ctx):
     return _one(S.LicenseStatusOut, c.svc.license_status(c.principal))
 
@@ -919,8 +928,8 @@ def h_engine_verify(c: Ctx):
 
 
 def h_case_assistant(c: Ctx):
-    from .local_chat import LocalChat, configured_model
-    result = c.svc.case_assistant(c.principal, c.params["case_id"], provider=LocalChat(configured_model()), **c.body.model_dump())
+    from .local_chat import adapter
+    result = c.svc.case_assistant(c.principal, c.params["case_id"], adapter=adapter, **c.body.model_dump())
     return S.AssistantOut.model_validate(result).model_dump(mode="json")
 
 
@@ -1008,6 +1017,10 @@ ENDPOINTS: list[Endpoint] = [
     E("POST", "/v1/auth/password", "change_password", "Change own password; revokes all own sessions", "auth",
       h_password, body=S.PasswordChangeIn, status=204, rate="sensitive"),
     # accounts
+    E("GET", "/v1/admin/ai", "ai_settings", "Read provider configuration without credentials (admin)", "engine",
+      h_ai_settings, response=S.AiSettingsOut),
+    E("POST", "/v1/admin/ai", "ai_configure", "Replace or disable a provider (admin)", "engine",
+      h_configure_ai, body=S.AiSettingsIn, response=S.AiSettingsOut, rate="sensitive"),
     E("GET", "/v1/license", "license_status", "Licence state, plan, entitlements and usage (verified offline; never phones home)", "license",
       h_license, response=S.LicenseStatusOut),
     E("POST", "/v1/license", "license_install", "Install a vendor-signed licence (admin); the signature is verified before it is recorded",
@@ -1290,7 +1303,7 @@ ENDPOINTS: list[Endpoint] = [
     E("GET", "/v1/engine/director/goals", "director_goals", "Goals the rule-based Director can plan (no model is used)", "engine",
       h_director_goals, response=S.DirectorGoalOut, is_list=True),
     E("POST", "/v1/cases/{case_id}/engine/assistant", "case_assistant",
-      "Search recent case results and optionally request a local goal suggestion", "engine",
+      "Search recent case results and optionally request a goal suggestion with named provider consent", "engine",
       h_case_assistant, body=S.AssistantIn, response=S.AssistantOut, rate="sensitive",
       precheck=(P.ENGINE_READ, "case", "case_id")),
     E("POST", "/v1/cases/{case_id}/engine/director/preview", "director_preview",

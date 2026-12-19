@@ -33,6 +33,19 @@ class CaseAssistant(ApiTestCase):
     def ask(self, who="alice", **body):
         return self.call("POST", self.url, who, json=body)
 
+    def test_scope_hunts_and_gaps(self):
+        other = self.call("POST", "/v1/cases", "alice", json={"name": "Other", "description": ""}).json()
+        url = f"/v1/cases/{other['id']}/engine/assistant"
+        for rid in (self.rid, "absent"):
+            self.assertEqual(self.call("POST", url, "alice", json={"request_id": rid}).status_code, 404)
+        self.assertTrue(self.ask(request_id=self.rid, view="timeline").json()["hits"])
+        self.assertEqual(self.ask(request_id=self.rid, view="gaps").json()["runs"], 1)
+        hunt = self.call("POST", self.path + "/hunts", "alice", json={"kind": "library", "library_id": "sudo_use"}).json()
+        self.assertEqual(self.ask(view="hunts", query=hunt["id"]).json()["hits"][0]["record_id"], hunt["id"])
+        self.assertEqual(self.ask(view="hunts", request_id=self.rid).status_code, 422)
+        self.assertEqual(self.call("POST", url, "alice", json={"view": "hunts"}).json()["hits"], [])
+        self.assertEqual(A.gaps({"params": {"scope": {"evidence_ids": ["x"]}}}, [])[0]["id"], "x")
+
     @patch.dict(os.environ, RAVNIR_LOCAL_CHAT_MODEL="test-local")
     @patch.object(LocalChat, "complete", return_value='{"goal":"linux_triage","index":0}')
     def test_per_call_consent_and_citations(self, complete):
@@ -68,6 +81,64 @@ class CaseAssistant(ApiTestCase):
         self.assertEqual(self.ask(consent_model="test-local").status_code, 422)
         self.assertEqual(self.ask().json()["local_model"], "")
         complete.assert_not_called()
+
+    @patch("http.client.HTTPSConnection")
+    def test_encrypted_settings_named_consent_and_provider_isolation(self, connection):
+        from argus_core.mfa import SecretBox
+        from secrets import token_bytes, token_hex
+        box = SecretBox(token_bytes(32))
+        path = self.svc.store.root.parent / "assistant.enc"
+        self.addCleanup(path.unlink, missing_ok=True)
+        admin = "/v1/admin/ai"
+        key = "fixture-" + token_hex(24)
+        def configure(provider, who="root.admin", **kwargs):
+            r = self.call("POST", admin, who, json={"provider": provider, **kwargs})
+            self.assertNotIn(key, r.text)
+            return r
+        self.assertEqual(configure("openai", model="demo", api_key=key).status_code, 422)
+        with patch.object(self.svc.authenticator, "mfa_box", box):
+            self.assertEqual(configure("openai", who="alice", model="demo", api_key=key).status_code, 403)
+            self.assertEqual(self.call("GET", admin, "bob").status_code, 403)
+            self.assertEqual(configure("openai", model="demo", api_key=key, url="https://example.invalid").status_code, 422)
+            self.assertEqual(configure("local", model="sk-private-fixture").status_code, 422)
+            for name, host in (("openai", "api.openai.com"), ("xai", "api.x.ai"), ("anthropic", "api.anthropic.com")):
+                connection.reset_mock()
+                configured = configure(name, model="demo", api_key=key)
+                self.assertEqual(configured.status_code, 200, configured.text)
+                self.assertTrue(configured.json()["key_configured"])
+                self.assertNotIn(key, path.read_text())
+                self.assertNotIn(key, self.call("GET", admin, "root.admin").text)
+                self.assertEqual(self.ask().json()["provider"], name)
+                self.assertEqual(self.ask(consent_model="demo").status_code, 422)
+                self.assertEqual(self.ask(who="bob", consent_model="demo", consent_provider=name).status_code, 403)
+                connection.assert_not_called()
+                response = connection.return_value.getresponse.return_value
+                response.status = 200
+                suggestion = '{"goal":"linux_triage","index":0}'
+                response.read.return_value = json.dumps({"usage": {"input_tokens": 17, "output_tokens": key}, "choices": [{"message": {"content": suggestion}}],
+                                                         "content": [{"text": suggestion}]}).encode()
+                r = self.ask(consent_model="demo", consent_provider=name)
+                self.assertEqual(r.json()["model_status"], "suggested")
+                self.assertNotIn(key, r.text)
+                connection.assert_called_once_with(host, timeout=12)
+                sent = connection.return_value.request.call_args
+                self.assertNotIn(key, sent.kwargs["body"])
+                self.assertNotIn("203.0.113.5", sent.kwargs["body"])
+                self.assertIn(key, str(sent.kwargs["headers"]))
+                self.assertEqual(sent.args[1], "/v1/messages" if name == "anthropic" else "/v1/chat/completions")
+                response.status = 307
+                self.assertEqual(self.ask(consent_model="demo", consent_provider=name).json()["model_status"], "unavailable")
+                self.assertEqual(connection.call_count, 2)
+            self.assertNotIn(key, str([e.payload for e in self.svc.repo.audit_chain()]))
+            reads = [e.payload["details"] for e in self.svc.repo.audit_chain() if e.payload["action"] == "case_assistant_read"]
+            self.assertTrue(any(r.get("usage") == {"input_tokens": 17} for r in reads))
+            consents = [e.payload["details"] for e in self.svc.repo.audit_chain() if e.payload["action"] == "assistant_model_consent"]
+            self.assertEqual(len(consents[-1]["prompt_sha256"]), 64)
+            path.write_bytes(b"tampered")
+            self.assertEqual(self.ask().json()["provider"], "none")
+            self.assertEqual(self.ask(consent_model="demo", consent_provider="anthropic").status_code, 422)
+            self.assertEqual(configure("none").status_code, 200)
+            self.assertEqual(self.ask().json()["provider"], "none")
 
 
 class ModelBoundary(unittest.TestCase):

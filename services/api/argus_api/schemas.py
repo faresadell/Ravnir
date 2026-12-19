@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
 class In(BaseModel):
@@ -698,8 +698,26 @@ class DirectorProgressOut(Out):
     failed: list[dict[str, Any]]
 
 
+class AiSettingsIn(In):
+    provider: Literal["none", "local", "xai", "openai", "anthropic"]
+    model: str = Field(default="", max_length=96)
+    api_key: Optional[SecretStr] = Field(default=None, repr=False)
+
+
+REQUEST_MODELS.append(AiSettingsIn)
+
+
+class AiSettingsOut(Out):
+    provider: str
+    model: str
+    key_configured: bool
+    encryption_available: bool
+
+
 class AssistantIn(In):
-    view: Literal["all", "findings", "timeline", "observations", "correlations", "hypotheses"] = "all"
+    consent_provider: Literal["local", "xai", "openai", "anthropic"] = "local"
+    request_id: str = Field(default="", max_length=128)
+    view: Literal["hunts", "gaps", "all", "findings", "timeline", "observations", "correlations", "hypotheses"] = "all"
     query: str = Field(default="", max_length=160)
     consent_model: str = Field(default="", max_length=96)
 
@@ -729,6 +747,8 @@ class AssistantOut(Out):
     runs: int
     older_requests: bool
     hits: list[AssistantHitOut]
+    provider: str
+    model: str
     local_model: str
     model_status: Literal["off", "suggested", "unavailable"]
     suggestion: Optional[GoalSuggestionOut]

@@ -1222,29 +1222,74 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
     def get_engine_request(self, principal: Principal, request_id: str) -> dict:
         return self._engine_request_view(request_id)
 
+    @requires(Permission.AI_MANAGE)
+    def ai_settings(self, principal: Principal) -> dict:
+        from . import ai_config
+        box = getattr(self.authenticator, "mfa_box", None)
+        return ai_config.load(self.store.root.parent, box).public(box)
+
+    @requires(Permission.AI_MANAGE)
+    def configure_ai(self, principal: Principal, provider: str, model: str = "", api_key: str = "") -> dict:
+        from . import ai_config
+        box = getattr(self.authenticator, "mfa_box", None)
+        config = ai_config.Config(provider, model, api_key).validate()
+        self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "ai_settings_requested", "service", "assistant",
+                                            {"provider": provider}))
+        ai_config.save(self.store.root.parent, box, config)
+        self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "ai_settings_changed", "service", "assistant",
+                                            {"provider": provider, "model": model}))
+        return config.public(box)
+
     @requires(Permission.ENGINE_READ, "case", "case_id")
     def case_assistant(self, principal: Principal, case_id: str, *, view: str = "all", query: str = "", consent_model: str = "",
-                       provider=None) -> dict:
+                       consent_provider: str = "local", request_id: str = "", adapter=None) -> dict:
         from .engine import assistant as A
         if view not in A.VIEWS or not isinstance(query, str) or len(query) > 160 or not isinstance(consent_model, str):
             raise ValidationError("invalid assistant search")
         owner = self.repo.get_case(case_id).created_by == principal.actor_id
-        model = provider.model if owner and provider else ""
+        from . import ai_config
+        config = ai_config.Config()
+        if owner and adapter:
+            try:
+                config = ai_config.load(self.store.root.parent, getattr(self.authenticator, "mfa_box", None))
+            except ValidationError:
+                if consent_model:
+                    raise
+        model = config.model
         if consent_model:
             if not owner:
                 self._deny(principal, Permission.ENGINE_READ, "case", case_id, "not_case_owner")
-            if model != consent_model:
-                raise ValidationError("local model disabled or changed, refresh the search")
-        out = A.retrieve(self.repo.list_engine_requests(case_id, A.WINDOW + 1), view, query)
-        out.update(local_model=model, suggestion=None, model_status="off")
+            if model != consent_model or config.provider != consent_provider:
+                raise ValidationError("provider or model disabled or changed, refresh the search")
+        if view == "hunts":
+            if request_id:
+                raise ValidationError("hunts are case-wide")
+            out = A.hunt_search(self.list_case_hunts(principal, case_id), query)
+        else:
+            if request_id:
+                req = self.repo.get_engine_request(request_id)
+                if req["case_id"] != case_id:
+                    raise NotFoundError("engine request not found")
+                requests = [req]
+            else:
+                requests = self.repo.list_engine_requests(case_id, A.WINDOW + 1)
+            out = A.retrieve(requests, view, query, self.repo.list_engine_tasks)
+        out.update(local_model=model if config.provider == "local" else "", model=model, provider=config.provider,
+                   suggestion=None, model_status="off")
+        metrics = {}
         if consent_model and out["hits"]:
-            self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "assistant_model_consent", "case", case_id,
-                                                {"provider": "loopback", "model": model, "records": len(out["hits"])}))
+            import json
             agents = {a["id"] for a in self.engine_list_agents(principal)}
-            out["suggestion"] = A.suggest(out["hits"], provider, agents)
+            digest = hashlib.sha256(json.dumps(A.prompt(out["hits"], agents), sort_keys=True).encode()).hexdigest()
+            metrics = {"prompt_sha256": digest, "provider": config.provider, "model": model}
+            self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "assistant_model_consent", "case", case_id,
+                                                {**metrics, "records": len(out["hits"])}))
+            client = adapter(config)
+            out["suggestion"] = A.suggest(out["hits"], client, agents)
+            metrics["usage"] = getattr(client, "usage", {})
             out["model_status"] = "suggested" if out["suggestion"] else "unavailable"
         self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "case_assistant_read", "case", case_id,
-                                            {"view": view, "matches": out["matches"], "model_status": out["model_status"]}))
+                                            {**metrics, "view": view, "matches": out["matches"], "model_status": out["model_status"]}))
         return out
 
     @requires(Permission.ENGINE_READ, "case", "case_id")
