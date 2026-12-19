@@ -284,7 +284,7 @@ class EngineRunner:
             status = "cancelled"
         else:
             status = "completed"
-        self.repo.finish_engine_request(rid, self.owner, status=status, result=consolidate(status, tasks_final), at=self.clock())
+        self.repo.finish_engine_request(rid, self.owner, status=status, result=consolidate(status, tasks_final, request_id=rid), at=self.clock())
 
     def _settle(self, t: dict, to: TaskState, code: str, message: str) -> bool:
         """Move a task that is still `queued` (never started) to a terminal state."""

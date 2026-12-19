@@ -46,7 +46,7 @@ python3 "$ROOT/scripts/synthetic_evidence.py" "$WORK/evidence" > /dev/null
 ARGUS_API_PORT="$API_PORT" python3 -m argus_api > "$WORK/api.log" 2>&1 & PIDS+=($!)
 # exec the interpreter directly (not the cli() function): backgrounding a function forks a subshell, $! would be that subshell, and cleanup
 # would leave the real runner orphaned with a database handle into the deleted temp dir.
-ARGUS_SESSION_FILE="$WORK/runner.session" python3 -m argus_core.cli engine-serve --max-requests 2 --idle-poll 0.5 > "$WORK/runner.log" 2>&1 & PIDS+=($!)
+ARGUS_SESSION_FILE="$WORK/runner.session" python3 -m argus_core.cli engine-serve --max-requests 3 --idle-poll 0.5 > "$WORK/runner.log" 2>&1 & PIDS+=($!)
 # The console is built with output: "standalone"; run that server exactly as the container does.
 SA="$ROOT/apps/web/.next/standalone"
 [ -f "$SA/server.js" ] || { echo "e2e: build the console first (cd apps/web && npm ci && npm run build)"; exit 1; }

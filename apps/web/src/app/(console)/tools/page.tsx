@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Bot, Boxes, ShieldCheck, Wrench } from "lucide-react";
 import { Async, Card, Empty, Notice, PageHeader, StatusBadge } from "@/components/ui";
@@ -20,6 +21,7 @@ function Specialists() {
             <Card key={a.id} title={<span className="row"><Bot size={15} /> {a.name}</span>} hint={<code>{a.id} v{a.version}</code>} actions={<StatusBadge value={a.status === "active" ? "available" : a.status} label={a.status} pulse={false} />}>
               <div className="stack-sm">
                 <p className="small muted">{a.description}</p>
+                <Link href={`/tools/${encodeURIComponent(a.id)}`}>Agent reference</Link>
                 <div className="pill-list">
                   {a.capabilities.map((c, i) => {
                     const name = String(c.name ?? c.capability ?? c.id ?? i);
@@ -43,6 +45,7 @@ function Specialists() {
 }
 
 function EngineTools() {
+  const agents = useApi<EngineAgent[]>("/engine/agents");
   const q = useApi<EngineTool[]>("/engine/tools");
   const [only, setOnly] = useState<"all" | "available" | "unavailable">("all");
   return (
@@ -79,7 +82,10 @@ function EngineTools() {
                   {rows.map((t) => (
                     <tr key={t.id}>
                       <td style={{ maxWidth: 300 }}>
-                        <div style={{ fontWeight: 600 }}>{t.name}</div>
+                        <div className="row"><Wrench size={24} color={t.availability === "available" ? "var(--ok)" : "var(--muted)"} /> <strong>{t.name}</strong></div>
+                        {agents.data?.filter(a => a.permissions.includes("tool.invoke:" + t.id)).map(a => (
+                          <div key={a.id} className="small">Authorized · <Link href={`/tools/${encodeURIComponent(a.id)}`}>{a.name}</Link></div>
+                        ))}
                         <div className="small faint"><code>{t.id}</code> v{t.version}{t.intrusive && <span className="badge badge-warn" style={{ marginInlineStart: 6 }}>intrusive</span>}</div>
                         <div className="small muted">{t.description}</div>
                       </td>

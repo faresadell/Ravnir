@@ -188,7 +188,7 @@ Each phase ends with tests that ran, docs, a ledger update and a push.
 
 | Phase | Scope | Done when |
 |---|---|---|
-| A1 | **API and engine done (docs/DIRECTOR.md); console dialog still to do.** Director agent, rule-based (no LLM): goal templates → capability sets → task graph with budgets; progress API; console "Investigate" dialog | unit + API + e2e tests: a synthetic Windows case runs end to end from one goal; budgets stop runaway plans; every task appears in the audit log |
+| A1 | **API and engine done (docs/DIRECTOR.md); inline console controls available. Pre-submit preview pending.** Director agent, rule-based (no LLM): goal templates → capability sets → task graph with budgets; progress API; console "Investigate" dialog | unit + API + e2e tests: a synthetic Windows case runs end to end from one goal; budgets stop runaway plans; every task appears in the audit log |
 | A2 | **Done as a report-path gate (docs/VERIFIER.md).** Verifier agent; report blocked when a finding lacks evidence/tool/run/basis | tests with deliberately broken findings |
 | A3 | **Done as a proposals-only service component (docs/ADVISOR.md).** Original scope: missing specialist agents: threat intel (offline), hunting, incident response (proposals only), endpoint (proposals only) | each agent has spec, schemas, tests; proposals require two-person approval (security tests) |
 | A4 | Tools catalogue page with icons, versions, licences, install state | web e2e; page shows only detected tools |
@@ -196,7 +196,7 @@ Each phase ends with tests that ran, docs, a ledger update and a push.
 | A6 | Assistant panel grounded in case data, with citations; prompt-injection tests | evaluation set passes: every answer cites existing ids; injection strings in evidence do not change behaviour |
 | A7 | Director with LLM suggestions (validated by the planner) and AI-drafted narrative (labelled) | tests: invalid suggestions rejected; narrative stored as hypothesis with refs |
 | A8 | TShark protocol summaries; "Open in Wireshark" export; Autopsy data-source export and report import | tests with synthetic PCAP and Autopsy-format exports; licence notes in LICENSE_MATRIX |
-| A9 | Docs: one page per agent (what it does, tools, permissions, limits), user guide for Investigate and the assistant, admin guide for AI settings | docs reviewed; site claims only after the ledger rows are V |
+| A9 | Dynamic specialist references at /tools/[agentId]. Remaining docs: one page per agent (what it does, tools, permissions, limits), user guide for Investigate and the assistant, admin guide for AI settings | docs reviewed; site claims only after the ledger rows are V |
 
 ## 7. Decisions the owner must make
 

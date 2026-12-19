@@ -1,18 +1,22 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { FileUp, HardDrive, ShieldCheck, Upload, X } from "lucide-react";
 import { useCase } from "@/components/case-context";
 import { Async, Card, Empty, Hash, Notice, StatusBadge, Time, errText, useToast } from "@/components/ui";
-import { uploadEvidence, useApi } from "@/lib/api";
+import { api, uploadEvidence, useApi } from "@/lib/api";
 import { classifications } from "@/lib/engine";
 import { actor, bytes, evidenceTypeLabel } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import type { EngineRequest, Evidence } from "@/lib/types";
 
-function UploadPanel({ onDone }: { onDone: () => void }) {
-  const { caseId } = useCase();
+function UploadPanel({ onDone, onSaved }: { onDone: () => void; onSaved: () => void }) {
+  const { caseId, requests, evidence } = useCase();
+  const router = useRouter();
+  const [planning, setPlanning] = useState(false);
+  const [auto, setAuto] = useState(false);
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -47,10 +51,24 @@ function UploadPanel({ onDone }: { onDone: () => void }) {
       setSource("");
       setDeclared("");
       if (input.current) input.current.value = "";
-      onDone();
+      if (auto) {
+        setPlanning(true);
+        abortRef.current = null;
+        try {
+          if (ev.state !== "available") throw new Error("Evidence is unavailable.");
+          const run = await api.post<EngineRequest>(`/cases/${caseId}/engine/director`, { evidence_ids: [ev.id], goal: "full_triage" });
+          evidence.reload();
+          requests.reload();
+          router.push(`/cases/${caseId}/investigations/${run.id}`);
+        } catch (err) {
+          onSaved();
+          setError("Evidence saved. Check Investigations before retrying analysis. " + errText(err));
+        }
+      } else onDone();
     } catch (err) {
       setError(errText(err));
     } finally {
+      setPlanning(false);
       setProgress(null);
       abortRef.current = null;
     }
@@ -108,10 +126,11 @@ function UploadPanel({ onDone }: { onDone: () => void }) {
             <span className="help">If given, Ravnir refuses the upload unless the computed hash matches.</span>
           </div>
         </div>
+        <label className="checkbox"><input type="checkbox" checked={auto} disabled={progress !== null} onChange={e=>setAuto(e.target.checked)} />Start full triage after upload (rule-based Director)</label>
         {progress !== null && (
           <div className="stack-sm">
             <div className="row-between small">
-              <span>{progress < 1 ? "Uploading…" : "Hashing and storing on the server…"}</span>
+              <span>{planning ? "Starting triage…" : progress < 1 ? "Uploading…" : "Hashing and storing on the server…"}</span>
               <span className="muted">{Math.round(progress * 100)}%</span>
             </div>
             <div className="progress">
@@ -124,7 +143,7 @@ function UploadPanel({ onDone }: { onDone: () => void }) {
           <button className="btn btn-primary" disabled={!file || shaInvalid || progress !== null}>
             <ShieldCheck size={15} /> Ingest evidence
           </button>
-          {progress !== null && (
+          {progress !== null && !planning && (
             <button type="button" className="btn" onClick={() => abortRef.current?.()}>
               Cancel upload
             </button>
@@ -151,7 +170,7 @@ export default function EvidencePage() {
           <Upload size={15} /> {showUpload ? "Hide upload" : "Add evidence"}
         </button>
       </div>
-      {(showUpload || evidence.data?.length === 0) && <UploadPanel onDone={() => { evidence.reload(); setShowUpload(false); }} />}
+      {(showUpload || evidence.data?.length === 0) && <UploadPanel onSaved={() => { setShowUpload(true); evidence.reload(); }} onDone={() => { evidence.reload(); setShowUpload(false); }} />}
       <Card title="Evidence inventory" flush hint={latestDone ? "Content type from the latest completed investigation (classified by signature, never by file extension)" : "Run an investigation to classify items by content"}>
         <Async q={evidence}>
           {(items) =>

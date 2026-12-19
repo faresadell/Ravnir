@@ -358,6 +358,17 @@ try {
     await step("launch an investigation over both items", async () => {
       await page.goto(`${caseUrl}/investigations`);
       for (const f of ["synthetic-auth.log", "synthetic-capture.pcap"]) await page.getByRole("checkbox", { name: f }).check();
+      await page.getByLabel("Use Director goals and budgets").check();
+      await page.getByLabel("Investigation goal").selectOption("full_triage");
+      await page.getByLabel("Task limit").fill("1");
+      const directorUrl = `${BASE}/api/v1/cases/${caseUrl.split("/").pop()}/engine/director`;
+      expectedFailures.add(directorUrl);
+      const refusal = page.waitForResponse(r => r.url() === directorUrl && r.status() === 422);
+      await page.getByRole("button", { name: "Run investigation" }).click();
+      await page.getByText(/budget allows 1/).waitFor();
+      await refusal;
+      expectedFailures.delete(directorUrl);
+      await page.getByLabel("Task limit").fill("78");
       await page.getByRole("button", { name: "Run investigation" }).click();
       await page.waitForURL(/\/investigations\/[^/]+$/, { timeout: 15000 });
       invUrl = page.url();
@@ -380,6 +391,11 @@ try {
       await page.reload();
       await page.getByText("completed").first().waitFor();
       await shot(page, "09-investigation");
+      await page.getByRole("tab", { name: /Verifier & Advisor/ }).click();
+      const verification = (await inPage(page, `${BASE}/api/v1/engine/requests/${invUrl.split("/").pop()}/verification`)).json;
+      expect(verification.verdict === "passed", JSON.stringify(verification.problems));
+      await page.getByText(/Verification passed/).waitFor();
+      await page.getByRole("button", { name: /Download IOC CSV/ }).waitFor();
     });
 
     await step("findings: evidence references and analyst review", async () => {
@@ -552,7 +568,23 @@ try {
       await shot(page, "13b-export");
     });
 
+    await step("upload with automatic full triage opens the resulting investigation", async () => {
+      await page.goto(`${caseUrl}/evidence`);
+      await page.getByRole("button", { name: "Add evidence" }).click();
+      await page.getByLabel("Evidence file").setInputFiles({
+        name: "automatic.log", mimeType: "text/plain",
+        buffer: Buffer.from("2025-11-28T10:00:01+00:00 web sshd[11]: Failed password for root from 203.0.113.9 port 4000 ssh2\n"),
+      });
+      await page.getByLabel("Start full triage").check();
+      await page.getByRole("button", { name: "Ingest evidence" }).click();
+      await page.waitForURL(/\/investigations\/[^/]+$/, { timeout: 20000 });
+      await page.getByText("completed", { exact: true }).first().waitFor({ timeout: 60000 });
+    });
+
     await step("tools page lists specialists and tools with real availability", async () => {
+      await page.goto(`${BASE}/tools`);
+      await page.getByRole("link", { name: "Agent reference" }).first().click();
+      await page.getByText("Granted permissions").waitFor();
       await page.goto(`${BASE}/tools`);
       await page.getByRole("tab", { name: /Engine tools/ }).click();
       await page.getByRole("table").waitFor();

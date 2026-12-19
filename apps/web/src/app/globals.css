@@ -436,3 +436,28 @@ time, code, .mono, .hash { unicode-bidi: isolate; direction: ltr; }
 .lang-picker option { color: var(--text); background: var(--surface); }
 .login-panel { position: relative; }
 .login-lang { position: absolute; top: 18px; inset-inline-end: 18px; }
+
+.task-cube {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin: 6px;
+  transform-style: preserve-3d;
+  transform: rotateX(-24deg) rotateY(35deg);
+}
+.task-cube i {
+  position: absolute;
+  inset: 0;
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  transform: translateZ(8px);
+}
+.task-cube i:nth-child(2) { transform: rotateY(90deg) translateZ(8px); }
+.task-cube i:nth-child(3) { transform: rotateY(180deg) translateZ(8px); }
+.task-cube i:nth-child(4) { transform: rotateY(270deg) translateZ(8px); }
+.task-cube i:nth-child(5) { transform: rotateX(90deg) translateZ(8px); }
+.task-cube i:nth-child(6) { transform: rotateX(-90deg) translateZ(8px); }
+@media (prefers-reduced-motion: no-preference) {
+  .task-cube { animation: task-turn 5s linear infinite; }
+}
+@keyframes task-turn { to { transform: rotateX(-24deg) rotateY(395deg); } }

@@ -8,6 +8,7 @@ import { useCase } from "@/components/case-context";
 import { BehaviorView, hasBehavior } from "@/components/behavior";
 import { CorrelationView } from "@/components/correlation";
 import { BasisList, evidenceName, FindingsView } from "@/components/findings";
+import { Review } from "@/components/director";
 import { ReportView } from "@/components/report";
 import { TimelineView } from "@/components/timeline";
 import { Async, Card, Empty, KV, Modal, Notice, StatusBadge, Time, errText, useToast } from "@/components/ui";
@@ -17,7 +18,7 @@ import { actor, capLabel, duration, evidenceTypeLabel, explainError, TASK_STATE_
 import { useMe } from "@/lib/session";
 import type { EngineRequest, EngineTask, InvestigationPlan, TaskSummary } from "@/lib/types";
 
-type Tab = "tasks" | "findings" | "correlation" | "timeline" | "behavior" | "observations" | "issues" | "report";
+type Tab = "review" | "tasks" | "findings" | "correlation" | "timeline" | "behavior" | "observations" | "issues" | "report";
 
 function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useApi<EngineTask>(`/engine/tasks/${id}`);
@@ -308,6 +309,7 @@ export default function InvestigationWorkspace() {
           { k: "timeline", label: "Timeline", n: r ? r.timeline.length + r.timeline_unplaced.length : undefined },
           ...(r && hasBehavior(r.observations, r.warnings) ? [{ k: "behavior" as Tab, label: "Detections & behaviour" }] : []),
           { k: "observations", label: "Observations", n: r?.observations.length },
+          { k: "review", label: "Verifier & Advisor" },
           { k: "issues", label: "Warnings & errors", n: r ? r.warnings.length + r.errors.length + cov.failed.length : undefined },
           { k: "report", label: "Report" },
         ];
@@ -342,7 +344,7 @@ export default function InvestigationWorkspace() {
                 <div className="row-between small">
                   <span>
                     {isActive(req.status) ? (
-                      <span className="row"><span className="spinner" /> {req.status === "queued" ? "Waiting for an engine runner to pick up the investigation…" : "Specialists are running…"}</span>
+                      <span className="row"><span aria-hidden="true" className="task-cube">{[0,1,2,3,4,5].map(i=><i key={i}/>)}</span> {req.status === "queued" ? "Waiting for an engine runner to pick up the investigation…" : "Specialists are running…"}</span>
                     ) : (
                       <span>
                         {cov.completed.length} completed · {cov.skipped.length} not applicable / skipped · {cov.failed.length} failed
@@ -363,6 +365,7 @@ export default function InvestigationWorkspace() {
                 )}
               </div>
             </Card>
+            {plan?.director && <Notice tone="info">Director · {plan.director.goal_title} · {plan.director.selection.rule} · serial ceiling {plan.director.budget.worst_case_serial_seconds}s</Notice>}
             {plan && plan.unplanned.length > 0 && (
               <Notice tone="warn" title="Capabilities that could not be planned on this server">
                 <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>
@@ -389,6 +392,7 @@ export default function InvestigationWorkspace() {
             {tab === "timeline" && (r ? <TimelineView result={r} evidence={evidence.data} caseId={caseId} /> : <Empty title="Not finished yet" />)}
             {tab === "behavior" && r && <BehaviorView observations={r.observations} findings={r.findings} evidence={evidence.data} caseId={caseId} warnings={r.warnings} />}
             {tab === "observations" && <Observations req={req} />}
+            {tab === "review" && (finished && r ? <Review req={req}/> : <p>Waiting for investigation results.</p>)}
             {tab === "issues" && <Issues req={req} />}
             {tab === "report" && <ReportView requestId={req.id} finished={finished && !!r} />}
             {taskId && <TaskDetail id={taskId} onClose={() => setTaskId(null)} />}

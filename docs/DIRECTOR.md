@@ -25,7 +25,19 @@ Run a tool, approve anything, change a policy, or turn a hypothesis into a findi
 Full triage, Windows triage, Linux and macOS triage, malware triage (static only), network review, disk overview, cloud and identity logs, email and phishing,
 document review, memory review (needs an operator-installed Volatility 3), browser history.
 
-## Not done yet (rest of phase A1 and later phases)
-- The console "Investigate" dialog (the API exists; the page does not).
+## Console workflow
+
+On Evidence, select **Start full triage after upload** before ingesting a file. Keep the page open until the investigation opens.
+Upload and submission are separate requests. If submission fails, check the case history and select the saved item under Investigations.
+On Investigations, select one to three available items and enable **Use Director goals and budgets**. Choose a goal or enter an objective.
+A rejected plan queues nothing. Adjust the limits and submit again. The matched goal appears after submission in the same browser tab.
+The task view polls the request and separates conditional skips from failures.
+
+On a finished investigation, **Verifier & Advisor** shows report checks, suggested actions and an offline indicator download.
+Search matches text in the current result only. The first 30 matches include record IDs and the original structured data.
+Use the existing workflows and approvals to act on proposals. Under Tools, open **Agent reference** to inspect a registered specialist.
+
+## Open work
+- A read-only goal preview before submission and a case-wide assistant remain open.
 - The optional model layer (A5 to A7): suggestions would be validated by this same planner, and any narrative would be labelled AI-drafted.
 - Goal templates are rules, not learning. Adding a goal is a code change with a test.

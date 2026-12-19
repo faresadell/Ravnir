@@ -161,8 +161,10 @@ PRODUCTS = {
              "stored read-only.", "02-evidence.jpg"),
             ("int-h", "Integrity you can re-check at any time",
              "Re-hash an item whenever you need to and compare it with the hashes taken on intake.", "03-integrity.jpg"),
-            ("run-h", "The right tools for every item",
-             "The engine classifies each item and routes it to the right specialist tools, which run without network access on copies "
+            ("run-h", "From one upload to a specialist investigation",
+             "Choose full triage on upload or set a goal and a task budget. The rule-based Director routes work to specialists. "
+             "Review skipped checks separately from failures. The Verifier blocks reports with unsupported findings, and the Advisor "
+             "suggests next steps for you to review. Analysis tools run without network access on copies "
              "they cannot write back to.", "04-investigation.jpg")],
         "features_title": "From detections to a signed report",
         "features": [

@@ -1,5 +1,6 @@
 "use client";
 
+import { DirectorFields, directorOptions } from "@/components/director";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -18,6 +19,7 @@ function Launch() {
   const router = useRouter();
   const toast = useToast();
   const [selected, setSelected] = useState<string[]>([]);
+  const [direct, setDirect] = useState(false);
   const [preserve, setPreserve] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,13 +30,13 @@ function Launch() {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= MAX_ITEMS ? s : [...s, id]));
   }
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!selected.length) return;
     setBusy(true);
     setError(null);
     try {
-      const inv = await api.post<EngineInvestigation>(`/cases/${caseId}/engine/investigations`, { evidence_ids: selected, preserve_recovered_files: preserve });
+      const inv = await api.post<EngineInvestigation>(`/cases/${caseId}/engine/${direct ? "director" : "investigations"}`, { ...(direct ? directorOptions(e.currentTarget) : {}), evidence_ids: selected, preserve_recovered_files: preserve });
       try {
         sessionStorage.setItem(`argus-plan-${inv.id}`, JSON.stringify(inv.plan));
       } catch {
@@ -81,6 +83,8 @@ function Launch() {
           <input type="checkbox" checked={preserve} onChange={(e) => setPreserve(e.target.checked)} />
           Preserve recovered deleted-file content as new derived evidence items (custody and provenance recorded)
         </label>
+        <label className="checkbox"><input type="checkbox" checked={direct} onChange={e=>setDirect(e.target.checked)} />Use Director goals and budgets</label>
+        {direct && <DirectorFields />}
         {usable.length === 0 && <Notice tone="warn">Every item of this case is quarantined; nothing can be analysed.</Notice>}
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="row">

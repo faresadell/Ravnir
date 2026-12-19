@@ -29,6 +29,20 @@ class DirectorApi(ApiTestCase):
     def submit(self, who="alice", **body):
         return self.call("POST", f"/v1/cases/{self.case}/engine/director", who, json={"evidence_ids": [self.ev], **body})
 
+    def test_full_triage_verifies_multi_source_report(self):
+        from scripts.synthetic_evidence import LOG, PCAP
+        ids = []
+        for name, data in (("synthetic-auth.log", LOG.encode()), ("synthetic-capture.pcap", PCAP)):
+            r = self.call("POST", f"/v1/cases/{self.case}/evidence", "alice", data=data, headers=H, params={"filename": name})
+            self.assertEqual(r.status_code, 201, r.text)
+            ids.append(r.json()["id"])
+        run = self.call("POST", f"/v1/cases/{self.case}/engine/director", "alice",
+                        json={"evidence_ids": ids, "goal": "full_triage", "budget": {"max_tasks": 78}}).json()
+        self.assertEqual(self.runner().run_request(run["id"])["status"], "completed")
+        check = self.call("GET", f"/v1/engine/requests/{run['id']}/verification", "alice").json()
+        self.assertGreater(check["checked"], 0)
+        self.assertEqual(check["verdict"], "passed", check["problems"])
+
     def test_goals_are_listed(self):
         r = self.call("GET", "/v1/engine/director/goals", "alice")
         self.assertEqual(r.status_code, 200, r.text)
