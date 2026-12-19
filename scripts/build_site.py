@@ -462,7 +462,7 @@ class Site:
 <li><a href="{up}download.html">Download</a></li><li><a href="{up}contact.html">Contact sales</a></li><li><a href="{f"mailto:{e(self.known('support_email'))}" if self.known('support_email') else f"{up}contact.html"}">Support</a></li></ul></div>
 <div><h2>Legal</h2><ul>{legal}<li><a href="{up}legal/licenses.html">Third-party licences</a></li></ul></div>
 </div>
-<div class="fine"><p>&copy; {e(self.known('company') or c['product'])}. This site describes only capabilities verified by tests that ran. Everything else is on the
+<div class="fine"><p>&copy; {e(self.known('company') or c['product'])}. Everything here is backed by tests that ran; the rest is on the
 <a href="{up}limits.html">current limits</a> page.</p><p>{self.privacy_line()}</p></div>
 </div></footer>
 </body>
@@ -471,10 +471,8 @@ class Site:
 
     def privacy_line(self) -> str:
         if self.cfg.get("ask_remote"):
-            return ("No cookies and no tracking. Our own small scripts run the films, the price switch and the site assistant. A question you type "
-                    "into the assistant goes to our assistant service, which answers with xAI Grok from this site's facts; nothing else is sent.")
-        return ("No cookies, no tracking and no third-party requests. Our own small scripts run the films, the price switch and the site assistant, "
-                "which answers from this site without sending your questions anywhere.")
+            return "No cookies and no tracking. Questions typed into the assistant are answered by xAI Grok; nothing else is sent."
+        return "No cookies, no tracking and no third-party requests. The site assistant answers without sending your questions anywhere."
 
     def ask_markup(self) -> str:
         """The floating 'Ask Ravnir' button and its chat panel. site.js runs it; without JavaScript the button stays hidden."""
@@ -911,10 +909,10 @@ titles were added.</p></div>
     def stats(self, cls: str = "") -> str:
         p = e(self.cfg["product"])
         return f"""<section class="stats{f" {cls}" if cls else ""}" aria-label="Facts about {p}"><div class="wrap">
-<div><b data-count="37364">37,364</b><span>real Windows event records used to validate Sigma evaluation</span></div>
-<div><b data-count="3">3</b><span>hashes computed while evidence streams in: SHA-256, SHA-1 and MD5</span></div>
-<div><b data-count="0">0</b><span>bytes of evidence sent to us. Licences are checked offline</span></div>
-<div><b data-count="2">2</b><span>people needed to approve and verify every response task</span></div>
+<div><b data-count="37364">37,364</b><span>real Windows event records validate the Sigma engine</span></div>
+<div><b data-count="3">3</b><span>hashes computed as evidence streams in</span></div>
+<div><b data-count="0">0</b><span>bytes of evidence sent to us</span></div>
+<div><b data-count="2">2</b><span>people approve and verify each response task</span></div>
 </div></section>"""
 
     def reviews(self) -> str:

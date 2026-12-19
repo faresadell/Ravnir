@@ -221,7 +221,7 @@
     const AR = /[\u0600-\u06FF]/, OTHER = /[\u0400-\u04FF\u0590-\u05FF\u0900-\u0DFF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
     const norm = (t) => t.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[\u0625\u0623\u0622]/g, "\u0627").replace(/\u0649/g, "\u064A").replace(/\u0629/g, "\u0647");
     const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    let lang = /^ar/i.test(navigator.language || "") ? "ar" : "en", speak = false, opened = false;
+    let lang = "en", speak = false, opened = false;
     const talk = (text, l) => {
       if (!("speechSynthesis" in window)) return;
       speechSynthesis.cancel();
