@@ -546,4 +546,4 @@ jobs:
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: End-to-end
-        run: scripts/e2e_web.sh
+        run: E2E_SYNTHETIC_REVIEW=1 scripts/e2e_web.sh

@@ -1242,10 +1242,12 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
 
     @requires(Permission.ENGINE_READ, "case", "case_id")
     def case_assistant(self, principal: Principal, case_id: str, *, view: str = "all", query: str = "", consent_model: str = "",
-                       consent_provider: str = "local", request_id: str = "", adapter=None) -> dict:
+                       consent_provider: str = "local", request_id: str = "", ai_team: bool = False, adapter=None) -> dict:
         from .engine import assistant as A
         if view not in A.VIEWS or not isinstance(query, str) or len(query) > 160 or not isinstance(consent_model, str):
             raise ValidationError("invalid assistant search")
+        if ai_team and not consent_model:
+            raise ValidationError("team review requires explicit provider and model consent")
         owner = self.repo.get_case(case_id).created_by == principal.actor_id
         from . import ai_config
         config = ai_config.Config()
@@ -1275,22 +1277,51 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
                 requests = self.repo.list_engine_requests(case_id, A.WINDOW + 1)
             out = A.retrieve(requests, view, query, self.repo.list_engine_tasks)
         out.update(local_model=model if config.provider == "local" else "", model=model, provider=config.provider,
-                   suggestion=None, model_status="off")
+                   suggestion=None, model_status="off", ai_reviews=[])
         metrics = {}
         if consent_model and out["hits"]:
             import json
             agents = {a["id"] for a in self.engine_list_agents(principal)}
-            digest = hashlib.sha256(json.dumps(A.prompt(out["hits"], agents), sort_keys=True).encode()).hexdigest()
-            metrics = {"prompt_sha256": digest, "provider": config.provider, "model": model}
-            self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "assistant_model_consent", "case", case_id,
-                                                {**metrics, "records": len(out["hits"])}))
-            client = adapter(config)
-            out["suggestion"] = A.suggest(out["hits"], client, agents)
-            metrics["usage"] = getattr(client, "usage", {})
-            if out["suggestion"]:
-                self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "assistant_hypothesis", "case", case_id,
-                                                    {**metrics, **out["suggestion"]}))
-            out["model_status"] = "suggested" if out["suggestion"] else "unavailable"
+            batch = uuid.uuid4().hex
+            def audit(action, details):
+                self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, action, "case", case_id, details))
+
+            def invoke(role, messages, hits, eligible=None):
+                # Recheck access and configuration between model calls. Never follow a changed destination.
+                self.check_access(principal, Permission.ENGINE_READ, "case", case_id)
+                if view == "hunts":
+                    self.check_access(principal, Permission.HUNT_READ, "case", case_id)
+                current = ai_config.load(self.store.root.parent, getattr(self.authenticator, "mfa_box", None))
+                if current != config:
+                    raise ValidationError("provider changed during review")
+                digest = hashlib.sha256(json.dumps(messages, sort_keys=True).encode()).hexdigest()
+                info = {"batch": batch, "role": role, "prompt_sha256": digest, "provider": config.provider, "model": model}
+                audit("assistant_model_consent", {**info, "records": len(hits), "max_calls": 3 if ai_team else 1})
+                client = adapter(config)
+                result = (A.dispatch(messages, client, eligible) if eligible is not None else
+                          A.suggest(hits, client, agents, messages=messages))
+                info["usage"] = getattr(client, "usage", {})
+                if eligible is not None:
+                    audit("assistant_dispatch", {**info, "roles": result})
+                elif result:
+                    audit("assistant_hypothesis", {**info, **result})
+                else:
+                    audit("assistant_model_unavailable", info)
+                return result, info
+
+            hits = out["hits"]
+            if ai_team:
+                eligible = A.assignments(hits)
+                roles, metrics = invoke("executive", A.dispatch_prompt(eligible, agents), hits, eligible)
+                for role in roles:
+                    subset = eligible[role]
+                    draft, _ = invoke(role, A.specialist_prompt(role, subset, agents), subset)
+                    out["ai_reviews"].append({"role": role, "name": A.SPECIALISTS[role][0], "suggestion": draft})
+                ok = any(r["suggestion"] for r in out["ai_reviews"])
+            else:
+                out["suggestion"], metrics = invoke("advisor", A.prompt(hits, agents), hits)
+                ok = bool(out["suggestion"])
+            out["model_status"] = "suggested" if ok else "unavailable"
         self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "case_assistant_read", "case", case_id,
                                             {**metrics, "view": view, "matches": out["matches"], "model_status": out["model_status"]}))
         return out

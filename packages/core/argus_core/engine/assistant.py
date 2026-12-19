@@ -98,8 +98,8 @@ def prompt(hits, agent_ids):
                 {"role": "user", "content": json.dumps(rows)}]
 
 
-def suggest(hits, provider, agent_ids):
-    messages = prompt(hits, agent_ids)
+def suggest(hits, provider, agent_ids, *, messages=None):
+    messages = messages or prompt(hits, agent_ids)
     try:
         result = json.loads(provider.complete(messages, max_tokens=64, temperature=0))
         if not isinstance(result, dict) or set(result) not in ({"goal", "index"}, {"goal", "index", "review"}):
@@ -114,3 +114,43 @@ def suggest(hits, provider, agent_ids):
                     group=hit["group"], kind="ai_hypothesis", narrative=narrative)
     except (ValueError, TypeError, KeyError, IndexError, OSError, RecursionError):
         return None
+
+
+# The executive may assign only eligible specialists. A specialist cannot delegate again.
+SPECIALISTS = {
+    "timeline": ("Timeline analyst", ("timeline", "timeline_unplaced", "correlations"), "sequence"),
+    "incident": ("Incident reviewer", ("findings", "correlations"), "corroborate"),
+    "hunting": ("Hunt reviewer", ("hunts", "hypotheses", "observations"), "corroborate"),
+    "coverage": ("Coverage analyst", ("gaps", "observations", "timeline_unplaced"), "coverage"),
+}
+
+
+def assignments(hits):
+    return {role: [h for h in hits if h["group"] in groups]
+            for role, (_, groups, _) in SPECIALISTS.items() if any(h["group"] in groups for h in hits)}
+
+
+def dispatch_prompt(eligible, agent_ids):
+    summary = {role: json.loads(prompt(hits, agent_ids)[1]["content"]) for role, hits in eligible.items()}
+    return [{"role": "system", "content": "You coordinate a defensive forensic review. Prioritize high severity, then missing coverage. "
+             "Select one or two distinct specialist keys present in the supplied object. Return only a JSON array of their names, in priority order."},
+            {"role": "user", "content": json.dumps(summary)}]
+
+
+def dispatch(messages, provider, eligible):
+    try:
+        roles = json.loads(provider.complete(messages, max_tokens=64, temperature=0))
+        if (isinstance(roles, list) and 1 <= len(roles) <= 2 and all(isinstance(r, str) and r in eligible for r in roles)
+                and len(set(roles)) == len(roles)):
+            return roles
+    except (ValueError, TypeError, OSError, RecursionError):
+        pass
+    return []
+
+
+def specialist_prompt(role, hits, agent_ids):
+    name, _, focus = SPECIALISTS[role]
+    messages = prompt(hits, agent_ids)
+    messages[0]["content"] = (f"You are the {name} in a defensive forensic review. Focus on {focus}. "
+                               "Select a goal appropriate to the source specialist. " + messages[0]["content"])
+    return messages

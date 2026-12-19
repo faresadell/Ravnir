@@ -20,11 +20,19 @@ Only enable this in a deployment where the operator controls both the API and th
 
 Select Local and save a model name. As a fallback on deployments without a saved setting, set RAVNIR_LOCAL_CHAT_MODEL in the API process to a loaded model name containing only letters, digits, underscores, periods, colons and hyphens, up to 96 characters. Restart the API. Unset the variable and restart to disable. Model names starting with sk- or xai- are reserved. Local mode accepts no credential or URL. The adapter ignores proxy settings and refuses redirects. It has an eight-second socket timeout and a 16 KiB response limit.
 
-Only the case creator can choose **Allow once** after a search. Each click performs a fresh search and permits one request to the named model for that case. Membership alone does not grant this right. A different model name requires new consent. The audit records consent before inference and records the outcome, SHA-256 of the serialized messages and valid token counts when provided. Search text and prompt contents stay out of the audit.
+Only the case creator can approve model use after a search. Each click performs a fresh search. **Allow one suggestion** permits a single request to the named model for the case. **Allow team once** authorizes one review batch of up to three calls to that same model. Membership alone does not grant this right. A different model name requires new consent. The audit records consent before inference and records the outcome, SHA-256 of the serialized messages and valid token counts when provided. Search text and prompt contents stay out of the audit.
 
 The model receives a fixed goal list and ordered categories, normalized severity bands and registered specialist IDs. No filenames, case IDs, record IDs, raw files, extracted strings, search terms or credentials enter the prompt. The service accepts a registered goal, one valid row index and optionally one of three review focuses (corroboration, sequence or coverage). The model selects from these choices. Ravnir supplies the citation and fixed wording, with corroboration as the fallback if the focus is omitted. Arbitrary prose and action fields are rejected.
 
 A valid response creates an assistant_hypothesis case audit entry with the review text, source group, request and record references, model and prompt digest. Hunt citations use the hunt ID with an empty investigation ID. This is an immutable audit record. Review the source before using the link to preselect the goal in Investigations. Select the evidence and preview the plan there. Scope, authorizations and budgets apply at submission. No suggestion creates a task or changes a report.
+
+## AI coordinator and specialist review
+
+Team review has a separate consent button. Its first call prioritizes one or two distinct roles from an eligible list. A timeline analyst can review placed events, undated events and correlations. The incident reviewer can consider findings and correlations. The hunting reviewer works from hunt summaries, hypotheses and observations. The coverage analyst considers gaps, observations and undated events. The coordinator sees the same minimized categories organized by role. The system never forwards narrative evidence or a model-generated instruction to another model.
+
+The service checks permissions and configuration between calls, then gives each assigned role only its eligible rows. A malformed assignment stops delegation. Each reviewer chooses a follow-up goal, supporting row and review focus. Invalid citations are rejected. Partial outcomes remain visible. Follow the source links before considering a proposed goal. The coordinator cannot initiate a collection, execute a tool or confirm a finding.
+
+Every model call is associated with one audit batch and role. Enabling a provider does not opt cases into inference. Intake and the 3D room remain deterministic. Only the case assistant's explicit model review uses inference. CI uses a synthetic local HTTP response fixture and checks call counts, assignment and citation handling. This does not measure model quality.
 
 ## External forensic tools
 

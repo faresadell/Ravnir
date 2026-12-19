@@ -33,6 +33,37 @@ class CaseAssistant(ApiTestCase):
     def ask(self, who="alice", **body):
         return self.call("POST", self.url, who, json=body)
 
+    @patch.dict(os.environ, RAVNIR_LOCAL_CHAT_MODEL="test-local")
+    @patch.object(LocalChat, "complete")
+    def test_ai_manager_only_delegates_eligible_roles(self, complete):
+        self.assertEqual(self.ask(ai_team=True).status_code, 422)
+        self.assertEqual(self.ask(ai_team=True, consent_model="test-local", consent_provider="xai").status_code, 422)
+        complete.assert_not_called()
+        params = dict(ai_team=True, consent_model="test-local", request_id=self.rid)
+        before = self.svc.repo.get_engine_request(self.rid)
+        complete.side_effect = ['["timeline","hunting"]',
+                                '{"goal":"linux_triage","index":0,"review":"sequence"}',
+                                '{"goal":"full_triage","index":0}']
+        result = self.ask(**params).json()
+        self.assertEqual(complete.call_count, 3)
+        self.assertEqual([r["role"] for r in result["ai_reviews"]], ["timeline", "hunting"])
+        self.assertEqual(result["model_status"], "suggested")
+        for review in result["ai_reviews"]:
+            item = review["suggestion"]
+            self.assertIn(item["group"], A.SPECIALISTS[review["role"]][1])
+            self.assertIn(item["record_id"], {h["record_id"] for h in result["hits"]})
+        self.assertNotIn(self.rid, str(complete.call_args_list))
+        self.assertNotIn("203.0.113.5", str(complete.call_args_list))
+        self.assertEqual(before, self.svc.repo.get_engine_request(self.rid))
+        complete.reset_mock()
+        complete.side_effect = ['["incident"]','["timeline","timeline"]','["execute"]','["timeline"]','{"goal":"full_triage","index":100}']
+        for _ in range(3):
+            self.assertEqual(self.ask(view="timeline", **params).json()["ai_reviews"], [])
+        self.assertEqual(complete.call_count, 3)
+        out = self.ask(view="timeline", **params).json()
+        self.assertIsNone(out["ai_reviews"][0]["suggestion"])
+        self.assertEqual(out["model_status"], "unavailable")
+
     def test_scope_hunts_and_gaps(self):
         other = self.call("POST", "/v1/cases", "alice", json={"name": "Other", "description": ""}).json()
         url = f"/v1/cases/{other['id']}/engine/assistant"

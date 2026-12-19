@@ -1,6 +1,6 @@
 # Ravnir AI agents program: full plan
 
-Status: **plan, nothing in this document is built yet** unless it says "exists today". It builds on the engine that does exist: the
+This is the original plan. See DELIVERY_TRACKER.md and LAUNCH_PROGRAM.md for implemented scope and verification. It builds on the engine that does exist: the
 agent contract (`packages/core/argus_core/engine/agents.py`), the deterministic orchestrator and policy layer, the specialist agents,
 the Investigation Manager (`engine/manager.py`) and the fact / observation / hypothesis / finding model (`engine/results.py`).
 

@@ -7,7 +7,14 @@ import { Card, Notice, errText } from "@/components/ui";
 import { api } from "@/lib/api";
 
 type Ref = { request_id: string; record_id: string };
+type Draft = Ref & {
+  title: string;
+  goal: string;
+  narrative: string;
+  group: string;
+};
 type Answer = {
+  ai_reviews: { role: string; name: string; suggestion: Draft | null }[];
   hits: (Ref & {
     group: string;
     title: string;
@@ -49,7 +56,7 @@ function SearchPanel({ caseId }: { caseId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const base = "/cases/" + caseId + "/investigations";
-  async function search(consent_model = "") {
+  async function search(consent_model = "", ai_team = false) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -60,6 +67,7 @@ function SearchPanel({ caseId }: { caseId: string }) {
           query,
           request_id: view === "hunts" ? "" : requestId.trim(),
           consent_model,
+          ai_team,
           ...(consent_model ? { consent_provider: answer?.provider } : {}),
         }),
       );
@@ -167,8 +175,8 @@ function SearchPanel({ caseId }: { caseId: string }) {
           )}
           {answer.model && answer.hits.length > 0 && (
             <Card
-              title="Optional goal suggestion"
-              hint="One request only. Sends categories, severity bands and specialist IDs for up to 30 matching records. No evidence text, filenames or query. AI hypotheses and citations are saved in the case audit. No actions run."
+              title="Optional AI review"
+              hint="Each review sends categories, severity bands and specialist IDs for up to 30 matching records. No evidence text, filenames or query. AI hypotheses and citations are saved in the case audit. No actions run."
             >
               {answer.provider !== "local" && (
                 <Notice tone="warn">
@@ -183,8 +191,64 @@ function SearchPanel({ caseId }: { caseId: string }) {
                 onClick={() => void search(answer.model)}
               >
                 <Sparkles size={16} />
-                Allow once · {answer.provider} / {answer.model}
+                Allow one suggestion · {answer.provider} / {answer.model}
               </button>
+              <div className="stack-sm">
+                <p className="small muted">
+                  Team review uses the same provider for up to three calls. An
+                  AI coordinator chooses one or two eligible reviewers. Each
+                  receives only its matching categories, severity bands and
+                  specialist IDs. Charges may apply.
+                </p>
+                <button
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => void search(answer.model, true)}
+                >
+                  <Sparkles size={16} /> Allow team once · {answer.provider} /{" "}
+                  {answer.model}
+                </button>
+              </div>
+              {!!answer.ai_reviews.length && (
+                <section aria-label="AI review team" className="stack-sm">
+                  <strong>
+                    AI coordinator · {answer.ai_reviews.length} assigned
+                  </strong>
+                  {answer.ai_reviews.map(({ role, name, suggestion }) => {
+                    const index = answer.hits.findIndex(
+                      (h) =>
+                        h.group === suggestion?.group &&
+                        h.request_id === suggestion.request_id &&
+                        h.record_id === suggestion.record_id,
+                    );
+                    return (
+                      <Notice key={role} tone={suggestion ? "info" : "warn"}>
+                        <strong>{name}</strong>
+                        {suggestion && index >= 0 ? (
+                          <p>
+                            AI hypothesis · {suggestion.narrative}{" "}
+                            <a href={"#hit-" + index}>
+                              Source {suggestion.record_id}
+                            </a>{" "}
+                            ·{" "}
+                            <Link
+                              href={
+                                base +
+                                "?goal=" +
+                                encodeURIComponent(suggestion.goal)
+                              }
+                            >
+                              Review {suggestion.title} plan
+                            </Link>
+                          </p>
+                        ) : (
+                          <p>No supported recommendation from this reviewer.</p>
+                        )}
+                      </Notice>
+                    );
+                  })}
+                </section>
+              )}
               {answer.model_status === "unavailable" && (
                 <Notice tone="warn">
                   No valid model suggestion. The recorded results remain

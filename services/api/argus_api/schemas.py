@@ -720,6 +720,7 @@ class AiSettingsOut(Out):
 
 
 class AssistantIn(In):
+    ai_team: bool = False
     consent_provider: Literal["local", "xai", "openai", "anthropic"] = "local"
     request_id: str = Field(default="", max_length=128)
     view: Literal["hunts", "gaps", "all", "findings", "timeline", "observations", "correlations", "hypotheses"] = "all"
@@ -750,7 +751,14 @@ class GoalSuggestionOut(Out):
     record_id: str
 
 
+class AIReviewOut(Out):
+    role: str
+    name: str
+    suggestion: Optional[GoalSuggestionOut]
+
+
 class AssistantOut(Out):
+    ai_reviews: list[AIReviewOut]
     matches: int
     runs: int
     older_requests: bool
