@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 from ..errors import ToolUnavailableError
 from .manager import explanation, review
+from .verifier import verify_findings
 from .schema import canonical
 
 REPORT_VERSION = 2                     # 2: manager_review (coverage, gaps, recommendations, pivots) and a per-finding explanation record
@@ -27,7 +28,8 @@ def clean(v: Any, n: int = 600) -> str:
     return s if len(s) <= n else s[:n - 1] + "…"
 
 
-def build_report(*, case: dict, evidence: list, request: dict, tasks: list, consolidated: dict, tools: list, generated_at: str, reviews: Optional[dict] = None) -> dict:
+def build_report(*, case: dict, evidence: list, request: dict, tasks: list, consolidated: dict, tools: list, generated_at: str, reviews: Optional[dict] = None,
+                 ai_agents: tuple = ()) -> dict:
     """`tools`: [{id, version, availability, availability_detail}] of the registry as it is NOW (reported separately from what ran)."""
     cons = consolidated or {}
     classes: dict = {}
@@ -93,6 +95,7 @@ def build_report(*, case: dict, evidence: list, request: dict, tasks: list, cons
         "appendix": {"finding_ids": [f["item_id"] for f in fnd], "observation_count": len(cons.get("observations", [])), "indicator_count": len(cons.get("indicators", [])),
                      "request_params_sha256": hashlib.sha256(canonical(request.get("params", {})).encode()).hexdigest()},
     }
+    body["verification"] = verify_findings(body, ai_agents=ai_agents)         # additive field: the Verifier gate (engine/verifier.py), covered by the report hash
     body["sha256"] = hashlib.sha256(canonical(body).encode()).hexdigest()
     return body
 
@@ -154,6 +157,10 @@ def render_html(r: dict) -> str:
                  [[f["title"], f["rule"] or "(check)", (f["explanation"]["rule_entry"].get("logic") or f["explanation"]["rule_entry"].get("note", "")),
                    f["explanation"]["rule_entry"].get("thresholds", ""), f["explanation"]["rule_entry"].get("benign", ""), f["explanation"]["rule_entry"].get("limits", ""),
                    f["explanation"]["produced_by"]["agent"] + " / " + ", ".join(f"{t['tool']} {t['version']}" for t in f["explanation"]["tools"])] for f in r["findings"]]))
+    v = r.get("verification")
+    if v:
+        h.append("<h2>Verification</h2><p>" + _e(f"{v['verdict'].capitalize()}: {v['checked']} finding(s) checked for evidence, hash, run, tool, rule and rating; "
+                 f"{v['problem_count']} problem(s), {v['warning_count']} warning(s). ") + _e(v["note"]) + "</p>")
     h.append("<h2>Limitations</h2>" + ("<ul>" + "".join(f"<li>{_e(x)}</li>" for x in r["limitations"]) + "</ul>" if r["limitations"] else "<p><i>None recorded.</i></p>"))
     h.append("<h2>Unavailable capabilities</h2>" + table(["Tool", "Status", "Detail"], [[t["tool"], t["status"], t["detail"]] for t in r["unavailable_capabilities"]]))
     h.append("<h2>Skipped analysis</h2>" + table(["Task", "Reason"], [[s["node"], s["reason"]] for s in r["coverage"]["skipped"]]))

@@ -679,6 +679,17 @@ class DirectorProgressOut(Out):
     failed: list[dict[str, Any]]
 
 
+class VerificationOut(Out):
+    verdict: str
+    checked: int
+    problem_count: int
+    warning_count: int
+    problems: list[dict[str, Any]]
+    warnings: list[dict[str, Any]]
+    checks: list[str]
+    note: str
+
+
 class EngineFindingReviewIn(In):
     decision: str = Field(pattern="^(confirmed|false_positive|needs_more_analysis)$", description="confirmed | false_positive | needs_more_analysis")
     comment: str = Field(default="", max_length=1000)

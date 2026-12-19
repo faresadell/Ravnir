@@ -77,6 +77,10 @@ OPS = {
     "review_engine_finding": (Permission.FINDING_REVIEW, lambda t, p: t.svc.review_engine_finding(p, t.ereq["id"], "0" * 24, "confirmed")),
     "engine_finding_reviews": (Permission.ENGINE_READ, lambda t, p: t.svc.engine_finding_reviews(p, t.ereq["id"])),
     "engine_report": (Permission.ENGINE_READ, lambda t, p: t.svc.engine_report(p, t.ereq["id"])),
+    "engine_verify": (Permission.ENGINE_READ, lambda t, p: t.svc.engine_verify(p, t.ereq["id"])),
+    "director_goals": (Permission.ENGINE_READ, lambda t, p: t.svc.director_goals(p)),
+    "director_progress": (Permission.ENGINE_READ, lambda t, p: t.svc.director_progress(p, t.ereq["id"])),
+    "submit_director": (Permission.ENGINE_SUBMIT, lambda t, p: t.svc.submit_director(p, t.case.id, [t.rec.id], goal="full_triage")),
     "get_engine_task": (Permission.ENGINE_READ, lambda t, p: t.svc.get_engine_task(p, t.ereq["tasks"][0]["id"])),
     "engine_run_pending": (Permission.ENGINE_SUBMIT, lambda t, p: t.svc.engine_run_pending(p, 1)),
     "engine_serve": (Permission.ENGINE_SUBMIT, lambda t, p: t.svc.engine_serve(p, _set_event(), drain_s=0.1)),
@@ -168,7 +172,7 @@ OPS = {
 UNKNOWN_ID_OPS = {"get_artifact", "artifact_provenance", "get_entity", "get_relationship"}
 SOFT_ALLOWED = {"run_analysis", "cancel_job", "create_user", "list_users", "set_user_role", "set_user_disabled",
                 "revoke_user_sessions", "reset_user_password", "change_password", "logout",
-                "get_artifact", "artifact_provenance", "get_entity", "get_relationship", "engine_report", "review_engine_finding",
+                "get_artifact", "artifact_provenance", "get_entity", "get_relationship", "engine_report", "engine_verify", "review_engine_finding",
                 "install_license", "update_incident", "apply_playbook", "decide_incident_task",
                 "request_disposal", "get_disposal", "decide_disposal", "execute_disposal", "conclude_hunt", "reopen_hunt", "escalate_hunt",
                 "decide_collection", "mfa_status", "mfa_enroll", "mfa_activate", "mfa_disable", "admin_mfa_reset", "link_external_identity",
@@ -182,6 +186,7 @@ EXPECTED = {
                  "whoami", "request_graph", "graph_request_status", "list_graph_runs", "list_artifacts", "get_artifact",
                  "artifact_provenance", "graph_freshness", "get_memberships", "list_entities", "get_entity", "list_relationships", "get_relationship", "graph_timeline",
                  "engine_list_agents", "engine_list_tools", "engine_tool_status", "submit_engine_request", "submit_investigation", "get_engine_request",
+                 "director_goals", "director_progress", "submit_director", "engine_verify",
                  "list_engine_requests", "engine_report", "review_engine_finding", "engine_finding_reviews", "get_engine_task", "cancel_engine_request", "engine_run_pending", "engine_serve",
                  "list_case_states", "get_case_state", "update_case", "case_activity", "dashboard", "license_status",
                  "list_playbooks", "list_my_incidents", "list_case_incidents", "get_incident", "incident_timeline", "incident_report",
@@ -425,7 +430,7 @@ if __name__ == "__main__":
 EXPECTED_SERVICE = {"cancel_engine_request", "change_password", "engine_finding_reviews", "engine_list_agents", "engine_list_tools",
                     "engine_report", "engine_run_pending", "engine_serve", "engine_tool_status", "get_engine_request", "get_engine_task",
                     "license_status", "list_engine_requests", "logout", "mfa_activate", "mfa_disable", "mfa_enroll", "mfa_status",
-                    "submit_engine_request", "submit_investigation", "whoami"}
+                    "submit_engine_request", "submit_investigation", "submit_director", "director_goals", "director_progress", "engine_verify", "whoami"}
 
 
 class ServiceRole(AuthzBase):

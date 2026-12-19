@@ -51,6 +51,16 @@ class DirectorApi(ApiTestCase):
         self.assertGreaterEqual(p.json()["completed"], 3)
         self.assertEqual(self.call("GET", f"/v1/engine/requests/{body['id']}/progress", "bob").status_code, 403)
 
+    def test_the_verifier_record_is_served_and_guarded(self):
+        body = self.submit(goal="linux_triage").json()
+        self.assertEqual(self.call("GET", f"/v1/engine/requests/{body['id']}/verification", "alice").status_code, 422)      # not finished yet
+        self.assertEqual(self.runner().run_request(body["id"])["status"], "completed")
+        v = self.call("GET", f"/v1/engine/requests/{body['id']}/verification", "alice")
+        self.assertEqual(v.status_code, 200, v.text)
+        self.assertEqual((v.json()["verdict"], v.json()["problem_count"]), ("passed", 0))
+        self.assertEqual(self.call("GET", f"/v1/engine/requests/{body['id']}/verification", "bob").status_code, 403)
+        self.assertEqual(self.call("GET", f"/v1/engine/requests/{body['id']}/report", "alice").json()["verification"]["verdict"], "passed")
+
     def test_objective_is_mapped_by_rules(self):
         r = self.submit(objective="who used sudo over ssh?")
         self.assertEqual(r.status_code, 202, r.text)

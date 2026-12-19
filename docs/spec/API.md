@@ -162,6 +162,7 @@ rate limited per endpoint (`ARGUS_RATE_AGENT_PER_MIN`, default 600).
 | GET | `/v1/engine/director/goals` | Bearer | Goals the rule-based Director can plan (no model is used) | |
 | POST | `/v1/cases/{case_id}/engine/director` | Bearer | State a goal (an id, or a sentence mapped to one by keyword rules) and submit the budgeted task graph the Director plans: only the capabilities the goal needs, task and time budgets, refused (not truncated) when over budget; returns the recorded request plus `plan` with a `director` block | rate:sensitive, pre-check before body |
 | GET | `/v1/engine/requests/{request_id}/progress` | Bearer | How far a request has got: counts per state, skipped branches (not failures), failures, percent | |
+| GET | `/v1/engine/requests/{request_id}/verification` | Bearer | The Verifier's record for a finished request: every finding checked for evidence, hash, run, tool, rule and rating (problems block the report) | |
 | GET | `/v1/cases/{case_id}/engine/requests` | Bearer | Execution history of the case (newest first) | - |
 | GET | `/v1/engine/requests/{request_id}/report` | Bearer | Investigation report of a finished request (json, html or pdf), built only from recorded results | rate:sensitive |
 | POST | `/v1/engine/requests/{request_id}/findings/{item_id}/review` | Bearer | Analyst review of one finding of a finished request (appended to the audit chain; the finding is not altered) | rate:sensitive, pre-check before body |

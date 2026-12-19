@@ -189,7 +189,7 @@ Each phase ends with tests that ran, docs, a ledger update and a push.
 | Phase | Scope | Done when |
 |---|---|---|
 | A1 | **API and engine done (docs/DIRECTOR.md); console dialog still to do.** Director agent, rule-based (no LLM): goal templates → capability sets → task graph with budgets; progress API; console "Investigate" dialog | unit + API + e2e tests: a synthetic Windows case runs end to end from one goal; budgets stop runaway plans; every task appears in the audit log |
-| A2 | Verifier agent; report blocked when a finding lacks evidence/tool/run/basis | tests with deliberately broken findings |
+| A2 | **Done as a report-path gate (docs/VERIFIER.md).** Verifier agent; report blocked when a finding lacks evidence/tool/run/basis | tests with deliberately broken findings |
 | A3 | Missing specialist agents: threat intel (offline), hunting, incident response (proposals only), endpoint (proposals only) | each agent has spec, schemas, tests; proposals require two-person approval (security tests) |
 | A4 | Tools catalogue page with icons, versions, licences, install state | web e2e; page shows only detected tools |
 | A5 | LLM provider layer (none / xai / openai-compatible / anthropic), admin settings, encrypted key, per-case opt-in, audit | unit tests with a fake provider; security tests: no call without opt-in, no raw evidence sent, keys never returned by the API |

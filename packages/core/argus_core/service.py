@@ -1263,11 +1263,33 @@ class EvidenceService(IncidentServiceMixin, RetentionServiceMixin, HuntServiceMi
         agents, tools = self.engine_registries()
         rep = R.build_report(case=case, evidence=ev, request=req, tasks=self.repo.list_engine_tasks(request_id), consolidated=req["result"],
                              tools=[tools.describe(t) for t in tools.all()], generated_at=req.get("finished_at") or self.clock(),
-                             reviews=self._engine_finding_history(request_id))
+                             reviews=self._engine_finding_history(request_id), ai_agents=tuple(a.spec.id for a in agents.all() if a.spec.ai_assisted))
+        if rep["verification"]["verdict"] != "passed":      # the Verifier gate (engine/verifier.py): a report with an unsupported finding is not served
+            self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "engine_report_blocked", "engine_request", request_id,
+                                                {"problems": rep["verification"]["problem_count"], "checks": sorted({p["check"] for p in rep["verification"]["problems"]})}))
+            first = rep["verification"]["problems"][0]
+            raise ValidationError(f"report blocked by the verifier: {rep['verification']['problem_count']} problem(s), first: {first['check']}: {first['message']} "
+                                  "(GET /v1/engine/requests/{id}/verification lists them)")
         self._anchor(self.repo.append_audit(self.clock(), principal.actor_id, "engine_report_rendered", "engine_request", request_id, {"format": fmt, "sha256": rep["sha256"]}))
         if fmt == "json":
             return rep
         return {"html": R.render_html, "pdf": R.render_pdf, "timesketch": R.render_timesketch}[fmt](rep), rep["sha256"]
+
+    @requires(Permission.ENGINE_READ, "engine_request", "request_id")
+    def engine_verify(self, principal: Principal, request_id: str) -> dict:
+        """The Verifier's record for a finished request (engine/verifier.py): every problem and warning, whether or not it blocks the report."""
+        from .engine import report as R
+        req = self.repo.get_engine_request(request_id)
+        if req["status"] not in ("completed", "partial", "failed") or not req.get("result"):
+            raise ValidationError("the request has not finished: there is nothing to verify yet")
+        want = set((req["params"].get("scope") or {}).get("evidence_ids") or [])
+        ev = [{**dataclasses.asdict(e)} for e in self.repo.list_evidence(req["case_id"]) if e.id in want]
+        case = dataclasses.asdict(self.repo.get_case(req["case_id"]))
+        agents, tools = self.engine_registries()
+        rep = R.build_report(case=case, evidence=ev, request=req, tasks=self.repo.list_engine_tasks(request_id), consolidated=req["result"],
+                             tools=[tools.describe(t) for t in tools.all()], generated_at=req.get("finished_at") or self.clock(),
+                             reviews=self._engine_finding_history(request_id), ai_agents=tuple(a.spec.id for a in agents.all() if a.spec.ai_assisted))
+        return rep["verification"]
 
     @requires(Permission.ENGINE_SUBMIT)
     def engine_run_pending(self, principal: Principal, max_requests: int = 1) -> list:
